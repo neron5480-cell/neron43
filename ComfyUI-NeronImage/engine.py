@@ -253,6 +253,25 @@ def _feather_mask(mask, sigma):
     return m.clamp(0.0, 1.0)
 
 
+def _gauss_blur(t, sigma_x, sigma_y):
+    """Гауссово размытие [1,C,H,W] сепарабельно (replicate padding), разные сигмы по осям."""
+    import torch
+    import torch.nn.functional as F
+    c = t.shape[1]
+    rx = max(1, int(math.ceil(sigma_x * 2.5)))
+    x = torch.arange(-rx, rx + 1, dtype=t.dtype, device=t.device)
+    kx = torch.exp(-(x * x) / (2.0 * sigma_x * sigma_x))
+    kx = kx / kx.sum()
+    m = F.pad(t, (rx, rx, 0, 0), mode="replicate")
+    m = F.conv2d(m, kx.view(1, 1, 1, -1).repeat(c, 1, 1, 1), groups=c)
+    ry = max(1, int(math.ceil(sigma_y * 2.5)))
+    y = torch.arange(-ry, ry + 1, dtype=t.dtype, device=t.device)
+    ky = torch.exp(-(y * y) / (2.0 * sigma_y * sigma_y))
+    ky = ky / ky.sum()
+    m = F.pad(m, (0, 0, ry, ry), mode="replicate")
+    return F.conv2d(m, ky.view(1, 1, -1, 1).repeat(c, 1, 1, 1), groups=c)
+
+
 def prepare_outpaint(image, tw, th):
     """Готовит кадр к дорисовке краёв: вписывает исходник в tw×th (без обрезки), ставит по центру.
     mask: 1 — новые края (дорисовать), 0 — оригинал (сохранить). soft — вес сгенерированных краёв при вклейке."""
@@ -274,7 +293,7 @@ def prepare_outpaint(image, tw, th):
     padded = F.pad(resized, (x0, tw - nw - x0, y0, th - nh - y0), mode="replicate")
     hard = torch.ones((1, 1, th, tw), dtype=torch.float32, device=img.device)
     hard[:, :, y0:y0 + nh, x0:x0 + nw] = 0.0                  # 1 = новые края (дорисовать), 0 = оригинал (сохранить)
-    soft = _feather_mask(hard, 6.0)                            # вес сгенерированных краёв при вклейке оригинала
+    soft = _feather_mask(hard, 9.0)                            # вес сгенерированных краёв при вклейке оригинала
     return {"need": True, "padded": padded.permute(0, 2, 3, 1).contiguous(), "mask": hard[:, 0],
             "soft": soft[:, 0], "resized": resized, "x0": x0, "y0": y0, "nw": nw, "nh": nh}
 
@@ -338,12 +357,30 @@ def generate_fit(models_fit, source_image, prompt, tw, th, seed, steps=20):
     send("🖼 проявляю / decoding")
     dec = node("VAEDecode", samples=out, vae=vae)[0]          # [1,H,W,3]
     dev, dt = dec.device, dec.dtype
-    w = (1.0 - prep["soft"]).to(dev, dt).unsqueeze(-1)         # 1 — оригинал, 0 — края
-    base = dec.clone()                                        # снаружи области оригинала остаётся dec
-    r = prep["resized"].to(dev, dt).permute(0, 2, 3, 1)
     x0, y0, nw, nh = prep["x0"], prep["y0"], prep["nw"], prep["nh"]
+    r = prep["resized"].to(dev, torch.float32).permute(0, 2, 3, 1)      # [1,nh,nw,3]
+    dec_f = dec.float()                                                  # [1,H,W,3]
+    # Низкочастотная подгонка цвета dec под оригинал у шва: без неё на границе
+    # «дорисовка / фото» видна ступенька яркости и полоса (особенно на светлом фоне).
+    rect = torch.zeros((1, 1, th, tw), dtype=torch.float32, device=dev)
+    rect[:, :, y0:y0 + nh, x0:x0 + nw] = 1.0
+    orig = torch.zeros_like(dec_f)
+    orig[:, y0:y0 + nh, x0:x0 + nw, :] = r
+    diff = (orig - dec_f) * rect.permute(0, 2, 3, 1)
+    # Вдоль шва — мелкая сигма (сохраняем местный тон по высоте), поперёк (в полосу) — большая,
+    # чтобы поправка плавно тянулась через всю полосу без ступеньки на её конце.
+    small = max(8.0, min(tw, th) / 48.0)
+    gap_x, gap_y = tw - nw, th - nh
+    sx = max(48.0, gap_x / 2.2) if gap_x > 16 else small
+    sy = max(48.0, gap_y / 2.2) if gap_y > 16 else small
+    num = _gauss_blur(diff.permute(0, 3, 1, 2), sx, sy)
+    den = _gauss_blur(rect.expand(-1, 3, -1, -1), sx, sy).clamp_min(1e-6)
+    corr = (num / den).clamp(-0.25, 0.25).permute(0, 2, 3, 1)
+    dec_f = (dec_f + corr).clamp(0.0, 1.0)
+    w = (1.0 - prep["soft"].to(dev, torch.float32)).unsqueeze(-1)       # 1 — оригинал, 0 — края
+    base = dec_f.clone()                                                 # снаружи области оригинала остаётся dec
     base[:, y0:y0 + nh, x0:x0 + nw, :] = r
-    out_img = (dec * (1.0 - w) + base * w).clamp(0, 1)
+    out_img = (dec_f * (1.0 - w) + base * w).clamp(0.0, 1.0).to(dt)
     return out_img.contiguous(), True
 
 

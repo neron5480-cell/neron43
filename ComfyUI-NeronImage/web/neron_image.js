@@ -30,25 +30,25 @@ const nodeTitle = () => (LANG === "RU" ? TITLE_RU : TITLE_EN);
 const UI = {
     RU: {
         expert: "⚙ эксперт", help: "📖 справка",
-        prompt: "ЧТО НАРИСОВАТЬ", promptHint: "Своими словами — можно по-русски",
+        prompt: "ЧТО НАРИСОВАТЬ", promptHint: "можно по-русски",
         promptPh: "Например: рыжий кот-астронавт в стеклянном шлеме на фоне Земли, 3D мультфильм",
-        bigEditor: "📝 Большой редактор",
-        prompter: "АВТОПРОМТЕР", prompterHint: "Допишет то, чего ты не написал: ткани, свет, детали, место",
-        editPrompt: "ЧТО ИЗМЕНИТЬ", editPromptHint: "Например: поменяй платье на чёрное, всё остальное оставь как есть",
+        bigEditor: "📝 Большой редактор", bigEditorShort: "📝 редактор",
+        prompter: "Автопромтер", prompterHint: "Допишет то, чего ты не написал: ткани, свет, детали, место",
+        editPrompt: "ЧТО ИЗМЕНИТЬ", editPromptHint: "что поменять — можно по-русски",
         editPromptPh: "Например: перекрась платье в чёрный цвет — та же девушка, поза, фон и свет",
         editPrompterHint: "Перепишет просьбу как короткую английскую инструкцию-правку: что изменить и что сохранить",
         editSec: "ПРАВКА КАРТИНКИ (КАРТИНКА → КАРТИНКА)",
         editLora: "LoRA правки", editBoost: "Привязка к фото (ref_boost)", editGrounding: "Зрение (grounding px)",
-        editStrength: "Сила LoRA правки",
+        editStrength: "Сила LoRA правки", editFine: "ПРАВКА КАРТИНКИ (ТОНКО)",
         editAutoNote: "Размер — по исходной картинке (до ~2 Мп). Всё, что не просил менять, сохраняется — опиши только изменение.",
         fitSec: "ПОДГОНКА ПОД РАЗМЕР (FLUX FILL)",
-        fitSize: "📐 Подогнать под размер (дорисовать края)", fitPreset: "Формат", fitWidth: "Ширина", fitHeight: "Высота",
+        fitSize: "📐 Подогнать под размер (Flux Fill)", fitPreset: "Формат", fitWidth: "Ширина", fitHeight: "Высота",
         fitPrompt: "Что дорисовать по краям",
-        fitNote: "Flux Fill дорисует недостающие края, оригинал остаётся без изменений. Если поле «Что изменить» пустое — будет только подгонка размера, иначе после подгонки применится правка Krea Edit.",
+        fitNote: "Flux Fill дорисует края, оригинал останется как есть. Пустое поле «Что изменить» — только подгонка; заполнено — подгонка, затем правка Krea Edit.",
         fitModelsNeed: "Модели Flux Fill не скачаны — нажми «📥 Модели» → скачать пакет Flux Fill.",
         frame: "КАДР", aspect: "Форма кадра", quality: "Качество",
         sharpness: "Резкость", sharpHint: "1.0 — проверенное значение; портрет — меньше",
-        variant: "ВАРИАНТ", seed: "Номер картинки", after: "После запуска",
+        variant: "ВАРИАНТ", variantShort: "Вариант", seed: "Номер картинки", after: "После запуска",
         count: "Картинок за раз", countHint: "На 2K лучше по одной",
         sampling: "РИСОВАНИЕ", steps: "Шаги", cfg: "CFG", sampler: "Сэмплер", scheduler: "Расписание",
         prompterFine: "ПРОМПТЕР", instruction: "Своя инструкция", promptVariant: "Вариант промпта", creativity: "Фантазия",
@@ -71,25 +71,25 @@ const UI = {
     },
     EN: {
         expert: "⚙ expert", help: "📖 help",
-        prompt: "WHAT TO DRAW", promptHint: "In your own words — any language works",
+        prompt: "WHAT TO DRAW", promptHint: "any language works",
         promptPh: "For example: a ginger cat astronaut in a glass helmet, Earth behind, 3D cartoon",
-        bigEditor: "📝 Big editor",
-        prompter: "AUTO-PROMPTER", prompterHint: "Fills in what you did not write: fabrics, light, details, setting",
-        editPrompt: "WHAT TO CHANGE", editPromptHint: "For example: change the dress to black, keep everything else the same",
+        bigEditor: "📝 Big editor", bigEditorShort: "📝 editor",
+        prompter: "Prompter", prompterHint: "Fills in what you did not write: fabrics, light, details, setting",
+        editPrompt: "WHAT TO CHANGE", editPromptHint: "what to change — any language",
         editPromptPh: "For example: recolor the dress to black — same woman, pose, background and light",
         editPrompterHint: "Rewrites your request as a short English edit instruction: what changes and what stays",
         editSec: "IMAGE EDITING (IMAGE → IMAGE)",
         editLora: "Edit LoRA", editBoost: "Reference boost (ref_boost)", editGrounding: "Vision grounding (px)",
-        editStrength: "Edit LoRA strength",
+        editStrength: "Edit LoRA strength", editFine: "IMAGE EDITING (FINE)",
         editAutoNote: "Output follows the source picture's size (up to ~2 MP). Everything you did not ask to change stays — describe only the change.",
         fitSec: "FIT TO SIZE (FLUX FILL)",
-        fitSize: "📐 Fit to size (outpaint edges)", fitPreset: "Target size", fitWidth: "Width", fitHeight: "Height",
+        fitSize: "📐 Fit to size (Flux Fill)", fitPreset: "Target size", fitWidth: "Width", fitHeight: "Height",
         fitPrompt: "What to paint at the edges",
-        fitNote: "Flux Fill paints the missing edges, the original stays untouched. Empty «What to change» = fit only; otherwise Krea Edit runs after fitting.",
+        fitNote: "Flux Fill paints the edges, the original stays untouched. Empty «What to change» = fit only; otherwise Krea Edit runs after fitting.",
         fitModelsNeed: "Flux Fill models are not downloaded — press «📥 Models» → download the Flux Fill pack.",
         frame: "FRAME", aspect: "Aspect ratio", quality: "Quality",
         sharpness: "Sharpness", sharpHint: "1.0 is tested; portraits — less",
-        variant: "VARIANT", seed: "Picture number", after: "After run",
+        variant: "VARIANT", variantShort: "Variant", seed: "Picture number", after: "After run",
         count: "Pictures per run", countHint: "At 2K, one at a time is best",
         sampling: "SAMPLING", steps: "Steps", cfg: "CFG", sampler: "Sampler", scheduler: "Scheduler",
         prompterFine: "PROMPTER", instruction: "Custom instruction", promptVariant: "Prompt variant", creativity: "Creativity",
@@ -342,41 +342,47 @@ function showHelp() {
 const CSS = `
 .ni{box-sizing:border-box;width:100%;font:13px/1.4 "Segoe UI",Arial,sans-serif;color:#e7eef7;padding:2px 2px 6px}
 .ni *{box-sizing:border-box}
-.ni-bar{display:flex;gap:6px;align-items:center;margin-bottom:9px;flex-wrap:wrap}
+.ni-bar{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
 .ni-pill{background:#262d38;border:1px solid #55606f;border-radius:14px;padding:3px 11px;font-size:12px;color:#c3ccd8;cursor:pointer;user-select:none}
 .ni-pill:hover{border-color:#8aa0b8;color:#fff}
 .ni-pill.on{background:#3d5a80;border-color:#78a3d4;color:#fff}
 .ni-sp{flex:1}
-.ni-sec{margin-bottom:9px}
-.ni-lab{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:4px}
-.ni-lab b{color:#f2f6fb;font-weight:600;letter-spacing:.3px;font-size:12px}
-.ni-lab i{color:#93a2b4;font-style:normal;font-size:11.5px;text-align:right}
-.ni select,.ni input{background:#1d2634;color:#e9f0fa;border:1px solid #46566b;border-radius:6px;padding:5px 8px;font:12.5px "Segoe UI",Arial,sans-serif;width:100%}
-.ni textarea{background:#101a2b;color:#e8f1ff;border:1px solid #334c72;border-radius:7px;padding:8px 10px;font:13px/1.5 "Segoe UI",Arial,sans-serif;width:100%;resize:vertical;outline:none}
-.ni .ni-prompt{min-height:76px}
-.ni .ni-final{min-height:82px;font-size:12px}
+.ni-sec{margin-bottom:6px}
+.ni-lab{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:2px}
+.ni-lab b{color:#f2f6fb;font-weight:600;letter-spacing:.3px;font-size:12px;white-space:nowrap}
+.ni-lab i{color:#93a2b4;font-style:normal;font-size:11.5px;text-align:right;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ni select,.ni input{background:#1d2634;color:#e9f0fa;border:1px solid #46566b;border-radius:6px;padding:4px 8px;font:12.5px "Segoe UI",Arial,sans-serif;width:100%}
+.ni textarea{background:#101a2b;color:#e8f1ff;border:1px solid #334c72;border-radius:7px;padding:7px 9px;font:13px/1.45 "Segoe UI",Arial,sans-serif;width:100%;resize:vertical;outline:none}
+.ni .ni-prompt{min-height:62px}
+.ni .ni-fit-in{min-height:34px;font-size:12px;padding:5px 8px}
+.ni .ni-final{min-height:72px;font-size:12px}
 .ni-btn{background:#2f4561;color:#fff;border:1px solid #52749b;border-radius:6px;padding:5px 11px;cursor:pointer;font:12px "Segoe UI",Arial,sans-serif;margin-top:5px}
 .ni-btn:hover{background:#3b567a}
 .ni-btn.main{background:#2a7fc4;border-color:#4fa5e0;font-weight:600;width:100%;padding:8px;margin-top:4px}
 .ni-btn.warn{background:#7a3c3c;border-color:#a55a5a}
-.ni-row{display:flex;gap:7px;align-items:center;margin-bottom:4px}
-.ni-row>span{color:#a9b8c9;font-size:12px;min-width:96px}
-.ni-row>input,.ni-row>select{flex:1}
-.ni-check{display:flex;gap:8px;align-items:center;color:#c4d0de;font-size:12.5px;cursor:pointer;margin:4px 0}
-.ni-check input{width:auto}
-.ni-exp{background:#222b38;border:1px solid #4a4b3d;border-radius:7px;padding:8px 10px;margin:6px 0 9px}
-.ni-exp h4{margin:7px 0 4px;font-size:11.5px;color:#f0cd8a;font-weight:600;letter-spacing:.4px}
-.ni-note{font-size:11.5px;color:#e0b98a;background:#2c261c;border:1px solid #615338;border-radius:6px;padding:6px 9px;margin:5px 0}
-.ni-prog{background:#18212d;border:1px solid #36516f;border-radius:8px;padding:8px 10px}
-.ni-stages{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:7px}
-.ni-stage{font-size:11px;padding:2px 8px;border-radius:10px;background:#263040;color:#8291a2;border:1px solid #33435a}
+.ni-btn.sm{padding:1px 8px;font-size:11px;line-height:1.4;margin-top:0;flex:none}
+.ni-row{display:flex;gap:7px;align-items:center;margin-bottom:3px}
+.ni-row>span{color:#a9b8c9;font-size:12px;min-width:92px;flex:none}
+.ni-row>input,.ni-row>select{flex:1;min-width:0}
+.ni-check{display:flex;gap:7px;align-items:center;color:#c4d0de;font-size:12px;cursor:pointer;margin:1px 0}
+.ni-check input{width:auto;flex:none}
+.ni-exp{background:#222b38;border:1px solid #4a4b3d;border-radius:7px;padding:7px 9px;margin:5px 0 7px}
+.ni-exp h4{margin:7px 0 3px;font-size:11.5px;color:#f0cd8a;font-weight:600;letter-spacing:.4px}
+.ni-note{font-size:11.5px;color:#e0b98a;background:#2c261c;border:1px solid #615338;border-radius:6px;padding:5px 8px;margin:4px 0}
+.ni-prog{background:#18212d;border:1px solid #36516f;border-radius:8px;padding:5px 9px}
+.ni-stages{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+.ni-stage{font-size:11px;padding:1px 8px;border-radius:10px;background:#263040;color:#8291a2;border:1px solid #33435a}
 .ni-stage.now{background:#3d5a80;color:#fff;border-color:#78a3d4}
 .ni-stage.ok{background:#25402a;color:#bfe3bf;border-color:#4d7a4d}
-.ni-track{height:12px;border-radius:6px;background:#101822;border:1px solid #2b3a4f;overflow:hidden}
-.ni-fill{height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#2f7d4f,#5fd09a);transition:width .5s}
+.ni-track{height:7px;border-radius:4px;background:#101822;border:1px solid #2b3a4f;overflow:hidden}
+.ni-fill{height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#2f7d4f,#5fd09a);transition:width .5s}
 .ni-fill.err{background:linear-gradient(90deg,#7d2f2f,#c95b5b)}
-.ni-pt{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:#cfe0f5;margin-top:5px}
-.ni-pt span:last-child{color:#93a2b4}
+.ni-pt{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#cfe0f5;margin-top:3px}
+.ni-pt span:last-child{color:#93a2b4;white-space:nowrap}
+.ni-head{display:flex;align-items:baseline;gap:8px;cursor:pointer;user-select:none;padding:1px 0}
+.ni-head b{color:#f2f6fb;font-weight:600;letter-spacing:.3px;font-size:12px;white-space:nowrap}
+.ni-final-prev{color:#93a2b4;font-size:11px;flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni-arrow{color:#93a2b4;font-size:10px;flex:none}
 .ni-help{position:fixed;inset:0;background:#000a;z-index:100000;display:flex;align-items:center;justify-content:center}
 .ni-help-box{background:#18202c;color:#e6edf6;border:1px solid #48617e;border-radius:10px;max-width:760px;width:92vw;max-height:86vh;overflow:auto;padding:16px 22px;position:relative;box-shadow:0 10px 40px #000a}
 .ni-help-close{position:sticky;top:0;float:right;background:#3d5a80;color:#fff;border:0;border-radius:6px;padding:4px 12px;cursor:pointer}
@@ -892,11 +898,10 @@ function buildPanel(node, specs) {
 
     // что нарисовать
     const promptSec = el("div", "ni-sec");
-    const [promptB, promptI] = (() => {
-        const r = el("div", "ni-lab"), b = el("b"), i = el("i");
-        r.append(b, i); promptSec.append(r);
-        return [b, i];
-    })();
+    const promptLab = el("div", "ni-lab"), promptB = el("b"), promptI = el("i");
+    const editorBtn = button("", "sm", () => openEditor(node));
+    promptLab.append(promptB, promptI, editorBtn);
+    promptSec.append(promptLab);
     const promptArea = el("textarea", "ni-prompt");
     promptArea.spellcheck = false;
     promptArea.oninput = () => {
@@ -904,65 +909,56 @@ function buildPanel(node, specs) {
         if (w) w.value = promptArea.value;
     };
     promptSec.append(promptArea);
-    const editorBtn = button("", "", () => openEditor(node));
-    promptSec.append(editorBtn);
     inner.appendChild(promptSec);
 
-    // автопромтер
+    // автопромтер: одна строка «подпись + выбор»
     const autSec = el("div", "ni-sec");
-    const autLab = el("div", "ni-lab"), autB = el("b"), autI = el("i");
-    autLab.append(autB, autI); autSec.append(autLab);
-    field(autSec, "prompter", "prompter");
+    const autSel = row(autSec, "prompter", "prompter");
     inner.append(autSec);
 
-    // кадр
+    // кадр: качество и резкость (форма кадра прячется, когда подключена картинка)
     const frameSec = el("div", "ni-sec");
-    const frameLab = el("div", "ni-lab"), frameB = el("b"), frameI = el("i");
-    frameLab.append(frameB, frameI); frameSec.append(frameLab);
     const aspectRow = row(frameSec, "aspect", "aspect");
     const qualityRow = row(frameSec, "quality", "quality");
     const sharpRow = row(frameSec, "sharpness", "sharpness");
     inner.append(frameSec);
 
-    // правка картинки (видна, когда подключён вход image)
+    // правка картинки (видна, когда подключён вход image): тут только LoRA, тонкое — в эксперте
     const editSec = el("div", "ni-sec");
-    const editLab = el("div", "ni-lab"), editB = el("b"), editI = el("i");
-    editLab.append(editB, editI); editSec.append(editLab);
     row(editSec, "editLora", "edit_lora");
-    row(editSec, "editBoost", "edit_boost");
-    row(editSec, "editGrounding", "edit_grounding");
-    const editNote = el("div", "ni-note"); editSec.append(editNote);
     inner.append(editSec);
 
     // подгонка под размер (опция Flux Fill; видна, когда подключён вход image)
     const fitSec = el("div", "ni-sec");
-    const fitLab = el("div", "ni-lab"), fitB = el("b"), fitI = el("i");
-    fitLab.append(fitB, fitI); fitSec.append(fitLab);
-    const fitChk = field(fitSec, "fitSize", "fit_size", "check");
+    field(fitSec, "fitSize", "fit_size", "check");
     const fitPresetInp = row(fitSec, "fitPreset", "fit_preset");
     const fitWidthInp = row(fitSec, "fitWidth", "fit_width");
     const fitHeightInp = row(fitSec, "fitHeight", "fit_height");
     const fitPromptInp = row(fitSec, "fitPrompt", "fit_prompt");
+    if (fitPromptInp) fitPromptInp.classList.add("ni-fit-in");
     const fitNote = el("div", "ni-note"); fitSec.append(fitNote);
-    const fitChkWrap = fitChk ? fitChk.parentElement : null;
     const fitPresetRow = fitPresetInp ? fitPresetInp.parentElement : null;
     const fitWidthRow = fitWidthInp ? fitWidthInp.parentElement : null;
     const fitHeightRow = fitHeightInp ? fitHeightInp.parentElement : null;
     const fitPromptRow = fitPromptInp ? fitPromptInp.parentElement : null;
     inner.append(fitSec);
 
-    // вариант
+    // вариант: номер и что делать после запуска — в одну строку
     const varSec = el("div", "ni-sec");
-    const varLab = el("div", "ni-lab"), varB = el("b"), varI = el("i");
-    varLab.append(varB, varI); varSec.append(varLab);
-    const seedRow = row(varSec, "seed", "seed");
-    const afterRow = row(varSec, "after", "control_after_generate");
+    const seedRow = el("div", "ni-row");
+    const seedLab = el("span");
+    seedRow.append(seedLab);
+    const seedInp = field(seedRow, "seed", "seed");
+    if (seedInp) {
+        seedInp.style.flex = "0 0 92px"; seedInp.style.width = "92px";
+        ctl[ctl.length - 1][2] = seedLab; ctl[ctl.length - 1][3] = "variantShort";
+    }
+    const afterSel = field(seedRow, "after", "control_after_generate");
+    varSec.append(seedRow);
     inner.append(varSec);
 
-    // ход работы
+    // ход работы — тонкая полоса
     const progSec = el("div", "ni-sec");
-    const progLab = el("div", "ni-lab"), progB = el("b");
-    progLab.append(progB); progSec.append(progLab);
     const prog = el("div", "ni-prog");
     const stages = el("div", "ni-stages");
     const track = el("div", "ni-track"), fill = el("div", "ni-fill");
@@ -973,13 +969,18 @@ function buildPanel(node, specs) {
     progSec.append(prog);
     inner.append(progSec);
 
-    // итоговый промпт
+    // итоговый промпт — свёрнут, раскрывается кликом
     const finalSec = el("div", "ni-sec");
-    const finalLab = el("div", "ni-lab"), finalB = el("b");
-    finalLab.append(finalB); finalSec.append(finalLab);
+    let finalOpen = false;
+    const finalHead = el("div", "ni-head");
+    const finalB = el("b"), finalPrev = el("span", "ni-final-prev"), finalArrow = el("span", "ni-arrow");
+    finalHead.append(finalB, finalPrev, finalArrow);
+    finalSec.append(finalHead);
+    const finalBody = el("div");
+    finalSec.append(finalBody);
     const finalArea = el("textarea", "ni-final");
     finalArea.readOnly = true;
-    finalSec.append(finalArea);
+    finalBody.append(finalArea);
     const editBtn = button("", "", () => {
         if (!node.__neronFinal) {
             alert(L("Сначала сделай картинку — тогда появится итоговый промпт.", "Make a picture first — the final prompt will appear here."));
@@ -995,7 +996,8 @@ function buildPanel(node, specs) {
         node.__niPaint?.();
         openEditor(node);
     });
-    finalSec.append(editBtn);
+    finalBody.append(editBtn);
+    finalHead.onclick = () => { finalOpen = !finalOpen; node.__niPaint?.(); };
     inner.append(finalSec);
 
     // кнопка моделей
@@ -1028,11 +1030,14 @@ function buildPanel(node, specs) {
     instrSec.append(instrArea); expBox.append(instrSec);
     row(expBox, "promptVariant", "prompter_seed");
     row(expBox, "creativity", "prompter_creativity");
+    const hEdit = el("h4"); expBox.append(hEdit);
+    const editBoostInp = row(expBox, "editBoost", "edit_boost");
+    const editGroundingInp = row(expBox, "editGrounding", "edit_grounding");
+    const editStrengthInp = row(expBox, "editStrength", "edit_strength");
+    const editFineRows = [editBoostInp, editGroundingInp, editStrengthInp].filter(Boolean).map((x) => x.parentElement);
     const hStyle = el("h4"); expBox.append(hStyle);
     row(expBox, "styleLora", "style_lora");
     row(expBox, "styleStrength", "style_strength");
-    const editStrengthInp = row(expBox, "editStrength", "edit_strength");
-    const editStrengthRow = editStrengthInp ? editStrengthInp.parentElement : null;
     const hModels = el("h4"); expBox.append(hModels);
     field(expBox, "keepLoaded", "keep_loaded", "check");
     row(expBox, "unet", "unet_model");
@@ -1093,6 +1098,7 @@ function buildPanel(node, specs) {
             stages.innerHTML = "";
             for (const s of wanted) stages.append(el("span", "ni-stage now", s));
         }
+        stages.style.display = wanted.length ? "" : "none";
     }
     node.__niPaintProgress = paintProgress;
 
@@ -1113,15 +1119,15 @@ function buildPanel(node, specs) {
         promptArea.placeholder = wImage ? t.editPromptPh : t.promptPh;
         if (document.activeElement !== promptArea) promptArea.value = W(node, "text")?.value ?? "";
         if (document.activeElement !== instrArea) instrArea.value = W(node, "prompter_instruction")?.value ?? "";
-        editorBtn.textContent = t.bigEditor;
-        autB.textContent = t.prompter; autI.textContent = wImage ? t.editPrompterHint : t.prompterHint;
-        editB.textContent = t.editSec; editI.textContent = "";
-        editNote.textContent = t.editAutoNote;
-        fitB.textContent = t.fitSec; fitI.textContent = "";
-        frameB.textContent = t.frame; frameI.textContent = "";
-        varB.textContent = t.variant; varI.textContent = "";
-        progB.textContent = t.progress;
+        editorBtn.textContent = t.bigEditorShort;
+        editorBtn.title = t.bigEditor;
+        if (autSel) autSel.title = wImage ? t.editPrompterHint : t.prompterHint;
+        if (seedInp) seedInp.title = t.seed;
+        if (afterSel) afterSel.title = t.after;
         finalB.textContent = t.final;
+        finalPrev.textContent = node.__neronFinal ? String(node.__neronFinal).replace(/\s+/g, " ") : "";
+        finalArrow.textContent = finalOpen ? "▾" : "▸";
+        finalBody.style.display = finalOpen ? "" : "none";
         finalArea.placeholder = t.finalPh;
         editBtn.textContent = t.editFinal;
         modelsBtn.textContent = t.models;
@@ -1130,6 +1136,7 @@ function buildPanel(node, specs) {
         expNote.textContent = t.expertNote;
         hSample.textContent = t.sampling;
         hPrompter.textContent = t.prompterFine;
+        hEdit.textContent = t.editFine;
         hStyle.textContent = t.style;
         hModels.textContent = t.modelsFine;
         instrB.textContent = t.instruction;
@@ -1151,11 +1158,12 @@ function buildPanel(node, specs) {
         }
         const wSized = linked(node, "width") && linked(node, "height");
         const wPrompt = linked(node, "prompt_text");
-        if (aspectRow) aspectRow.style.display = (wSized || wImage) ? "none" : "";
-        if (qualityRow) qualityRow.style.display = wSized ? "none" : "";
-        sharpRow.style.display = wSized ? "none" : "";
+        if (aspectRow) aspectRow.parentElement.style.display = (wSized || wImage) ? "none" : "";
+        if (qualityRow) qualityRow.parentElement.style.display = wSized ? "none" : "";
+        sharpRow.parentElement.style.display = wSized ? "none" : "";
         editSec.style.display = wImage ? "" : "none";
-        if (editStrengthRow) editStrengthRow.style.display = wImage ? "" : "none";
+        hEdit.style.display = wImage ? "" : "none";
+        for (const r of editFineRows) if (r) r.style.display = wImage ? "" : "none";
         // подгонка под размер: галочка видна при подключённой картинке, остальное — когда включена
         const fitOn = wImage && !!W(node, "fit_size")?.value;
         const customFit = String(W(node, "fit_preset")?.value || "").startsWith("✏");
@@ -1165,8 +1173,9 @@ function buildPanel(node, specs) {
         if (fitPromptRow) fitPromptRow.style.display = fitOn ? "" : "none";
         if (fitWidthRow) fitWidthRow.style.display = (fitOn && customFit) ? "" : "none";
         if (fitHeightRow) fitHeightRow.style.display = (fitOn && customFit) ? "" : "none";
-        fitNote.textContent = (fitOn && !fluxOk) ? t.fitModelsNeed : t.fitNote;
-        fitNote.style.color = (fitOn && !fluxOk) ? "#ffcc80" : "";
+        fitNote.style.display = fitOn ? "" : "none";
+        fitNote.textContent = fluxOk ? t.fitNote : t.fitModelsNeed;
+        fitNote.style.color = fluxOk ? "" : "#ffcc80";
         refreshButtons();
         promptArea.style.display = wPrompt ? "none" : "";
         editorBtn.style.display = wPrompt ? "none" : "";
@@ -1174,7 +1183,7 @@ function buildPanel(node, specs) {
         wireNote.style.display = (wSized || wPrompt) ? "" : "none";
         wireNote.textContent = wPrompt ? t.wiredPrompt : t.wiredSize;
         expBox.style.display = W(node, "expert")?.value === true ? "" : "none";
-        if (node.__neronFinal) finalArea.value = node.__neronFinal;
+        finalArea.value = node.__neronFinal || "";
         paintProgress();
         fit();
     }

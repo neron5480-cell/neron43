@@ -35,7 +35,7 @@ It is the same Qwen3-VL 4B that encodes text for Krea, so there is nothing extra
 - text in the picture follows the Krea authors' rule: only words in quotes;
 - input in any language becomes an English prompt.
 
-The final prompt is shown at the bottom of the node. If the text and mode have not changed, the prompter does not run again. **✏ Edit final prompt** puts the prompt into the text field so you can edit it by hand. Long prompts are easiest in the **📝 Big prompt editor**: it opens from the button under the field, and by itself when you pick «✍ as is». A prompt can also come by wire into the `prompt_text` input.
+The final prompt sits in the collapsed **«Final prompt ▸»** row at the bottom of the node (click the row to expand it). If the text and mode have not changed, the prompter does not run again. In the expanded block **✏ Edit final prompt** puts the prompt into the text field so you can edit it by hand. Long prompts are easiest in the **📝 Big prompt editor**: it opens from the small **📝 editor** button in the prompt heading (and by itself when you pick «✍ as is»). A prompt can also come by wire into the `prompt_text` input.
 
 > ⚠ **Where the prompter falls short** (tested live). It is small (4B) and great for light scenes: one or two characters, a landscape, an object, a machine. A busy scene with many characters, each described separately, is beyond it: the people come out alike, and no instruction tweak fixes that. For such scenes write the prompt yourself (in English) or ask a big AI (Gemini, ChatGPT, Claude…) to describe *every character separately and differently*, then paste its answer with **✍ as is**.
 
@@ -45,7 +45,7 @@ Connect a source photo to the `image` input. The panel switches to «WHAT TO CHA
 
 - **Size** follows the source photo (same proportions, up to ~2 MP depending on quality).
 - **Prompter** in edit mode turns your request into a short English edit instruction («what to change and what to keep»). Krea Edit expects English — the prompter handles that.
-- **Image editing** section: **Edit LoRA** («auto» picks Identity for «the same person» tasks, otherwise General), **Reference boost (ref_boost)** (default 4.0 — higher keeps the source more strictly), **Vision grounding (px)** (default 768 — resolution at which Qwen3-VL looks at the picture), **Edit LoRA strength** (expert, default 1.0).
+- **Edit LoRA** row in the main panel («auto» picks Identity for «the same person» tasks, otherwise General). Fine settings live in **⚙ expert** → «IMAGE EDITING (FINE)»: **Reference boost (ref_boost)** (default 4.0 — higher keeps the source more strictly), **Vision grounding (px)** (default 768 — resolution at which Qwen3-VL looks at the picture), **Edit LoRA strength** (default 1.0).
 - **Edit LoRAs** (872 MB each, into `models/loras`): `krea2_general_edit_v2_r128.safetensors` (general edits) and `krea2_identity_edit_v2_r128.safetensors` (same person in a new scene/outfit) from <https://huggingface.co/conradlocke/krea2-identity-edit> (full versions and `_r64` also work). V2 license: free for personal / non-commercial use, commercial by agreement with the author.
 - A style LoRA is ignored in edit mode (the edit LoRA is used instead).
 
