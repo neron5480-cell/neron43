@@ -12,6 +12,9 @@ const ROUTE = "/neron_image";
 const EVENT_PROGRESS = "neron_image.progress";
 const EVENT_DOWNLOAD = "neron_image.download";
 const LANG_KEY = "neron-image-lang";
+// промт дорисовки по умолчанию и его старый вариант (старый вызывал клонов людей в полях — меняем на новый)
+const FIT_PROMPT_DEFAULT = "empty studio background, soft draped fabric backdrop continuing seamlessly to the edges, plain background, no people, no figures, soft lighting";
+const FIT_PROMPT_OLD = "seamless natural continuation of the same scene and background, same lighting, same style, photorealistic";
 const DESK_LANG_KEY = "neron-studio-lang";
 const NAMED = "neron_values";
 const NOTE_FLAG = "ni_note";
@@ -31,6 +34,18 @@ const UI = {
         promptPh: "Например: рыжий кот-астронавт в стеклянном шлеме на фоне Земли, 3D мультфильм",
         bigEditor: "📝 Большой редактор",
         prompter: "АВТОПРОМТЕР", prompterHint: "Допишет то, чего ты не написал: ткани, свет, детали, место",
+        editPrompt: "ЧТО ИЗМЕНИТЬ", editPromptHint: "Например: поменяй платье на чёрное, всё остальное оставь как есть",
+        editPromptPh: "Например: перекрась платье в чёрный цвет — та же девушка, поза, фон и свет",
+        editPrompterHint: "Перепишет просьбу как короткую английскую инструкцию-правку: что изменить и что сохранить",
+        editSec: "ПРАВКА КАРТИНКИ (КАРТИНКА → КАРТИНКА)",
+        editLora: "LoRA правки", editBoost: "Привязка к фото (ref_boost)", editGrounding: "Зрение (grounding px)",
+        editStrength: "Сила LoRA правки",
+        editAutoNote: "Размер — по исходной картинке (до ~2 Мп). Всё, что не просил менять, сохраняется — опиши только изменение.",
+        fitSec: "ПОДГОНКА ПОД РАЗМЕР (FLUX FILL)",
+        fitSize: "📐 Подогнать под размер (дорисовать края)", fitPreset: "Формат", fitWidth: "Ширина", fitHeight: "Высота",
+        fitPrompt: "Что дорисовать по краям",
+        fitNote: "Flux Fill дорисует недостающие края, оригинал остаётся без изменений. Если поле «Что изменить» пустое — будет только подгонка размера, иначе после подгонки применится правка Krea Edit.",
+        fitModelsNeed: "Модели Flux Fill не скачаны — нажми «📥 Модели» → скачать пакет Flux Fill.",
         frame: "КАДР", aspect: "Форма кадра", quality: "Качество",
         sharpness: "Резкость", sharpHint: "1.0 — проверенное значение; портрет — меньше",
         variant: "ВАРИАНТ", seed: "Номер картинки", after: "После запуска",
@@ -60,6 +75,18 @@ const UI = {
         promptPh: "For example: a ginger cat astronaut in a glass helmet, Earth behind, 3D cartoon",
         bigEditor: "📝 Big editor",
         prompter: "AUTO-PROMPTER", prompterHint: "Fills in what you did not write: fabrics, light, details, setting",
+        editPrompt: "WHAT TO CHANGE", editPromptHint: "For example: change the dress to black, keep everything else the same",
+        editPromptPh: "For example: recolor the dress to black — same woman, pose, background and light",
+        editPrompterHint: "Rewrites your request as a short English edit instruction: what changes and what stays",
+        editSec: "IMAGE EDITING (IMAGE → IMAGE)",
+        editLora: "Edit LoRA", editBoost: "Reference boost (ref_boost)", editGrounding: "Vision grounding (px)",
+        editStrength: "Edit LoRA strength",
+        editAutoNote: "Output follows the source picture's size (up to ~2 MP). Everything you did not ask to change stays — describe only the change.",
+        fitSec: "FIT TO SIZE (FLUX FILL)",
+        fitSize: "📐 Fit to size (outpaint edges)", fitPreset: "Target size", fitWidth: "Width", fitHeight: "Height",
+        fitPrompt: "What to paint at the edges",
+        fitNote: "Flux Fill paints the missing edges, the original stays untouched. Empty «What to change» = fit only; otherwise Krea Edit runs after fitting.",
+        fitModelsNeed: "Flux Fill models are not downloaded — press «📥 Models» → download the Flux Fill pack.",
         frame: "FRAME", aspect: "Aspect ratio", quality: "Quality",
         sharpness: "Sharpness", sharpHint: "1.0 is tested; portraits — less",
         variant: "VARIANT", seed: "Picture number", after: "After run",
@@ -428,6 +455,7 @@ function syncSlotLabels(node) {
         width: L("Ширина", "Width"),
         height: L("Высота", "Height"),
         prompt_text: L("Промпт проводом", "Prompt by wire"),
+        image: L("Картинка-источник (правка)", "Source image (edit)"),
     };
     const outs = {
         image: L("Картинка", "Image"),
@@ -528,15 +556,19 @@ async function fetchStatus() {
 }
 function refreshButtons() {
     const s = DL.status;
-    let label = T().models;
-    if (s) {
-        const miss = s.files.filter((f) => !f.present).length;
-        const st = s.download?.state;
-        if (st === "downloading" || st === "probing") label = T().modelsBusy;
-        else if (miss === 0) label = T().modelsOk;
-        else label = T().modelsNeed(miss, s.files.length);
-    }
     for (const n of DL.nodes) {
+        let label = T().models;
+        if (s) {
+            let files = s.files || [];
+            let miss = files.filter((f) => !f.present).length;
+            const fitOn = !!n.widgets?.find((w) => w.name === "fit_size")?.value;
+            const fp = s.extra_packs?.fluxfill;
+            if (fitOn && fp) { miss += fp.files.filter((f) => !f.present).length; files = files.concat(fp.files); }
+            const st = s.download?.state;
+            if (st === "downloading" || st === "probing") label = T().modelsBusy;
+            else if (miss === 0) label = T().modelsOk;
+            else label = T().modelsNeed(miss, files.length);
+        }
         if (n.__niModelsBtn) n.__niModelsBtn.textContent = label;
     }
 }
@@ -548,7 +580,7 @@ function hookDownload() {
         const st = e.detail?.state;
         if (st === "done") {
             try { app.refreshComboInNodes?.(); } catch (_) {}
-            fetchStatus().then(() => DL.dialog?.render());
+            fetchStatus().then(() => { DL.dialog?.render(); repaintAll(); });
         } else { refreshButtons(); DL.dialog?.render(); }
     });
 }
@@ -574,6 +606,8 @@ function openModelsDialog(greeting) {
         }
         const missing = s.files.filter((f) => !f.present);
         const d = s.download || {};
+        const fx = s.extra_packs?.fluxfill;
+        const fxMissing = fx ? fx.files.filter((f) => !f.present) : [];
         if (greeting && missing.length) {
             const g = el("div", "", L(
                 "👋 Каких-то моделей пока нет. Нажми «Скачать пакет» — нода скачает недостающее сама и разложит по папкам. Что уже лежит — не трогает.",
@@ -596,6 +630,34 @@ function openModelsDialog(greeting) {
             list.append(line);
         }
         box.append(list);
+        if (fx) {
+            const fh = el("div", "", "📐 " + pick(fx.title || "Flux Fill"));
+            fh.style.cssText = "font:bold 14px sans-serif;margin-top:12px;";
+            box.append(fh);
+            const fd = el("div", "", pick(fx.description || ""));
+            fd.style.cssText = "color:#b0bec5;white-space:pre-wrap;margin:4px 0 8px;";
+            box.append(fd);
+            const fl = el("div", "");
+            fl.style.cssText = list.style.cssText;
+            for (const f of fx.files) {
+                const part = (!f.present && f.partial_bytes) ? `  (${L("скачано", "downloaded")} ${gb(f.partial_bytes)} ${L("ГБ", "GB")} — ${L("докачаю", "will resume")})` : "";
+                const alt = (f.present && f.have && f.have !== f.name) ? `  (${L("есть замена", "have")}: ${f.have})` : "";
+                const line = el("div", "", `${f.present ? "✅" : "❌"} ${f.name}${alt}${part}`);
+                line.style.color = f.present ? "#9be7a0" : "#ffcc80";
+                fl.append(line);
+            }
+            box.append(fl);
+            if (fx.size_note) {
+                const fn = el("div", "", L("Объём пакета Flux Fill", "Flux Fill pack size") + ": " + pick(fx.size_note));
+                fn.style.cssText = "color:#90a4ae;margin-bottom:6px;";
+                box.append(fn);
+            }
+            if (!fxMissing.length) {
+                const okf = el("div", "", "✅ " + L("Flux Fill на месте (нужен только для «Подогнать под размер»)", "Flux Fill is ready (only needed for «Fit to size»)"));
+                okf.style.cssText = "color:#9be7a0;margin:4px 0 8px;";
+                box.append(okf);
+            }
+        }
         const info = [];
         if (s.size_note) info.push(L("Объём пакета", "Pack size") + ": " + pick(s.size_note));
         if (s.free_gb != null) info.push(L("Свободно на диске", "Free disk") + ": " + s.free_gb.toFixed(0) + " " + L("ГБ", "GB"));
@@ -606,7 +668,7 @@ function openModelsDialog(greeting) {
         box.append(inf);
 
         const busy = d.state === "downloading" || d.state === "probing";
-        if (!missing.length) {
+        if (!missing.length && !fxMissing.length) {
             const ok = el("div", "", "✅ " + L("Всё на месте! Напиши, что нарисовать, и жми кнопку запуска.", "All set! Write what to draw and press Run."));
             ok.style.cssText = "color:#9be7a0;font:bold 14px sans-serif;margin:10px 0;white-space:pre-wrap;";
             box.append(ok, button(t.close, "", close));
@@ -671,13 +733,19 @@ function openModelsDialog(greeting) {
             row.append(button(t.stop, "warn", async () => {
                 await api.fetchApi(ROUTE + "/cancel", { method: "POST", body: "{}" });
             }));
-        } else {
+        } else if (missing.length) {
             const resume = s.files.some((f) => !f.present && f.partial_bytes);
             row.append(button(resume ? t.resume : t.downloadPack, "", async () => {
                 if (needToken && !s.token_set && tokenInput && tokenInput.value.trim()) {
                     await api.fetchApi(ROUTE + "/token", { method: "POST", body: JSON.stringify({ token: tokenInput.value.trim() }) });
                 }
                 await api.fetchApi(ROUTE + "/download", { method: "POST", body: JSON.stringify({ pack: s.pack_id }) });
+                await fetchStatus(); render();
+            }));
+        } else if (fxMissing.length) {
+            const resumeF = fx.files.some((f) => !f.present && f.partial_bytes);
+            row.append(button((resumeF ? t.resume + " · " : "⏬ ") + L("Скачать пакет Flux Fill", "Download Flux Fill pack"), "", async () => {
+                await api.fetchApi(ROUTE + "/download", { method: "POST", body: JSON.stringify({ pack: "fluxfill" }) });
                 await fetchStatus(); render();
             }));
         }
@@ -778,7 +846,7 @@ function buildPanel(node, specs) {
             const wrap = el("label", "ni-check");
             input = document.createElement("input"); input.type = "checkbox";
             label = el("span");
-            input.onchange = () => setw(node, name, input.checked);
+            input.onchange = () => { setw(node, name, input.checked); node.__niPaint?.(); };
             wrap.append(input, label); parent.append(wrap);
         } else if (w.type === "combo" || Array.isArray(comboList(w))) {
             input = document.createElement("select");
@@ -789,7 +857,12 @@ function buildPanel(node, specs) {
                 o.value = v; o.textContent = pick(v);
                 input.appendChild(o);
             }
-            input.onchange = () => setw(node, name, input.value);
+            input.onchange = () => { setw(node, name, input.value); if (name === "fit_preset") node.__niPaint?.(); };
+            parent.append(input);
+        } else if (typeof w.value === "string" || w.type === "customtext" || w.options?.multiline) {
+            input = document.createElement("textarea");
+            input.className = "ni-prompt"; input.style.minHeight = "44px"; input.spellcheck = false;
+            input.oninput = () => setw(node, name, input.value);
             parent.append(input);
         } else {
             input = document.createElement("input");
@@ -850,6 +923,33 @@ function buildPanel(node, specs) {
     const qualityRow = row(frameSec, "quality", "quality");
     const sharpRow = row(frameSec, "sharpness", "sharpness");
     inner.append(frameSec);
+
+    // правка картинки (видна, когда подключён вход image)
+    const editSec = el("div", "ni-sec");
+    const editLab = el("div", "ni-lab"), editB = el("b"), editI = el("i");
+    editLab.append(editB, editI); editSec.append(editLab);
+    row(editSec, "editLora", "edit_lora");
+    row(editSec, "editBoost", "edit_boost");
+    row(editSec, "editGrounding", "edit_grounding");
+    const editNote = el("div", "ni-note"); editSec.append(editNote);
+    inner.append(editSec);
+
+    // подгонка под размер (опция Flux Fill; видна, когда подключён вход image)
+    const fitSec = el("div", "ni-sec");
+    const fitLab = el("div", "ni-lab"), fitB = el("b"), fitI = el("i");
+    fitLab.append(fitB, fitI); fitSec.append(fitLab);
+    const fitChk = field(fitSec, "fitSize", "fit_size", "check");
+    const fitPresetInp = row(fitSec, "fitPreset", "fit_preset");
+    const fitWidthInp = row(fitSec, "fitWidth", "fit_width");
+    const fitHeightInp = row(fitSec, "fitHeight", "fit_height");
+    const fitPromptInp = row(fitSec, "fitPrompt", "fit_prompt");
+    const fitNote = el("div", "ni-note"); fitSec.append(fitNote);
+    const fitChkWrap = fitChk ? fitChk.parentElement : null;
+    const fitPresetRow = fitPresetInp ? fitPresetInp.parentElement : null;
+    const fitWidthRow = fitWidthInp ? fitWidthInp.parentElement : null;
+    const fitHeightRow = fitHeightInp ? fitHeightInp.parentElement : null;
+    const fitPromptRow = fitPromptInp ? fitPromptInp.parentElement : null;
+    inner.append(fitSec);
 
     // вариант
     const varSec = el("div", "ni-sec");
@@ -931,6 +1031,8 @@ function buildPanel(node, specs) {
     const hStyle = el("h4"); expBox.append(hStyle);
     row(expBox, "styleLora", "style_lora");
     row(expBox, "styleStrength", "style_strength");
+    const editStrengthInp = row(expBox, "editStrength", "edit_strength");
+    const editStrengthRow = editStrengthInp ? editStrengthInp.parentElement : null;
     const hModels = el("h4"); expBox.append(hModels);
     field(expBox, "keepLoaded", "keep_loaded", "check");
     row(expBox, "unet", "unet_model");
@@ -996,18 +1098,26 @@ function buildPanel(node, specs) {
 
     function paint() {
         const t = T();
+        const fpw = W(node, "fit_prompt");
+        if (fpw && typeof fpw.value === "string" && fpw.value.trim() === FIT_PROMPT_OLD) {
+            setw(node, "fit_prompt", FIT_PROMPT_DEFAULT);
+        }
         syncSlotLabels(node);
         ru.classList.toggle("on", LANG === "RU");
         en.classList.toggle("on", LANG === "EN");
         exp.textContent = t.expert;
         exp.classList.toggle("on", W(node, "expert")?.value === true);
         hlp.textContent = t.help;
-        promptB.textContent = t.prompt; promptI.textContent = t.promptHint;
-        promptArea.placeholder = t.promptPh;
+        const wImage = linked(node, "image");
+        promptB.textContent = wImage ? t.editPrompt : t.prompt; promptI.textContent = wImage ? t.editPromptHint : t.promptHint;
+        promptArea.placeholder = wImage ? t.editPromptPh : t.promptPh;
         if (document.activeElement !== promptArea) promptArea.value = W(node, "text")?.value ?? "";
         if (document.activeElement !== instrArea) instrArea.value = W(node, "prompter_instruction")?.value ?? "";
         editorBtn.textContent = t.bigEditor;
-        autB.textContent = t.prompter; autI.textContent = t.prompterHint;
+        autB.textContent = t.prompter; autI.textContent = wImage ? t.editPrompterHint : t.prompterHint;
+        editB.textContent = t.editSec; editI.textContent = "";
+        editNote.textContent = t.editAutoNote;
+        fitB.textContent = t.fitSec; fitI.textContent = "";
         frameB.textContent = t.frame; frameI.textContent = "";
         varB.textContent = t.variant; varI.textContent = "";
         progB.textContent = t.progress;
@@ -1041,8 +1151,23 @@ function buildPanel(node, specs) {
         }
         const wSized = linked(node, "width") && linked(node, "height");
         const wPrompt = linked(node, "prompt_text");
-        for (const inp of [aspectRow, qualityRow]) if (inp) inp.style.display = wSized ? "none" : "";
+        if (aspectRow) aspectRow.style.display = (wSized || wImage) ? "none" : "";
+        if (qualityRow) qualityRow.style.display = wSized ? "none" : "";
         sharpRow.style.display = wSized ? "none" : "";
+        editSec.style.display = wImage ? "" : "none";
+        if (editStrengthRow) editStrengthRow.style.display = wImage ? "" : "none";
+        // подгонка под размер: галочка видна при подключённой картинке, остальное — когда включена
+        const fitOn = wImage && !!W(node, "fit_size")?.value;
+        const customFit = String(W(node, "fit_preset")?.value || "").startsWith("✏");
+        const fluxOk = !DL.status?.extra_packs?.fluxfill || DL.status.extra_packs.fluxfill.all_present;
+        fitSec.style.display = wImage ? "" : "none";
+        if (fitPresetRow) fitPresetRow.style.display = fitOn ? "" : "none";
+        if (fitPromptRow) fitPromptRow.style.display = fitOn ? "" : "none";
+        if (fitWidthRow) fitWidthRow.style.display = (fitOn && customFit) ? "" : "none";
+        if (fitHeightRow) fitHeightRow.style.display = (fitOn && customFit) ? "" : "none";
+        fitNote.textContent = (fitOn && !fluxOk) ? t.fitModelsNeed : t.fitNote;
+        fitNote.style.color = (fitOn && !fluxOk) ? "#ffcc80" : "";
+        refreshButtons();
         promptArea.style.display = wPrompt ? "none" : "";
         editorBtn.style.display = wPrompt ? "none" : "";
         autSec.style.display = wPrompt ? "none" : "";

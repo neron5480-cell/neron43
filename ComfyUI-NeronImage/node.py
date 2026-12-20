@@ -50,6 +50,55 @@ def auto_file(role):
     return None
 
 
+def _resolve_edit_lora(choice):
+    """Файл LoRA правки по выбору: general / identity / авто (general, если есть). Возвращает (имя, роль)."""
+    have = {E.base(f).lower(): f for f in E.files("loras")}
+
+    def pick(role):
+        for name in E.EDIT_LORA_FILES[role]:
+            if name.lower() in have:
+                return have[name.lower()]
+        return None
+
+    if choice == E.EDIT_IDENTITY:
+        return pick("identity"), "identity"
+    if choice == E.EDIT_GENERAL:
+        return pick("general"), "general"
+    g = pick("general")
+    if g:
+        return g, "general"
+    i = pick("identity")
+    if i:
+        return i, "identity"
+    return None, "general"
+
+
+def _fit_models():
+    """Ищет модели Flux Fill для подгонки размера. Возвращает (dict | None, [чего не хватает])."""
+    def first(kind, names):
+        for n in names:
+            f = E.find_file(kind, n)
+            if f:
+                return f
+        return None
+    unet = first("diffusion_models", E.FIT_FLUX_FILES["unet"])
+    clip_l = first("text_encoders", E.FIT_FLUX_FILES["clip_l"])
+    t5 = first("text_encoders", E.FIT_FLUX_FILES["t5"])
+    vae = first("vae", E.FIT_FLUX_FILES["vae"])
+    missing = []
+    if not unet:
+        missing.append("flux1-fill-dev-fp8.safetensors")
+    if not clip_l:
+        missing.append("clip_l.safetensors")
+    if not t5:
+        missing.append("t5xxl_fp8_e4m3fn.safetensors")
+    if not vae:
+        missing.append("ae.safetensors")
+    if missing:
+        return None, missing
+    return {"unet": unet, "clip_l": clip_l, "t5": t5, "vae": vae}, []
+
+
 def _main(label, **o):
     return dict(o, neron_main=True, display_name=label)
 
@@ -146,7 +195,7 @@ class NeronImage:
                                         min=0.1, max=1.5, step=0.05,
                                         tooltip="Ниже — ближе к твоим словам, выше — смелее придумывает.\n\nEN: Lower "
                                                 "— closer to your words; higher — bolder.")),
-                "style_lora": ([E.NO_LORA] + E.files("loras"), _exp("стиль (LoRA) / style (LoRA)", default=E.NO_LORA,
+                "style_lora": ([E.NO_LORA] + E.edit_style_loras(), _exp("стиль (LoRA) / style (LoRA)", default=E.NO_LORA,
                                tooltip="Необязательно. Официальные стили Krea 2 (Comfy-Org/Krea-2, папка loras): "
                                        "krea2_darkbrush, krea2_retroanime, krea2_softwatercolor… Слова-ключ стиля "
                                        "нода допишет сама.\n\nEN: Optional style LoRA; the official Krea 2 styles' "
@@ -163,6 +212,43 @@ class NeronImage:
                 "clip_model": _model_combo("clip", "текстовый энкодер / text encoder"),
                 "vae_model": _model_combo("vae", "VAE"),
                 # новое — строго в конец: сохранённые схемы хранят значения по порядку
+                "edit_lora": (list(E.EDIT_LORA_CHOICES), _exp("LoRA правки / edit LoRA", default=E.EDIT_AUTO,
+                               tooltip="Для картинка → картинка (когда подключён вход image). General Edit V2 — правка на месте "
+                                       "(перекрасить, поменять одежду, свет, фон). Identity Edit V2 — тот же человек в новой "
+                                       "сцене/позе/одежде, сильнее держит лицо. Нужные LoRA качаются с "
+                                       "huggingface.co/conradlocke/krea2-identity-edit в models/loras.\n\nEN: Edit LoRA for "
+                                       "image-to-image (when source image is wired): General Edit V2 for in-place edits, "
+                                       "Identity Edit V2 to restage the same person.")),
+                "edit_boost": ("FLOAT", _exp("привязка к фото / reference boost", default=4.0, min=0.0, max=20.0,
+                               step=0.5, tooltip="ref_boost: 4 — общая правка; 1–2 — тот же человек (Identity); выше — "
+                                                 "сильнее держит исходник.\n\nEN: ref_boost: 4 for general edits; 1–2 for "
+                                                 "identity restaging; higher = pulls harder toward the source.")),
+                "edit_grounding": ("INT", _exp("зрение правки / grounding px", default=768, min=384, max=1536,
+                                    step=64, tooltip="Разрешение, на котором энкодер видит картинку при чтении инструкции: "
+                                                     "768 — по умолчанию; 1024 — сильнее сходство; 512 — упрямее правка.\n\n"
+                                                     "EN: grounding resolution: 768 default; 1024 stronger likeness; "
+                                                     "512 stronger edit adherence.")),
+                "edit_strength": ("FLOAT", _exp("сила LoRA правки / edit LoRA strength", default=1.0, min=0.0, max=1.5,
+                                  step=0.05, tooltip="Сила LoRA правки: 1.0 — как обучена (одна LoRA на задачу).\n\nEN: "
+                                                     "Edit LoRA strength: 1.0 as trained (one LoRA per task).")),
+                "fit_size": ("BOOLEAN", _exp("📐 подогнать под размер (Flux Fill) / fit to size", default=False,
+                              tooltip="Опция для картинка → картинка: привести фото к выбранному формату (1:1, 16:9, 9:16…), "
+                                      "дорисовав недостающие края через Flux Fill. Оригинал остаётся без изменений. "
+                                      "Если поле «что изменить» пустое — будет только подгонка размера; если заполнено — "
+                                      "после подгонки применится правка Krea Edit. Модели Flux Fill качаются в «📥 Модели» "
+                                      "(пакет Flux Fill) только когда эта опция нужна.\n\nEN: Fit-to-size option: outpaints "
+                                      "missing edges with Flux Fill to the chosen format. Empty «what to change» = fit only.")),
+                "fit_preset": (list(E.FIT_PRESET_NAMES), _exp("формат / target size", default=E.FIT_PRESET_NAMES[0],
+                               tooltip="Целевой формат картинки для подгонки: 1:1, 16:9, 9:16, 4:5… или «свой размер».\n\n"
+                                       "EN: Target size for fit-to-size.")),
+                "fit_width": ("INT", _exp("своя ширина / custom width", default=1024, min=256, max=2048, step=32,
+                              tooltip="Ширина для «свой размер» (кратно 16).\n\nEN: Custom width (multiple of 16).")),
+                "fit_height": ("INT", _exp("своя высота / custom height", default=1024, min=256, max=2048, step=32,
+                               tooltip="Высота для «свой размер» (кратно 16).\n\nEN: Custom height (multiple of 16).")),
+                "fit_prompt": ("STRING", _exp("что дорисовать по краям / outpaint prompt", default=E.FIT_PROMPT_DEFAULT,
+                               multiline=True, tooltip="2–4 слова/фразы для Flux Fill: что должно быть на дорисованных "
+                                                       "краях (фон, продолжающий сцену).\n\nEN: Flux Fill prompt: what appears "
+                                                       "on the outpainted edges.")),
             },
             "optional": {
                 "width": ("INT", {"forceInput": True,
@@ -176,6 +262,12 @@ class NeronImage:
                                                       "используется. С автопромтером «✍ как есть» уходит в модель "
                                                       "без изменений.\n\nEN: Your prompt by wire (e.g. from a big text "
                                                       "node); replaces the «what to draw» field."}),
+                "image": ("IMAGE", {"tooltip": "Картинка-источник для правки (картинка → картинка): подключи фото — нода "
+                                               "станет редактором. Напиши, что изменить (например: «поменяй платье на "
+                                               "чёрное»), — остальное сохранится. Работает на Krea 2 + LoRA Identity / "
+                                               "General Edit V2.\n\nEN: Source image for editing (image-to-image): wire a "
+                                               "photo and the node becomes an editor. Write what to change; the rest is "
+                                               "kept."}),
             },
         }
 
@@ -183,12 +275,25 @@ class NeronImage:
                  quality=E.QUALITY_NAMES[2], sharpness=1.0, seed=1, count=1, steps=E.STEPS, cfg=E.CFG, sampler=E.SAMPLER,
                  scheduler=E.SCHEDULER, prompter_seed=0, prompter_creativity=0.7, prompter_instruction="",
                  style_lora=E.NO_LORA, style_strength=1.0, keep_loaded=False, unet_model=AUTO_MODEL,
-                 clip_model=AUTO_MODEL, vae_model=AUTO_MODEL, width=None, height=None, prompt_text=None):
+                 clip_model=AUTO_MODEL, vae_model=AUTO_MODEL, width=None, height=None, prompt_text=None,
+                 edit_lora=E.EDIT_AUTO, edit_boost=4.0, edit_grounding=768, edit_strength=1.0, image=None,
+                 fit_size=False, fit_preset=E.FIT_PRESET_NAMES[0], fit_width=1024, fit_height=1024,
+                 fit_prompt=E.FIT_PROMPT_DEFAULT):
         notes = []
         if (prompt_text or "").strip():
             text = prompt_text
             notes.append("Промпт — с провода prompt_text")
-        if not (text or "").strip():
+        is_edit = image is not None
+        fit_on = bool(is_edit and fit_size)
+        fit_prompt = (fit_prompt or "").strip()
+        if not fit_prompt or fit_prompt == E.FIT_PROMPT_OLD:
+            fit_prompt = E.FIT_PROMPT_DEFAULT
+        if not (text or "").strip() and not fit_on:
+            if is_edit:
+                raise E.FriendlyError(f"{E.TAG} Напиши, что изменить на картинке (например: «поменяй платье на чёрное») — "
+                                      f"или включи «📐 Подогнать под размер», чтобы только дорисовать края.\n\n"
+                                      f"EN: Write what to change in the picture — or turn on «📐 Fit to size» to only "
+                                      f"outpaint the edges.")
             raise E.FriendlyError(f"{E.TAG} Напиши, что нарисовать.\n\nEN: Write what to draw.")
         if not E.comfy_has_krea2():
             raise E.FriendlyError(f"{E.TAG} Этот ComfyUI ещё не знает Krea 2. Обнови ComfyUI Desktop.\n\nEN: This "
@@ -223,6 +328,83 @@ class NeronImage:
         elif "bf16" not in un:
             notes.append(f"ℹ Модель: {E.base(models['unet'])} — сжатая. Максимум качества — krea2_turbo_bf16 "
                          "(«📥 Модели»). EN: a compressed model; bf16 is the maximum.")
+
+        # ---- картинка → картинка: (опц.) подгонка размера Flux Fill → (опц.) правка Krea Edit ----
+        if is_edit:
+            src = image
+            if fit_on:
+                tw, th = E.fit_target(fit_preset, fit_width, fit_height)
+                if E.fit_need_outpaint(src, tw, th):
+                    fit_models, fit_missing = _fit_models()
+                    if not fit_models:
+                        raise E.FriendlyError(
+                            f"{E.TAG} Для подгонки размера не хватает моделей Flux Fill: " + ", ".join(fit_missing) +
+                            ". Нажми «📥 Модели» → в окне будет пакет «Flux Fill» (или положи файлы в "
+                            "models/unet, text_encoders, vae).\n\n"
+                            f"EN: Missing Flux Fill models for fit-to-size: " + ", ".join(fit_missing) +
+                            ". Press «📥 Models» → «Flux Fill» pack (or put the files into models/unet, text_encoders, vae).")
+                    fp = fit_prompt
+                    try:
+                        src, _used = E.generate_fit(fit_models, src, fp, tw, th, int(seed), steps=20)
+                        notes.append(f"Подгонка размера: {int(image.shape[2])}×{int(image.shape[1])} → {tw}×{th} · "
+                                     f"Flux Fill (20 шагов) дорисовал края, оригинал вклеен обратно без изменений")
+                    finally:
+                        E.free_comfy()          # выгружаем Flux Fill до загрузки Krea 2
+                else:
+                    src = E.fit_resize_only(src, tw, th)
+                    notes.append(f"Подгонка размера: → {tw}×{th} · формат уже совпал — только масштаб (Flux Fill не нужен)")
+                notes.append(f"Цель подгонки: {tw}×{th}")
+            has_text = bool((text or "").strip())
+            if has_text:
+                lora_file, lora_role = _resolve_edit_lora(edit_lora)
+                if not lora_file:
+                    raise E.FriendlyError(
+                        f"{E.TAG} Для правки картинки не найдена LoRA Krea 2 Edit V2. Скачай "
+                        f"«krea2_general_edit_v2_r128.safetensors» (общая правка) и/или "
+                        f"«krea2_identity_edit_v2_r128.safetensors» (тот же человек) с {E.EDIT_LORA_REPO} "
+                        f"в папку ComfyUI-Shared\\models\\loras (или ComfyUI\\models\\loras) и перезапусти ComfyUI.\n\n"
+                        f"EN: Edit LoRA not found. Download krea2_general_edit_v2_r128.safetensors and/or "
+                        f"krea2_identity_edit_v2_r128.safetensors from {E.EDIT_LORA_REPO} into models/loras and restart ComfyUI.")
+                ih, iw = int(src.shape[1]), int(src.shape[2])
+                q_area = next((q[1] * q[1] for q in E.QUALITY if q[0] == quality), 2048 * 2048)
+                w, h = E.edit_size(iw, ih, q_area)
+                if raw and w * h > E.RAW_MAX_AREA * 1.02:
+                    w, h = E.cap_area(w, h, E.RAW_MAX_AREA)
+                    notes.append(f"RAW обучена до 1K — кадр уменьшен до {w}×{h}")
+                notes.append(f"Картинка → картинка: {iw}×{ih} → {w}×{h} ({w * h / 1e6:.1f} Мп) · "
+                             f"{E.base(lora_file)} × {float(edit_strength):g} · привязка {float(edit_boost):g}")
+                if style_lora and style_lora != E.NO_LORA and float(style_strength) > 0:
+                    notes.append("ℹ LoRA «стиль» в правке не применяется — у правки своя LoRA. / Style LoRA is ignored in edit mode.")
+                notes.append(f"Кадр: {w}×{h} · шаги {int(steps)} · CFG {float(cfg):g} · {sampler} / {scheduler}")
+                try:
+                    clip = E.load_clip(models["clip"])
+                    final, cached = E.autoprompt_edit(clip, text, prompter, int(prompter_seed),
+                                                      float(prompter_creativity), prompter_instruction)
+                    prompter_n = E.OLD_MODES.get(prompter, prompter)
+                    if prompter_n == E.MODE_ASIS:
+                        notes.append("Промпт правки: как есть")
+                        if E.has_cyrillic(final):
+                            notes.append("⚠ В инструкции русские буквы — Krea Edit лучше понимает английский. Включи "
+                                         "автопромтер. EN: Cyrillic in the edit instruction — turn the prompter on.")
+                    else:
+                        notes.append("Промпт правки: " + prompter_n.split(" — ")[0] + (" (из памяти)" if cached else ""))
+                    out_img = E.generate_edit(models, final, src, w, h, int(count), int(seed), int(steps), float(cfg),
+                                              sampler, scheduler, lora_file, float(edit_strength), float(edit_boost),
+                                              int(edit_grounding))
+                finally:
+                    if not keep_loaded:
+                        E.forget_models()
+            else:                           # только подгонка размера (поле «что изменить» пустое)
+                out_img = src
+                final = fit_prompt
+                notes.append("Только подгонка размера — Krea Edit не запускался (поле «что изменить» пустое)")
+            if float(sharpness) > 0:
+                out_img = E.sharpen(out_img, float(sharpness))
+                notes.append(f"Резкость: {float(sharpness):g}")
+            for line in notes:
+                log.info("%s %s", E.TAG, line)
+            log.info("%s Итог%s: %s", E.TAG, "" if has_text else " (подгонка размера)", final)
+            return {"ui": {"neron_prompt": [final], "neron_info": ["\n".join(notes)]}, "result": (out_img, final)}
 
         # ---- размер ----
         if width is not None and height is not None and int(width) > 0 and int(height) > 0:

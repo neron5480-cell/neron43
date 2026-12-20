@@ -24,6 +24,47 @@ RAW_STEPS, RAW_CFG = 52, 3.5                                    # рецепт �
 RAW_MAX_AREA = 1024 * 1024                                      # RAW обучена «up to 1k resolution»
 GRID = 16                                                       # сторона кратна 16 (VAE 8 × патч 2)
 
+# ---- картинка → картинка (Krea 2 Identity / General Edit V2 LoRA + comfyui-krea2edit) ----
+EDIT_MAX_AREA = 2_000_000                                       # LoRA правки обучены до ~2 Мп
+EDIT_AUTO = "🤖 авто — под задачу / auto"
+EDIT_GENERAL = "🟦 Общая правка — General Edit V2 / general edit"
+EDIT_IDENTITY = "🧍 Тот же человек — Identity Edit V2 / identity edit"
+EDIT_LORA_CHOICES = [EDIT_AUTO, EDIT_GENERAL, EDIT_IDENTITY]
+EDIT_LORA_FILES = {
+    "general": ["krea2_general_edit_v2.safetensors", "krea2_general_edit_v2_r128.safetensors",
+                "krea2_general_edit_v2_r64.safetensors"],
+    "identity": ["krea2_identity_edit_v2.safetensors", "krea2_identity_edit_v2_r128.safetensors",
+                 "krea2_identity_edit_v2_r64.safetensors"],
+}
+EDIT_LORA_REPO = "https://huggingface.co/conradlocke/krea2-identity-edit"
+
+# ---- подгонка под размер (Flux Fill дорисовывает края; опция) ----
+FIT_PRESETS = [
+    ("⬜ 1:1 квадрат / square", 1024, 1024),
+    ("🖥 16:9 широкий / wide", 1344, 768),
+    ("📱 9:16 вертикаль / vertical", 768, 1344),
+    ("🖼 4:5 портрет / portrait", 1024, 1280),
+    ("📷 3:4", 960, 1280),
+    ("📷 4:3", 1280, 960),
+    ("🎞 3:2", 1344, 896),
+    ("🎞 2:3", 896, 1344),
+    ("✏ свой размер / custom", 1024, 1024),
+]
+FIT_PRESET_NAMES = [p[0] for p in FIT_PRESETS]
+FIT_CUSTOM = "✏ свой размер / custom"
+FIT_MAX_AREA = 2_100_000
+FIT_PROMPT_DEFAULT = ("empty studio background, soft draped fabric backdrop continuing seamlessly "
+                      "to the edges, plain background, no people, no figures, soft lighting")
+# старый дефолт (вызывал клонов людей в дорисованных полях) — считаем как пустой и заменяем на новый
+FIT_PROMPT_OLD = ("seamless natural continuation of the same scene and background, "
+                  "same lighting, same style, photorealistic")
+FIT_FLUX_FILES = {
+    "unet": ["flux1-fill-dev-fp8.safetensors", "flux1-fill-dev.safetensors"],
+    "clip_l": ["clip_l.safetensors"],
+    "t5": ["t5xxl_fp8_e4m3fn.safetensors", "t5xxl_fp8_e4m3fn_scaled.safetensors", "t5xxl_fp16.safetensors"],
+    "vae": ["ae.safetensors"],
+}
+
 
 class FriendlyError(Exception):
     """Понятная ошибка: что случилось и что сделать — на двух языках."""
@@ -168,6 +209,155 @@ def wired_size(width, height):
     return _grid(w * k), _grid(h * k)
 
 
+def edit_size(src_w, src_h, quality_area):
+    """Размер результата правки: пропорции исходной картинки, площадь — не больше качества и ≤2 Мп (как обучена LoRA)."""
+    src_w, src_h = max(16, int(src_w)), max(16, int(src_h))
+    area = min(float(quality_area), float(EDIT_MAX_AREA))
+    k = math.sqrt(area / float(src_w * src_h))
+    w, h = max(256, _grid(src_w * k)), max(256, _grid(src_h * k))
+    while w * h > area * 1.03 and min(w, h) > 256:
+        if w >= h:
+            w -= GRID
+        else:
+            h -= GRID
+    return w, h
+
+
+def fit_target(preset, width=1024, height=1024):
+    """Целевой размер подгонки: пресет 1:1 / 16:9 / 9:16 … или свой (кратно 16, площадь ≤ FIT_MAX_AREA)."""
+    for name, w, h in FIT_PRESETS:
+        if preset == name and name != FIT_CUSTOM:
+            return w, h
+    w = max(256, min(2048, int(width)))
+    h = max(256, min(2048, int(height)))
+    w = max(256, int(round(w / 16.0)) * 16)
+    h = max(256, int(round(h / 16.0)) * 16)
+    if w * h > FIT_MAX_AREA:
+        k = math.sqrt(FIT_MAX_AREA / float(w * h))
+        w = max(256, _grid(w * k))
+        h = max(256, _grid(h * k))
+    return w, h
+
+
+def _feather_mask(mask, sigma):
+    import torch
+    import torch.nn.functional as F
+    r = max(1, int(math.ceil(sigma * 2.5)))
+    x = torch.arange(-r, r + 1, dtype=torch.float32, device=mask.device)
+    k = torch.exp(-(x * x) / (2.0 * sigma * sigma))
+    k = k / k.sum()
+    m = F.pad(mask, (r, r, 0, 0), mode="replicate")
+    m = F.conv2d(m, k.view(1, 1, 1, -1))
+    m = F.pad(m, (0, 0, r, r), mode="replicate")
+    m = F.conv2d(m, k.view(1, 1, -1, 1))
+    return m.clamp(0.0, 1.0)
+
+
+def prepare_outpaint(image, tw, th):
+    """Готовит кадр к дорисовке краёв: вписывает исходник в tw×th (без обрезки), ставит по центру.
+    mask: 1 — новые края (дорисовать), 0 — оригинал (сохранить). soft — вес сгенерированных краёв при вклейке."""
+    import torch
+    import torch.nn.functional as F
+    img = image[:1, ..., :3].float().permute(0, 3, 1, 2)      # [1,3,H,W]
+    _, _, h, w = img.shape
+    if w == tw and h == th:
+        return {"need": False, "image": image[:1, ..., :3].float()}
+    sc = min(tw / float(w), th / float(h))
+    nw = max(16, int(round(w * sc / 16.0)) * 16)
+    nh = max(16, int(round(h * sc / 16.0)) * 16)
+    nw, nh = min(tw, max(16, nw)), min(th, max(16, nh))
+    if tw - nw <= 16 and th - nh <= 16:                       # формат тот же — только масштаб, без дорисовки
+        out = F.interpolate(img, size=(th, tw), mode="bicubic", antialias=True).clamp(0, 1)
+        return {"need": False, "image": out.permute(0, 2, 3, 1).contiguous()}
+    resized = F.interpolate(img, size=(nh, nw), mode="bicubic", antialias=True).clamp(0, 1)
+    x0, y0 = (tw - nw) // 2, (th - nh) // 2
+    padded = F.pad(resized, (x0, tw - nw - x0, y0, th - nh - y0), mode="replicate")
+    hard = torch.ones((1, 1, th, tw), dtype=torch.float32, device=img.device)
+    hard[:, :, y0:y0 + nh, x0:x0 + nw] = 0.0                  # 1 = новые края (дорисовать), 0 = оригинал (сохранить)
+    soft = _feather_mask(hard, 6.0)                            # вес сгенерированных краёв при вклейке оригинала
+    return {"need": True, "padded": padded.permute(0, 2, 3, 1).contiguous(), "mask": hard[:, 0],
+            "soft": soft[:, 0], "resized": resized, "x0": x0, "y0": y0, "nw": nw, "nh": nh}
+
+
+def fit_need_outpaint(image, tw, th):
+    return bool(prepare_outpaint(image, tw, th).get("need"))
+
+
+def fit_resize_only(image, tw, th):
+    return prepare_outpaint(image, tw, th)["image"]
+
+
+def free_comfy():
+    """Полная чистка памяти ComfyUI (модели, кэш CUDA) — между тяжёлыми этапами (Flux Fill → Krea)."""
+    try:
+        import gc
+        import torch
+        import comfy.model_management as mm
+        try:
+            mm.unload_all_models()
+            mm.cleanup_models()
+        except Exception:
+            pass
+        gc.collect()
+        try:
+            mm.soft_empty_cache(force=True)
+        except Exception:
+            pass
+        if torch.cuda.is_available():
+            try:
+                torch.cuda.synchronize()
+                torch.cuda.empty_cache()
+                torch.cuda.ipc_collect()
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def generate_fit(models_fit, source_image, prompt, tw, th, seed, steps=20):
+    """Flux Fill: дорисовывает края до tw×th, оригинал вклеивается обратно без изменений.
+    Модели грузятся напрямую (не через кэш _LOADED), после этапа вызывающий делает free_comfy()."""
+    import torch
+    prep = prepare_outpaint(source_image, tw, th)
+    if not prep["need"]:
+        return prep["image"], False
+    vae = node("VAELoader", vae_name=models_fit["vae"])[0]
+    clip = node("DualCLIPLoader", clip_name1=models_fit["clip_l"], clip_name2=models_fit["t5"],
+                type="flux", device="default")[0]
+    model = node("UNETLoader", unet_name=models_fit["unet"], weight_dtype="default")[0]
+    model = node("DifferentialDiffusion", model=model)[0]
+    base = node("CLIPTextEncode", clip=clip, text=prompt)[0]
+    pos = node("FluxGuidance", conditioning=base, guidance=30.0)[0]
+    neg = node("ConditioningZeroOut", conditioning=base)[0]
+    p2, n2, latent = node("InpaintModelConditioning", positive=pos, negative=neg, vae=vae,
+                          pixels=prep["padded"], mask=prep["mask"], noise_mask=False)
+    send("📐 Flux Fill: дорисовываю края / outpainting", 0, int(steps))
+    out = node("KSampler", model=model, seed=int(seed) % 0xffffffffffffffff, steps=int(steps), cfg=1.0,
+               sampler_name="euler", scheduler="normal", positive=p2, negative=n2,
+               latent_image=latent, denoise=1.0)[0]
+    send("🖼 проявляю / decoding")
+    dec = node("VAEDecode", samples=out, vae=vae)[0]          # [1,H,W,3]
+    dev, dt = dec.device, dec.dtype
+    w = (1.0 - prep["soft"]).to(dev, dt).unsqueeze(-1)         # 1 — оригинал, 0 — края
+    base = dec.clone()                                        # снаружи области оригинала остаётся dec
+    r = prep["resized"].to(dev, dt).permute(0, 2, 3, 1)
+    x0, y0, nw, nh = prep["x0"], prep["y0"], prep["nw"], prep["nh"]
+    base[:, y0:y0 + nh, x0:x0 + nw, :] = r
+    out_img = (dec * (1.0 - w) + base * w).clamp(0, 1)
+    return out_img.contiguous(), True
+
+
+def edit_style_loras():
+    """Список LoRA без edit-моделей (их нельзя ставить в «стиль»: с правкой они конфликтуют)."""
+    out = []
+    for f in files("loras"):
+        b = base(f).lower()
+        if "identity_edit" in b or "general_edit" in b or "krea2edit" in b:
+            continue
+        out.append(f)
+    return out
+
+
 # ---------------- стили (официальные LoRA Comfy-Org/Krea-2) ----------------
 NO_LORA = "— без стиля / no style —"
 TRIGGERS = {            # из официального шаблона Comfy-Org: имя файла → слова-ключ
@@ -261,6 +451,25 @@ Rewrite the user's prompt as one clear English paragraph:
 - Treat people with dignity; assume clothing covers intimate anatomy.
 Output only the final prompt, nothing else: no comments, no quotes around the whole answer, no markdown."""
 
+# ---- системники для ПРАВКИ картинки (картинка → картинка): инструкция-правка, а не описание сцены с нуля ----
+EDIT_DETAIL_SYSTEM = """You are an image-editing prompt writer for Krea 2 Edit models. Turn the user's request into ONE short, direct edit instruction in English.
+
+This is an EDIT of the attached source image, not a new picture:
+- Keep everything the user did not ask to change: the same person (face, identity, hair, skin tone, body, pose), the same framing, background, lighting and style. State plainly that they stay unchanged.
+- NEVER describe the person's face or ethnicity from scratch and NEVER re-describe the whole scene. Only name what changes.
+- Name the new garment, object or colour concretely and say what must disappear or be replaced (for example: "the white dress is completely gone").
+- If the whole person should be visible, say "full body visible". If light changes, say where the new light falls on the face and body.
+- Respect the user: no new people, objects, text or watermarks unless asked. Treat people with dignity.
+- The user may write in any language (for example Russian). Always write the instruction in English, translating every detail faithfully.
+- Length: one short paragraph, about 25 to 70 words. Output only the edit instruction: no title, no lists, no quotes, no explanations."""
+
+EDIT_POLISH_SYSTEM = """Rewrite the user's request as one clear English edit instruction for an image-editing model.
+- This is an edit of the attached source image: keep everything not asked to change (the same person, face, hair, pose, framing, background, lighting), and only name what changes.
+- Name the new garment, object or colour concretely and say what should be gone. Do not describe the face or the whole scene from scratch.
+- If the request is not in English, translate it faithfully. Keep it short (one paragraph, up to about 60 words).
+- Respect the user: no new people, objects, text or watermarks unless asked; treat people with dignity.
+Output only the edit instruction, nothing else: no comments, no quotes around the whole answer, no markdown."""
+
 _PROMPT_CACHE = {}
 _CYR = re.compile("[А-Яа-яЁё]")
 
@@ -331,6 +540,29 @@ def autoprompt(clip, text, mode, seed=0, temperature=0.7, custom=""):
     return out, False
 
 
+def autoprompt_edit(clip, text, mode, seed=0, temperature=0.7, custom=""):
+    """Промпт для правки картинки: короткая английская инструкция-правка (а не описание сцены с нуля)."""
+    text = (text or "").strip()
+    mode = OLD_MODES.get(mode, mode)
+    if mode == MODE_ASIS or not text:
+        return text, False
+    system = (custom or "").strip() or (EDIT_DETAIL_SYSTEM if mode == MODE_DETAIL else EDIT_POLISH_SYSTEM)
+    max_len = 360 if mode == MODE_DETAIL else 240
+    key = ("edit", text, mode, system, int(seed), round(float(temperature), 3))
+    if key in _PROMPT_CACHE:
+        return _PROMPT_CACHE[key], True
+    send("✍ промптер правки / edit prompter")
+    out = _generate(clip, text, system, max_len, temperature, seed, 1.08)
+    out = re.sub(r"^\s*(final\s+)?(edit\s+)?(instruction|prompt)\s*:\s*", "", out, flags=re.I).strip()
+    if len(out) < 6:
+        log.warning("%s промптер правки вернул пустое — беру текст как есть", TAG)
+        out = text
+    if len(_PROMPT_CACHE) > 64:
+        _PROMPT_CACHE.clear()
+    _PROMPT_CACHE[key] = out
+    return out, False
+
+
 # ---------------- картинка ----------------
 
 def generate(models, prompt, width, height, count, seed, steps, cfg, sampler, scheduler, lora_name, lora_strength):
@@ -350,6 +582,45 @@ def generate(models, prompt, width, height, count, seed, steps, cfg, sampler, sc
                scheduler=scheduler, positive=pos, negative=neg, latent_image=latent, denoise=1.0)[0]
     send("🖼 проявляю / decoding")
     vae = load_vae(models["vae"])
+    return node("VAEDecode", samples=out, vae=vae)[0]
+
+
+def generate_edit(models, prompt, source_image, width, height, count, seed, steps, cfg, sampler, scheduler,
+                  lora_name, lora_strength, ref_boost, grounding_px):
+    """Картинка → картинка на Krea 2 с LoRA Identity/General Edit V2: двойное условие —
+    чистые VAE-токены исходника (Krea2EditModelPatch) + кодирование инструкции, видящей картинку
+    (Krea2EditGroundedEncode). Код портирован из comfyui-krea2edit (Apache-2.0) в krea2_edit.py."""
+    try:
+        from . import krea2_edit as KE
+    except Exception as e:  # noqa: BLE001
+        raise FriendlyError(f"{TAG} Не загрузился модуль правки krea2_edit: {e}. Проверь установку пакета.\n\n"
+                            f"EN: edit module krea2_edit failed to load: {e}")
+    clip = load_clip(models["clip"])
+    vae = load_vae(models["vae"])
+    model = load_unet(models["unet"])
+    if lora_name and float(lora_strength) > 0:
+        model = node("LoraLoaderModelOnly", model=model, lora_name=lora_name, strength_model=float(lora_strength))[0]
+    img = source_image
+    if img is not None and img.shape[-1] > 3:
+        img = img[..., :3]
+    send("📝 читаю картинку / reading image")
+    enc = KE.Krea2EditGroundedEncode()
+    pos = enc.encode(clip=clip, prompt=prompt, image=img, grounding_px=int(grounding_px))[0]
+    if float(cfg) > 1.0:                   # CFG>1 (RAW): негатив тоже заземлён пустым промптом (как в обучении)
+        neg = enc.encode(clip=clip, prompt="", image=img, grounding_px=int(grounding_px))[0]
+    else:                                  # Turbo, CFG 1: негатив не используется
+        neg = node("ConditioningZeroOut", conditioning=pos)[0]
+    latent = node("EmptySD3LatentImage", width=int(width), height=int(height), batch_size=int(count))[0]
+    src_latent = node("VAEEncode", pixels=img, vae=vae)[0]
+    patched = KE.Krea2EditModelPatch().patch(
+        model=model, source_latent=src_latent, vae=vae, source_image=img, fit_mode="fit",
+        target_latent=latent, ref_boost=float(ref_boost),
+        ref_position="aligned (trained)", ref_position_a="aligned (trained)")[0]
+    send("🎨 правлю / editing", 0, int(steps))
+    out = node("KSampler", model=patched, seed=int(seed), steps=int(steps), cfg=float(cfg),
+               sampler_name=sampler, scheduler=scheduler, positive=pos, negative=neg,
+               latent_image=latent, denoise=1.0)[0]
+    send("🖼 проявляю / decoding")
     return node("VAEDecode", samples=out, vae=vae)[0]
 
 

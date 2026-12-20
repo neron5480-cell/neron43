@@ -433,12 +433,21 @@ def register_routes():
             pass
         with _LOCK:
             st = dict(STATE)
+        extra = {}
+        for xid, xp in load_packs().get("packs", {}).items():
+            if xid == pid:
+                continue
+            xf = pack_status(xp)
+            extra[xid] = {"pack_id": xid, "title": xp["title"], "description": xp.get("description", ""),
+                          "size_note": xp.get("known_size_note", ""), "files": xf,
+                          "all_present": all(f["present"] for f in xf)}
         return web.json_response({
             "pack_id": pid, "pack_title": pack["title"], "pack_description": pack.get("description", ""),
             "size_note": pack.get("known_size_note", ""), "files": files,
             "all_present": all(f["present"] for f in files), "token_set": bool(get_token()),
             "token_from_env": bool(os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")),
             "free_gb": free, "vram_gb": vram, "ram_gb": ram, "download": st,
+            "extra_packs": extra,
             "license_url": LICENSE_URL, "token_url": TOKEN_URL})
 
     @routes.post("/neron_image/token")

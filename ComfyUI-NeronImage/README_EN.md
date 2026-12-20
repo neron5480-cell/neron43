@@ -1,4 +1,4 @@
-# 🖼 Neron Image — text to image (Krea 2)
+# 🖼 Neron Image — text to image and photo editing (Krea 2 + Flux Fill)
 
 Russian version: [README.md](README.md).
 
@@ -20,6 +20,8 @@ The **RU / EN** buttons in the top row of the node switch the whole process: lab
 
 One node: write what to draw (in any language) and get a picture up to 2K with **Krea 2 Turbo**. The models are official, from Comfy-Org.
 
+Connect a photo to the `image` input (Load Image) and the node becomes an editor: **image → image editing** and an optional **📐 fit to size** via Flux Fill (see below).
+
 **Always visible:** what to draw · prompter · aspect · quality (1K / 1.5K / **2K**) · sharpness · seed.
 **Behind ⚙ expert:** image count, steps, CFG, sampler, prompter settings, style LoRA, keep models loaded, model files.
 
@@ -36,6 +38,29 @@ It is the same Qwen3-VL 4B that encodes text for Krea, so there is nothing extra
 The final prompt is shown at the bottom of the node. If the text and mode have not changed, the prompter does not run again. **✏ Edit final prompt** puts the prompt into the text field so you can edit it by hand. Long prompts are easiest in the **📝 Big prompt editor**: it opens from the button under the field, and by itself when you pick «✍ as is». A prompt can also come by wire into the `prompt_text` input.
 
 > ⚠ **Where the prompter falls short** (tested live). It is small (4B) and great for light scenes: one or two characters, a landscape, an object, a machine. A busy scene with many characters, each described separately, is beyond it: the people come out alike, and no instruction tweak fixes that. For such scenes write the prompt yourself (in English) or ask a big AI (Gemini, ChatGPT, Claude…) to describe *every character separately and differently*, then paste its answer with **✍ as is**.
+
+### Image editing (image → image, Krea 2 Edit)
+
+Connect a source photo to the `image` input. The panel switches to «WHAT TO CHANGE» — describe the change (Russian is fine): «change the dress to black», «make this photo black and white», «place her in a modern living room». Everything you did not ask to change (face, pose, background, light) stays.
+
+- **Size** follows the source photo (same proportions, up to ~2 MP depending on quality).
+- **Prompter** in edit mode turns your request into a short English edit instruction («what to change and what to keep»). Krea Edit expects English — the prompter handles that.
+- **Image editing** section: **Edit LoRA** («auto» picks Identity for «the same person» tasks, otherwise General), **Reference boost (ref_boost)** (default 4.0 — higher keeps the source more strictly), **Vision grounding (px)** (default 768 — resolution at which Qwen3-VL looks at the picture), **Edit LoRA strength** (expert, default 1.0).
+- **Edit LoRAs** (872 MB each, into `models/loras`): `krea2_general_edit_v2_r128.safetensors` (general edits) and `krea2_identity_edit_v2_r128.safetensors` (same person in a new scene/outfit) from <https://huggingface.co/conradlocke/krea2-identity-edit> (full versions and `_r64` also work). V2 license: free for personal / non-commercial use, commercial by agreement with the author.
+- A style LoRA is ignored in edit mode (the edit LoRA is used instead).
+
+### Fit to size (optional, Flux Fill)
+
+For «photo of any size → any format» (e.g. a portrait → 16:9) and/or «fit, then edit». With a photo connected, the node shows the **FIT TO SIZE (FLUX FILL)** section:
+
+- **📐 Fit to size** checkbox (off by default; when off, Flux Fill is never loaded).
+- **Target size**: 1:1 (1024×1024), 16:9 (1344×768), 9:16 (768×1344), 4:5 (1024×1280), 3:4 (960×1280), 4:3 (1280×960), 3:2 (1344×896), 2:3 (896×1344), or custom (width/height, multiples of 16, up to ~2.1 MP).
+- **What to paint at the edges** (`fit_prompt`): default is an **empty background with no people** (`empty studio background, soft draped fabric backdrop continuing seamlessly to the edges, plain background, no people, no figures, soft lighting`). Do not describe people there — Flux would paint extra figures on the edges.
+- **Empty «What to change»** → fit only: Flux Fill outpainting the edges (20 steps), the original is composited back untouched.
+- **Non-empty «What to change»** → fit first (Flux Fill), then Krea Edit on the fitted picture; Flux models are unloaded before Krea loads.
+- Same format already → plain resize, Flux is not run.
+- **Flux Fill models** (the «Flux Fill» pack in «📥 Models», ~17.4 GB, downloaded only when needed): `flux1-fill-dev-fp8.safetensors` (11.9 GB, `diffusion_models`; alternative `flux1-fill-dev.safetensors` from Comfy-Org/Flux-1-Dev), `t5xxl_fp8_e4m3fn.safetensors` (4.9 GB) + `clip_l.safetensors` (246 MB) (`text_encoders`, `comfyanonymous/flux_text_encoders`), `ae.safetensors` (335 MB, `vae`, `Comfy-Org/Lumina_Image_2.0_Repackaged/split_files/vae/ae.safetensors` — the Flux VAE).
+- FLUX.1 Fill [dev] is under Black Forest Labs' non-commercial license; T5/CLIP keep their own licenses.
 
 ### Example in the ready workflow
 `workflows/Neron_Image_Krea2.json` has a green **«📝 Example big prompt»** node. It is **not connected on purpose**: it is a sample of a detailed prompt for a complex scene. To draw it:
@@ -55,6 +80,8 @@ After drawing, a gentle unsharp mask makes the edges crisper without adding new 
 - `qwen_image_vae` — 242 MB, goes to `models/vae`.
 
 If bf16 is missing, the node uses a compressed Turbo (fp8 / int8 / nvfp4) when one is present and says so.
+
+The «📥 Models» window also shows the **Flux Fill pack** for the «📐 Fit to size» option (downloaded only by its own button, only if you need it). The **edit LoRAs** are not in that window — put them into `models/loras` manually once (see «Image editing»).
 
 **Why Turbo, not RAW.** The Krea authors' advice: «train on RAW, run on Turbo». Turbo is tuned for looks and draws up to 2K in 8 steps. RAW is a base model for training LoRAs: up to 1K, 52 steps, CFG 3.5.
 

@@ -1,5 +1,5 @@
 {
-  "_comment": "Модели для 🖼 Neron Image — только то, что нужно ЭТОЙ ноде, только официальные (Comfy-Org/Krea-2). alternatives — другие версии того же файла: если лежит любая, файл не качается. У модели рисования замен нет нарочно: пакет — на максимум (bf16); сжатые версии нода берёт сама, если bf16 нет, и пишет об этом. Models for Neron Image only.",
+  "_comment": "Модели для 🖼 Neron Image — только то, что нужно ЭТОЙ ноде. Пакет krea2 — рисование и правка (официальные Comfy-Org/Krea-2 + LoRA правки conradlocke); пакет fluxfill — опция «подогнать под размер» (Flux Fill дорисовывает края). alternatives — другие версии того же файла: если лежит любая, файл не качается. Models for Neron Image only.",
   "default": "krea2",
   "packs": {
     "krea2": {
@@ -27,6 +27,43 @@
           "repo": "Comfy-Org/Krea-2",
           "gated": false,
           "path": "vae/qwen_image_vae.safetensors"
+        }
+      ]
+    },
+    "fluxfill": {
+      "title": "Flux Fill · подгонка под размер / Fit to size (Flux Fill)",
+      "description": "Для опции «📐 Подогнать под размер» (картинка → картинка):\n• Flux Fill fp8 — дорисовывает края до нужного формата (1:1, 16:9, 9:16…), 11,9 ГБ;\n• T5-XXL fp8 — текстовый энкодер Flux (4,9 ГБ);\n• CLIP-L (246 МБ);\n• VAE Flux (ae.safetensors, 335 МБ).\nОригинал вклеивается обратно без изменений. Качается только если включаешь подгонку размера; без неё не нужен.\n\nEN: For the «📐 Fit to size» option (image → image): Flux Fill fp8 outpainting the edges to the target format, T5-XXL fp8, CLIP-L and the Flux VAE. Only needed when you turn fit-to-size on.",
+      "known_size_note": "≈ 17,4 ГБ / ≈ 17.4 GB",
+      "files": [
+        {
+          "role": "unet",
+          "kind": "diffusion_models",
+          "repo": "wjndd/flux1-fill-dev-fp8",
+          "gated": false,
+          "path": "flux1-fill-dev-fp8.safetensors",
+          "alternatives": ["flux1-fill-dev.safetensors"]
+        },
+        {
+          "role": "clip_l",
+          "kind": "text_encoders",
+          "repo": "comfyanonymous/flux_text_encoders",
+          "gated": false,
+          "path": "clip_l.safetensors"
+        },
+        {
+          "role": "t5",
+          "kind": "text_encoders",
+          "repo": "comfyanonymous/flux_text_encoders",
+          "gated": false,
+          "path": "t5xxl_fp8_e4m3fn.safetensors",
+          "alternatives": ["t5xxl_fp8_e4m3fn_scaled.safetensors", "t5xxl_fp16.safetensors"]
+        },
+        {
+          "role": "vae",
+          "kind": "vae",
+          "repo": "Comfy-Org/Lumina_Image_2.0_Repackaged",
+          "gated": false,
+          "path": "split_files/vae/ae.safetensors"
         }
       ]
     }
