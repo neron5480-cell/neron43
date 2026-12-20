@@ -1,0 +1,17 @@
+[project]
+name = "neron-h3-fast"
+description = "⚡ Neron H3 Fast — быстрый движок MiniMax H3: промпт (+ кадр) → видео со звуком. Минимум памяти (8 ГБ VRAM / 32 ГБ RAM), 6–8 шагов, авто-докачка моделей, отдельная нода апскейла. Fast MiniMax H3 engine with auto model download and an optional upscaler."
+version = "1.0.0"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Fast"
+Documentation = "https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Fast#readme"
+"Bug Tracker" = "https://github.com/neron5480-cell/neron43/issues"
+
+[tool.comfy]
+PublisherId = "neron"
+DisplayName = "⚡ Neron H3 Fast"
+Icon = "https://raw.githubusercontent.com/neron5480-cell/neron43/main/Neron_H3_Fast/icon.jpg"

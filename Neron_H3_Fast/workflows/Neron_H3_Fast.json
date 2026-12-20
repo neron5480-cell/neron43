@@ -1,0 +1,382 @@
+{
+  "last_node_id": 4,
+  "last_link_id": 3,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Note",
+      "pos": [
+        40,
+        120
+      ],
+      "size": [
+        380,
+        300
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "⚡ Neron H3 Fast — быстрый движок MiniMax H3 (только генерация).\n\n1. Напиши, что происходит в ролике, в поле prompt (по-русски можно, английский надёжнее).\n2. seconds — длина 0–15 с (по умолчанию 5).\n3. size — «авто 576p по кадру» (или 768×448 — ультра-быстро, 1024×576, 1344×768).\n4. mode — ⚡ Быстро 8 шагов (лучше), 🚀 Ультра 4 шага (быстрее), 🎯 Средне 6.\n5. Хочешь оживить фото: Load Image → вход image. Раскадровка: mid_frame_1, mid_frame_2, last_image.\n6. Хочешь качество выше: подключи AutoPrompter (NeronAutoPrompterStudioV2) выходом RESPONSE к prompt (+~35 с).\n\nРезультат: Create Video → Save Video (mp4 со звуком) в output/Neron_H3_Fast."
+      ],
+      "widgets_values_named": {
+        "text": "⚡ Neron H3 Fast — быстрый движок MiniMax H3 (только генерация).\n\n1. Напиши, что происходит в ролике, в поле prompt (по-русски можно, английский надёжнее).\n2. seconds — длина 0–15 с (по умолчанию 5).\n3. size — «авто 576p по кадру» (или 768×448 — ультра-быстро, 1024×576, 1344×768).\n4. mode — ⚡ Быстро 8 шагов (лучше), 🚀 Ультра 4 шага (быстрее), 🎯 Средне 6.\n5. Хочешь оживить фото: Load Image → вход image. Раскадровка: mid_frame_1, mid_frame_2, last_image.\n6. Хочешь качество выше: подключи AutoPrompter (NeronAutoPrompterStudioV2) выходом RESPONSE к prompt (+~35 с).\n\nРезультат: Create Video → Save Video (mp4 со звуком) в output/Neron_H3_Fast."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 2,
+      "type": "NeronH3Fast",
+      "pos": [
+        470,
+        140
+      ],
+      "size": [
+        400,
+        268
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronH3Fast"
+      },
+      "inputs": [
+        {
+          "localized_name": "prompt",
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seconds",
+          "name": "seconds",
+          "type": "FLOAT",
+          "widget": {
+            "name": "seconds"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "size",
+          "name": "size",
+          "type": "COMBO",
+          "widget": {
+            "name": "size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mode",
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "last_image",
+          "name": "last_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "mid_frame_1",
+          "name": "mid_frame_1",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "mid_frame_2",
+          "name": "mid_frame_2",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "video",
+          "name": "video",
+          "type": "IMAGE",
+          "links": [
+            1
+          ]
+        },
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            2
+          ]
+        },
+        {
+          "localized_name": "last_frame",
+          "name": "last_frame",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "Девушка в белом кружевном платье медленно поворачивает голову к камере и улыбается, поправляет волосы, мягкий студийный свет, спокойный фон",
+        5,
+        "🤖 авто — 576p по кадру / auto 576p",
+        "⚡ Быстро — 8 шагов / 8 steps",
+        1,
+        "randomize"
+      ],
+      "widgets_values_named": {
+        "prompt": "Девушка в белом кружевном платье медленно поворачивает голову к камере и улыбается, поправляет волосы, мягкий студийный свет, спокойный фон",
+        "seconds": 5,
+        "size": "🤖 авто — 576p по кадру / auto 576p",
+        "mode": "⚡ Быстро — 8 шагов / 8 steps",
+        "seed": 1,
+        "control_after_generate": "randomize"
+      }
+    },
+    {
+      "id": 3,
+      "type": "CreateVideo",
+      "pos": [
+        920,
+        170
+      ],
+      "size": [
+        284.158203125,
+        174
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CreateVideo"
+      },
+      "inputs": [
+        {
+          "localized_name": "изображения",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 1
+        },
+        {
+          "localized_name": "кадров в секунду",
+          "name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "аудио",
+          "name": "audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": 2
+        },
+        {
+          "localized_name": "bit_depth",
+          "name": "bit_depth",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "bit_depth"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "color_space",
+          "name": "color_space",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "color_space"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "chroma_subsampling",
+          "name": "chroma_subsampling",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "chroma_subsampling"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "codec",
+          "name": "codec",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "codec"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "ВИДЕО",
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "widgets_values": [
+        24,
+        "auto",
+        "sRGB",
+        "auto",
+        "none"
+      ],
+      "widgets_values_named": {
+        "fps": 24,
+        "bit_depth": "auto",
+        "color_space": "sRGB",
+        "chroma_subsampling": "auto",
+        "codec": "none"
+      }
+    },
+    {
+      "id": 4,
+      "type": "SaveVideo",
+      "pos": [
+        1220,
+        170
+      ],
+      "size": [
+        294.634765625,
+        106
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "localized_name": "видео",
+          "name": "video",
+          "type": "VIDEO",
+          "link": 3
+        },
+        {
+          "localized_name": "префикс_имени_файла",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "кодек",
+          "name": "format.codec",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format.codec"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "формат",
+          "name": "format",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "кодек",
+          "name": "codec",
+          "shape": 7,
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "codec"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "видео",
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "Neron_H3_Fast/Neron_Fast",
+        "auto",
+        "auto",
+        "auto"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "Neron_H3_Fast/Neron_Fast",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto"
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      3,
+      0,
+      "IMAGE"
+    ],
+    [
+      2,
+      2,
+      1,
+      3,
+      2,
+      "AUDIO"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

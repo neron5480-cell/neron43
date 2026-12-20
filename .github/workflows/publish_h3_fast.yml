@@ -1,0 +1,31 @@
+name: Publish H3 Fast to Comfy registry
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "Neron_H3_Fast/pyproject.toml"
+
+jobs:
+  publish-node:
+    name: Publish Custom Node to registry
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install comfy-cli
+        run: pip install comfy-cli
+
+      - name: Publish node
+        working-directory: Neron_H3_Fast
+        env:
+          REGISTRY_ACCESS_TOKEN: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
+        run: comfy node publish --token "$REGISTRY_ACCESS_TOKEN"

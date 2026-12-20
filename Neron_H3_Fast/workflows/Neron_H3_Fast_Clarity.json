@@ -1,0 +1,894 @@
+{
+  "last_node_id": 8,
+  "last_link_id": 7,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Note",
+      "pos": [
+        40,
+        90
+      ],
+      "size": [
+        400,
+        320
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "⚡ Neron H3 Fast — полный процесс: движок → Clarity (кадры) → апскейл → видео.\n\n1. В Neron H3 Fast напиши промпт, выбери длительность/размер/режим (4–8 шагов). Хочешь оживить фото — Load Image → вход image; якоря раскадровки — mid_frame_1/mid_frame_2/last_image.\n2. ▶ Запустить: H3 сгенерирует ролик и остановится на кадрах в блоке «Clarity — кадры» (в сохранение пока не идёт).\n3. Поправь ползунки на карточках (живой просмотр) или оставь как есть.\n4. ✅ Применить ко всему видео (блок Clarity Main) — обработает весь ролик со звуком БЕЗ повторной генерации и отправит дальше: апскейл → Create Video → Save Video (output/Neron_H3_Fast).\n\nАпскейл стоит ПОСЛЕ Clarity — по уже сглаженным и грейдованным кадрам: ×1.5 или ×2 + мягкая резкость. Нужно быстрее — режим 🚀 Ультра (4 шага)."
+      ],
+      "widgets_values_named": {
+        "text": "⚡ Neron H3 Fast — полный процесс: движок → Clarity (кадры) → апскейл → видео.\n\n1. В Neron H3 Fast напиши промпт, выбери длительность/размер/режим (4–8 шагов). Хочешь оживить фото — Load Image → вход image; якоря раскадровки — mid_frame_1/mid_frame_2/last_image.\n2. ▶ Запустить: H3 сгенерирует ролик и остановится на кадрах в блоке «Clarity — кадры» (в сохранение пока не идёт).\n3. Поправь ползунки на карточках (живой просмотр) или оставь как есть.\n4. ✅ Применить ко всему видео (блок Clarity Main) — обработает весь ролик со звуком БЕЗ повторной генерации и отправит дальше: апскейл → Create Video → Save Video (output/Neron_H3_Fast).\n\nАпскейл стоит ПОСЛЕ Clarity — по уже сглаженным и грейдованным кадрам: ×1.5 или ×2 + мягкая резкость. Нужно быстрее — режим 🚀 Ультра (4 шага)."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 2,
+      "type": "LoadImage",
+      "pos": [
+        60,
+        470
+      ],
+      "size": [
+        270,
+        314
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "изображение",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "ИЗОБРАЖЕНИЕ",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "localized_name": "МАСКА",
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "4747e1885512f0b183d96f9187e99b26.jpg",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "4747e1885512f0b183d96f9187e99b26.jpg",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 3,
+      "type": "NeronH3Fast",
+      "pos": [
+        480,
+        90
+      ],
+      "size": [
+        460,
+        480
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronH3Fast"
+      },
+      "inputs": [
+        {
+          "localized_name": "prompt",
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seconds",
+          "name": "seconds",
+          "type": "FLOAT",
+          "widget": {
+            "name": "seconds"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "size",
+          "name": "size",
+          "type": "COMBO",
+          "widget": {
+            "name": "size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mode",
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "last_image",
+          "name": "last_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "mid_frame_1",
+          "name": "mid_frame_1",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "mid_frame_2",
+          "name": "mid_frame_2",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "video",
+          "name": "video",
+          "type": "IMAGE",
+          "links": [
+            1
+          ]
+        },
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            2
+          ]
+        },
+        {
+          "localized_name": "last_frame",
+          "name": "last_frame",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "Женщина в белом кружевном платье медленно поворачивает голову к камере и улыбается, поправляет волосы, мягкий свет, спокойный фон",
+        5,
+        "🤖 авто — 576p по кадру / auto 576p",
+        "⚡ Быстро — 8 шагов / 8 steps",
+        1,
+        "randomize"
+      ],
+      "widgets_values_named": {
+        "prompt": "Женщина в белом кружевном платье медленно поворачивает голову к камере и улыбается, поправляет волосы, мягкий свет, спокойный фон",
+        "seconds": 5,
+        "size": "🤖 авто — 576p по кадру / auto 576p",
+        "mode": "⚡ Быстро — 8 шагов / 8 steps",
+        "seed": 1,
+        "control_after_generate": "randomize"
+      }
+    },
+    {
+      "id": 4,
+      "type": "NeronFrameGrade",
+      "pos": [
+        480,
+        780
+      ],
+      "size": [
+        480,
+        460
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronFrameGrade"
+      },
+      "inputs": [
+        {
+          "localized_name": "cards_json",
+          "name": "cards_json",
+          "type": "STRING",
+          "widget": {
+            "name": "cards_json"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "type": "NERON_BUS",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "widgets_values": [
+        "{\"cards\": [{\"f\": 0, \"p\": {\"brightness\": 1.1, \"sharpen\": 0.7, \"contrast\": 0.05, \"details\": 0.3, \"edge\": 0.4}}]}",
+        ""
+      ],
+      "widgets_values_named": {
+        "cards_json": "{\"cards\": [{\"f\": 0, \"p\": {\"brightness\": 1.1, \"sharpen\": 0.7, \"contrast\": 0.05, \"details\": 0.3, \"edge\": 0.4}}]}",
+        "nf_frames_ui": ""
+      }
+    },
+    {
+      "id": 5,
+      "type": "NeronClarityMain",
+      "pos": [
+        1000,
+        90
+      ],
+      "size": [
+        460,
+        620
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronClarityMain"
+      },
+      "inputs": [
+        {
+          "localized_name": "mode",
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "carry",
+          "name": "carry",
+          "type": "COMBO",
+          "widget": {
+            "name": "carry"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "stabilize",
+          "name": "stabilize",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "stabilize"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "stab_strength",
+          "name": "stab_strength",
+          "type": "FLOAT",
+          "widget": {
+            "name": "stab_strength"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "deflicker",
+          "name": "deflicker",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "deflicker"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "deflick_strength",
+          "name": "deflick_strength",
+          "type": "FLOAT",
+          "widget": {
+            "name": "deflick_strength"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "skin_protect",
+          "name": "skin_protect",
+          "type": "FLOAT",
+          "widget": {
+            "name": "skin_protect"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "area",
+          "name": "area",
+          "type": "COMBO",
+          "widget": {
+            "name": "area"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "box_x",
+          "name": "box_x",
+          "type": "FLOAT",
+          "widget": {
+            "name": "box_x"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "box_y",
+          "name": "box_y",
+          "type": "FLOAT",
+          "widget": {
+            "name": "box_y"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "box_w",
+          "name": "box_w",
+          "type": "FLOAT",
+          "widget": {
+            "name": "box_w"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "box_h",
+          "name": "box_h",
+          "type": "FLOAT",
+          "widget": {
+            "name": "box_h"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "audio_gain_db",
+          "name": "audio_gain_db",
+          "type": "FLOAT",
+          "widget": {
+            "name": "audio_gain_db"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "audio_normalize",
+          "name": "audio_normalize",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "audio_normalize"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "audio_low_cut",
+          "name": "audio_low_cut",
+          "type": "FLOAT",
+          "widget": {
+            "name": "audio_low_cut"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "audio_fade_in",
+          "name": "audio_fade_in",
+          "type": "FLOAT",
+          "widget": {
+            "name": "audio_fade_in"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "audio_fade_out",
+          "name": "audio_fade_out",
+          "type": "FLOAT",
+          "widget": {
+            "name": "audio_fade_out"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "preview_count",
+          "name": "preview_count",
+          "type": "INT",
+          "widget": {
+            "name": "preview_count"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 1
+        },
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": 2
+        },
+        {
+          "localized_name": "frame_bus",
+          "name": "frame_bus",
+          "shape": 7,
+          "type": "NERON_BUS",
+          "link": 3
+        },
+        {
+          "localized_name": "people_mask",
+          "name": "people_mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "localized_name": "frames_list",
+          "name": "frames_list",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "frames_list"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "judge",
+          "name": "judge",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "judge"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "run_nonce",
+          "name": "run_nonce",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "run_nonce"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            4
+          ]
+        },
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            6
+          ]
+        },
+        {
+          "localized_name": "last_frame",
+          "name": "last_frame",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "Кадры (превью) / Frames (preview)",
+        "С кадра и дальше / From the frame onward",
+        true,
+        0.35,
+        true,
+        0.5,
+        0.7,
+        "Весь кадр / Whole frame",
+        20,
+        5,
+        60,
+        90,
+        0,
+        false,
+        0,
+        0,
+        0,
+        10,
+        "",
+        true,
+        "",
+        ""
+      ],
+      "widgets_values_named": {
+        "mode": "Кадры (превью) / Frames (preview)",
+        "carry": "С кадра и дальше / From the frame onward",
+        "stabilize": true,
+        "stab_strength": 0.35,
+        "deflicker": true,
+        "deflick_strength": 0.5,
+        "skin_protect": 0.7,
+        "area": "Весь кадр / Whole frame",
+        "box_x": 20,
+        "box_y": 5,
+        "box_w": 60,
+        "box_h": 90,
+        "audio_gain_db": 0,
+        "audio_normalize": false,
+        "audio_low_cut": 0,
+        "audio_fade_in": 0,
+        "audio_fade_out": 0,
+        "preview_count": 10,
+        "frames_list": "",
+        "judge": true,
+        "run_nonce": "",
+        "nf_main_ui": ""
+      }
+    },
+    {
+      "id": 6,
+      "type": "NeronFastUpscale",
+      "pos": [
+        1640,
+        110
+      ],
+      "size": [
+        380,
+        260
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronFastUpscale"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 4
+        },
+        {
+          "localized_name": "scale",
+          "name": "scale",
+          "type": "COMBO",
+          "widget": {
+            "name": "scale"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sharpness",
+          "name": "sharpness",
+          "type": "FLOAT",
+          "widget": {
+            "name": "sharpness"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "widgets_values": [
+        "×2",
+        0.4
+      ],
+      "widgets_values_named": {
+        "scale": "×2",
+        "sharpness": 0.4
+      }
+    },
+    {
+      "id": 7,
+      "type": "CreateVideo",
+      "pos": [
+        1980,
+        110
+      ],
+      "size": [
+        284.158203125,
+        174
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CreateVideo"
+      },
+      "inputs": [
+        {
+          "localized_name": "изображения",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 5
+        },
+        {
+          "localized_name": "кадров в секунду",
+          "name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "аудио",
+          "name": "audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": 6
+        },
+        {
+          "localized_name": "bit_depth",
+          "name": "bit_depth",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "bit_depth"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "color_space",
+          "name": "color_space",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "color_space"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "chroma_subsampling",
+          "name": "chroma_subsampling",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "chroma_subsampling"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "codec",
+          "name": "codec",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "codec"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "ВИДЕО",
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "widgets_values": [
+        24,
+        "auto",
+        "sRGB",
+        "auto",
+        "none"
+      ],
+      "widgets_values_named": {
+        "fps": 24,
+        "bit_depth": "auto",
+        "color_space": "sRGB",
+        "chroma_subsampling": "auto",
+        "codec": "none"
+      }
+    },
+    {
+      "id": 8,
+      "type": "SaveVideo",
+      "pos": [
+        2300,
+        110
+      ],
+      "size": [
+        294.634765625,
+        106
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "localized_name": "видео",
+          "name": "video",
+          "type": "VIDEO",
+          "link": 7
+        },
+        {
+          "localized_name": "префикс_имени_файла",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "формат",
+          "name": "format",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "кодек",
+          "name": "format.codec",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format.codec"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "кодек",
+          "name": "codec",
+          "shape": 7,
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "codec"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "видео",
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "Neron_H3_Fast/Neron_Fast",
+        "auto",
+        "auto",
+        "auto"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "Neron_H3_Fast/Neron_Fast",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto"
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      3,
+      0,
+      5,
+      18,
+      "IMAGE"
+    ],
+    [
+      2,
+      3,
+      1,
+      5,
+      19,
+      "AUDIO"
+    ],
+    [
+      3,
+      4,
+      0,
+      5,
+      20,
+      "NERON_BUS"
+    ],
+    [
+      4,
+      5,
+      0,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      6,
+      0,
+      7,
+      0,
+      "IMAGE"
+    ],
+    [
+      6,
+      5,
+      1,
+      7,
+      2,
+      "AUDIO"
+    ],
+    [
+      7,
+      7,
+      0,
+      8,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.4775659566206467,
+      "offset": [
+        389.10579427083326,
+        754.5318481419279
+      ]
+    }
+  },
+  "version": 0.4
+}

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.part
+*.log
+last_selection.json
+vendor/
+sessions/
+*.safetensors
+*.gguf
+*.ckpt

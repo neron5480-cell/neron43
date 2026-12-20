@@ -1,10 +1,11 @@
 # Neron Nodes for ComfyUI
 
-Здесь два проекта для ComfyUI:
+Здесь три проекта для ComfyUI:
 
 | Проект | Что это | Где ставить |
 |---|---|---|
 | **Neron H3 Full Pipeline** | Картинка + идея → автопромт (локальная LLM) → видео со звуком на MiniMax H3 → чистка/грейдинг кадров → MP4. Один пакет, 7 нод + встроенная нода «Промт», без лишнего. | ComfyUI Manager → **Neron H3 Full Pipeline** (Comfy Registry) или папка [`Neron_H3_Full_Pipeline`](Neron_H3_Full_Pipeline/) |
+| **Neron H3 Fast** | Лёгкое ядро MiniMax H3 для слабых ПК (8 ГБ VRAM / 32 ГБ RAM): промпт (+ кадр) → видео со звуком, 6–8 шагов, авто-докачка моделей, отдельная нода апскейла, оформление в стиле Clarity. | ComfyUI Manager → **Neron H3 Fast** (Comfy Registry) или папка [`Neron_H3_Fast`](Neron_H3_Fast/) |
 | **Neron Image — Krea 2** | Одна нода вместо двадцати: text-to-image до 2K на Krea 2 Turbo, правка фото (картинка → картинка) и опциональная подгонка под любой формат через Flux Fill, автопромптер, RU/EN, тема. | ComfyUI Manager → **Neron Image — Krea 2** (Comfy Registry) или папка [`ComfyUI-NeronImage`](ComfyUI-NeronImage/) |
 
 ---
@@ -63,6 +64,17 @@ Neron_H3_Full_Pipeline/
 - вручную: скопируйте папку [`ComfyUI-NeronImage`](ComfyUI-NeronImage/) в `ComfyUI/custom_nodes/` и перезапустите ComfyUI.
 - Рабочий процесс: [`ComfyUI-NeronImage/workflows/Neron_Image_Krea2.json`](ComfyUI-NeronImage/workflows/Neron_Image_Krea2.json).
 - Подробности: [`ComfyUI-NeronImage/README.md`](ComfyUI-NeronImage/README.md) (English: [`README_EN.md`](ComfyUI-NeronImage/README_EN.md)).
+
+---
+
+## 3. Neron H3 Fast
+
+Лёгкий движок MiniMax H3 без тяжёлой обвязки: **промпт (+ первый кадр) → видео со звуком**. Рассчитан на слабые ПК (8 ГБ VRAM, 32 ГБ RAM, быстрый SSD), проверен на 16 ГБ VRAM + 47 ГБ RAM. В пакете:
+- **⚡ Neron H3 Fast** — движок: `prompt`, `seconds` (0–15), `size` (авто 576p по кадру / 1024×576 / 576×1024 / 768×448 / нативно 1344×768), `mode` (⚡ Быстро 8 шагов / 🎯 Средне 6 шагов), `seed`; опциональные входы `image`, `last_image`, `mid_frame_1`, `mid_frame_2` (якоря раскадровки ~1/3 и ~2/3). Выходы `video`, `audio`, `last_frame`.
+- **🔼 Neron H3 Fast — апскейл** — самостоятельная нода `image → image` (ставится после Clarity): цифровой Ланцош ×1.5/×2 (для видео, 2–3 с) или модель-нейросеть из `models/upscale_models` (чуть чище, но на видео 4–12 минут — только фото/короткие клипы).
+- Оформление в стиле Neron Clarity (RU/EN, цветные секции, ползунки, справка/сброс). Модели (≈ 44.5 ГБ H3 + модели апскейла) докачиваются сами при первом запуске (с докачкой после обрыва).
+- Процессы: `Neron_H3_Fast/workflows/Neron_H3_Fast.json` (голый движок) и `Neron_H3_Fast_Clarity.json` (Fast → Neron Clarity → апскейл → видео; Clarity берётся из Neron H3 Full Pipeline).
+- Подробности, замеры и опции (AutoPrompter снаружи): [`Neron_H3_Fast/README.md`](Neron_H3_Fast/README.md).
 
 ---
 
