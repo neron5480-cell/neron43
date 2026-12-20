@@ -39,16 +39,18 @@ _SELECTION_FILE = _NODE_DIR / "last_selection.json"
 # ============================================================
 def _llm_roots():
     roots = []
-    try:
-        roots.append(Path(folder_paths.models_dir) / "LLM")
-    except Exception:
-        roots.append(_NODE_DIR / ".." / ".." / "models" / "LLM")
+    # Shared/default models folder first (ComfyUI Desktop keeps models in ComfyUI-Shared\models),
+    # then the install's own models dir as fallback.
     for key in ("LLM", "llm"):
         try:
             for p in folder_paths.get_folder_paths(key):
                 roots.append(Path(p))
         except Exception:
             pass
+    try:
+        roots.append(Path(folder_paths.models_dir) / "LLM")
+    except Exception:
+        roots.append(_NODE_DIR / ".." / ".." / "models" / "LLM")
     # ComfyUI Desktop держит модели в нескольких местах (папка установки, общая папка, другой диск).
     # Обычные загрузчики видят их все — и мы смотрим «LLM» рядом с каждой папкой моделей, которую знает ComfyUI.
     # ComfyUI Desktop keeps models in several places; look for "LLM" next to every models folder ComfyUI knows.
@@ -799,12 +801,22 @@ def _start_server(server_exe, model_path, mmproj_path, n_gpu_layers, n_ctx, port
 
     _SERVER_LOG.clear()
 
+    env = os.environ.copy()
+    try:
+        import torch
+        torch_lib = Path(torch.__file__).resolve().parent / "lib"
+        if torch_lib.is_dir():
+            env["PATH"] = str(torch_lib) + os.pathsep + env.get("PATH", "")
+    except Exception:
+        pass
+
     _SERVER_PROCESS = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         creationflags=creationflags,
         cwd=str(server_exe.parent),
+        env=env,
     )
     _SERVER_MODEL_PATH = str(model_path)
     _SERVER_MMPROJ_PATH = str(mmproj_path) if mmproj_path else ""

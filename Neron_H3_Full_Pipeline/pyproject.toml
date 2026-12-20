@@ -1,7 +1,7 @@
 [project]
 name = "neron-h3-full-pipeline"
 description = "Готовый процесс ComfyUI: картинка + идея → локальная LLM → видео со звуком MiniMax H3 → Neron Clarity → MP4. 7 нод, один пакет. AutoPrompter и Clarity универсальны — работают с MiniMax H3, Wan, LTX и другими движками."
-version = "1.0.3"
+version = "1.0.4"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = [

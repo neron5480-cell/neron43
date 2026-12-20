@@ -35,21 +35,26 @@ const SLIDERS = {
   audio: [["audio_gain_db", ["усиление, дБ", "gain, dB"]], ["audio_low_cut", ["срез низов, Гц (0 — выкл.)", "low cut, Hz (0 = off)"]], ["audio_fade_in", ["нарастание, с", "fade in, s"]], ["audio_fade_out", ["затухание, с", "fade out, s"]]],
 };
 
-async function applyWhole(node) {
+// Both buttons take the stuck video from this block's memory: the generator and the LLM are never re-run.
+// mode = preview queues only this block (frames for editing); mode = full also queues everything downstream (save nodes).
+async function queueFromMemory(node, mode) {
+  wset(node, "run_nonce", Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
   const { output, workflow } = await app.graphToPrompt();
   const id = String(node.id);
   const me = output[id];
   if (!me) throw new Error(tr(["блок не найден в графе (отключён?)", "block not in the graph (muted?)"]));
   // Drop the links that lead back to the generator: the block takes the video from its memory.
   delete me.inputs.image; delete me.inputs.audio; delete me.inputs.people_mask;
-  me.inputs.mode = MODE_FULL;
-  // This block and everything downstream of it (Video Combine, save nodes...).
+  me.inputs.mode = mode;
+  // This block, and for the whole-video run everything downstream of it (Video Combine, save nodes...).
   const down = new Set([id]);
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const [nid, n] of Object.entries(output)) {
-      if (down.has(nid)) continue;
-      if (Object.values(n.inputs || {}).some((v) => Array.isArray(v) && down.has(String(v[0])))) { down.add(nid); grew = true; }
+  if (mode === MODE_FULL) {
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const [nid, n] of Object.entries(output)) {
+        if (down.has(nid)) continue;
+        if (Object.values(n.inputs || {}).some((v) => Array.isArray(v) && down.has(String(v[0])))) { down.add(nid); grew = true; }
+      }
     }
   }
   const pid = (crypto?.randomUUID?.() || (Date.now().toString(16) + "-" + Math.random().toString(16).slice(2)));
@@ -61,7 +66,7 @@ async function applyWhole(node) {
     partial_execution_targets: [...down],
   };
   // Listen BEFORE sending, so a fast run cannot slip past us.
-  const stop = watchRun(pid, id, node.__nfStatus);
+  const stop = watchRun(pid, id, node.__nfStatus, mode);
   const r = await api.fetchApi("/prompt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) {
     stop();
@@ -91,7 +96,7 @@ function pushOutput(nodeId, output) {
   try { n.setDirtyCanvas?.(true, true); g?.setDirtyCanvas?.(true, true); } catch (_) {}
 }
 
-function watchRun(pid, selfId, statusEl) {
+function watchRun(pid, selfId, statusEl, mode) {
   const evs = {};
   const stop = () => { for (const [k, f] of Object.entries(evs)) api.removeEventListener(k, f); };
   const say = (t) => { if (statusEl) statusEl.textContent = t; };
@@ -101,7 +106,13 @@ function watchRun(pid, selfId, statusEl) {
     const nid = String(d.display_node || d.node);
     if (nid !== selfId) pushOutput(nid, d.output);
   };
-  evs.execution_success = (e) => { if (e.detail?.prompt_id !== pid) return; stop(); say(tr(["✅ Готово: видео — в Video Combine, последний кадр — в Save Image", "✅ Done: video in Video Combine, last frame in Save Image"])); };
+  evs.execution_success = (e) => {
+    if (e.detail?.prompt_id !== pid) return;
+    stop();
+    say(mode === MODE_FULL
+      ? tr(["✅ Готово: видео — в Video Combine, последний кадр — в Save Image", "✅ Done: video in Video Combine, last frame in Save Image"])
+      : tr(["✅ Кадры обновлены — смотрите блок «Кадры»", "✅ Frames updated — see the Frames block"]));
+  };
   evs.execution_error = (e) => { if (e.detail?.prompt_id !== pid) return; stop(); say(tr(["Ошибка: ", "Error: "]) + (e.detail?.exception_message || "")); };
   evs.execution_interrupted = (e) => { if (e.detail?.prompt_id !== pid) return; stop(); say(tr(["Остановлено", "Interrupted"])); };
   for (const [k, f] of Object.entries(evs)) api.addEventListener(k, f);
@@ -128,12 +139,17 @@ function mount(node, specs) {
 
   const status = el("div"); status.style.cssText = "color:#9ab;font-size:11px;flex:none";
   node.__nfStatus = status;
-  const prevBtn = button(["▶ Показать кадры", "▶ Show frames"], () => { wset(node, "mode", MODE_PREVIEW); sync(); app.queuePrompt(0, 1); });
+  const prevBtn = button(["▶ Показать кадры", "▶ Show frames"], async () => {
+    // Re-edit from the video kept in this block's memory: never queues the generator again.
+    status.textContent = tr(["Готовлю кадры из уже сгенерированного видео…", "Preparing frames from the already generated video…"]);
+    try { await queueFromMemory(node, MODE_PREVIEW); }
+    catch (e) { status.textContent = tr(["Ошибка: ", "Error: "]) + (e?.message || e); }
+  });
   const fullBtn = button(["✅ Применить ко всему видео", "✅ Apply to whole video"], async () => {
     // Keep the widget on "preview" so an ordinary Run always stops at the frames.
     // Apply queues ONLY this block + what hangs after it (save), using the video kept in the block's memory.
     status.textContent = tr(["Применяю ко всему видео…", "Applying to whole video…"]);
-    try { await applyWhole(node); }
+    try { await queueFromMemory(node, MODE_FULL); }
     catch (e) { status.textContent = tr(["Ошибка: ", "Error: "]) + (e?.message || e); }
   }, "main");
   const two = el("div", "nf-btns"); two.append(prevBtn, fullBtn);
@@ -231,7 +247,7 @@ app.registerExtension({
     if (nodeData.name !== "NeronClarityMain") return;
     const specs = { ...(nodeData.input?.required || {}) };
     // Optional widgets the UI draws itself (frames list, judge) need their specs too.
-    for (const k of ["frames_list", "judge"]) {
+    for (const k of ["frames_list", "judge", "run_nonce"]) {
       if (nodeData.input?.optional?.[k]) specs[k] = nodeData.input.optional[k];
     }
     const orig = nodeType.prototype.onNodeCreated;

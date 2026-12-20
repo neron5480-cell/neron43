@@ -71,13 +71,10 @@ def llm_dir():
     roots = _roots()
     for r in roots:
         try:
-            if r.exists() and any(r.glob("*.gguf")):
+            if r.exists():
                 return r
         except Exception:
             pass
-    for r in roots:
-        if r.exists():
-            return r
     return roots[0]
 
 

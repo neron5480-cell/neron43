@@ -481,7 +481,7 @@ const ENGINE_DEFAULTS = {
 
 const CHAIN = ["ref_image_0", "ref_image_1", "ref_image_2", "ref_image_3"];
 const EXTRA = [["models", "H3_MODELS"], ["ref_video", "IMAGE"], ["ref_video_audio", "AUDIO"], ["ref_audio", "AUDIO"],
-  ["width", "INT"], ["height", "INT"], ["length_in", "INT"]];
+  ["width", "INT"], ["height", "INT"], ["length_in", "INT"], ["seconds_in", "FLOAT"]];
 const IN_LBL = {
   prompt: ["Промт", "Prompt"],
   models: ["Модели", "Models"],
@@ -496,6 +496,7 @@ const IN_LBL = {
   width: ["Ширина (вход)", "Width (input)"],
   height: ["Высота (вход)", "Height (input)"],
   length_in: ["Длина в кадрах (вход)", "Length, frames (input)"],
+  seconds_in: ["Секунды из Автопромтера", "Seconds from AutoPrompter"],
 };
 const OUT_LBL = {
   video: ["Видео (кадры)", "Video (frames)"],
@@ -616,10 +617,31 @@ function buildEngine(node) {
   const later = () => setTimeout(syncSlots, 0);
 
   // ---------- обновление значений
+  // Если вход «Секунды из Автопромтера» подключён — берём живое значение с виджета seconds источника.
+  function linkedSecondsValue() {
+    const inp = (node.inputs || []).find((i) => i.name === "seconds_in");
+    if (!inp || inp.link == null || !node.graph) return null;
+    const links = node.graph.links;
+    const lk = typeof links?.get === "function" ? links.get(inp.link) : links?.[inp.link];
+    const src = lk && node.graph.getNodeById?.(lk.origin_id);
+    const w = src && (src.widgets || []).find((x) => x.name === "seconds");
+    const v = w ? Number(w.value) : NaN;
+    return Number.isFinite(v) && v > 0 ? v : null;
+  }
   function refresh() {
     const presets = String(get("resolution_mode")) === RES_PRESETS;
     ctl.mode.set(get("mode") ?? "");
-    ctl.seconds.set(get("seconds") ?? 5, false);
+    const secLinked = (node.inputs || []).some((i) => i.name === "seconds_in" && i.link != null);
+    const secExt = secLinked ? linkedSecondsValue() : null;
+    if (secExt != null) {
+      const w = wget(node, "seconds");
+      if (w && Number(w.value) !== secExt) w.value = secExt;
+      ctl.seconds.set(secExt, false);
+    } else {
+      ctl.seconds.set(get("seconds") ?? 5, false);
+    }
+    ctl.seconds.row.style.opacity = secLinked ? "0.55" : "";
+    ctl.seconds.row.title = secLinked ? tr(["Длительность берётся из входа «Секунды из Автопромтера»", "Duration comes from the 'Seconds from AutoPrompter' input"]) : "";
     ctl.resolution_preset.set(get("resolution_preset") ?? "", get("resolution_preset") !== ENGINE_DEFAULTS.resolution_preset);
     ctl.resolution_preset.row.style.display = presets ? "" : "none";
     sizeNote.style.display = presets ? "none" : "";
@@ -665,8 +687,22 @@ function buildEngine(node) {
     setTimeout(fit.scheduleFit, 300); setTimeout(fit.scheduleFit, 1200);
     return r;
   };
+  // Живая слежка за подключёнными секундами: подвинули ползунок в Автопромтере — ползунок движка едет следом.
+  let lastSecKey = null;
+  node.__h3SecTimer = setInterval(() => {
+    if (!node.graph) return;
+    const linked = (node.inputs || []).some((i) => i.name === "seconds_in" && i.link != null);
+    const v = linked ? linkedSecondsValue() : null;
+    const key = linked ? "L:" + v : "U";
+    if (key !== lastSecKey) {
+      lastSecKey = key;
+      if (linked && v != null) refresh();
+      else if (!linked) refresh();
+    }
+  }, 300);
+
   const origRem = node.onRemoved;
-  node.onRemoved = function () { mb.dispose(); fit.dispose(); ro?.disconnect(); window.removeEventListener("neron-cs-lang", onLang); return origRem?.apply(this, arguments); };
+  node.onRemoved = function () { clearInterval(node.__h3SecTimer); mb.dispose(); fit.dispose(); ro?.disconnect(); window.removeEventListener("neron-cs-lang", onLang); return origRem?.apply(this, arguments); };
 
   layout(); refresh(); mb.poll(true);
   fit.settle(true);

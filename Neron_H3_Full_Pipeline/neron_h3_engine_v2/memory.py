@@ -30,22 +30,29 @@ def free_between_stages(reason: str = ""):
 
     try:
         comfy.model_management.unload_all_models()
+        comfy.model_management.cleanup_models()
     except Exception as error:
         log.warning("[H3 Memory] unload_all_models failed: %s", error)
 
+    gc.collect()
+
     try:
-        comfy.model_management.soft_empty_cache()
+        comfy.model_management.soft_empty_cache(force=True)
     except Exception as error:
         log.warning("[H3 Memory] soft_empty_cache failed: %s", error)
 
-    gc.collect()
-
     if torch.cuda.is_available():
         try:
+            torch.cuda.synchronize()
             torch.cuda.empty_cache()
             torch.cuda.ipc_collect()
         except Exception as error:
             log.warning("[H3 Memory] cuda cleanup failed: %s", error)
+        try:
+            log.info("[H3 Memory] torch alloc=%.2f GB reserved=%.2f GB",
+                     torch.cuda.memory_allocated() / 1e9, torch.cuda.memory_reserved() / 1e9)
+        except Exception:
+            pass
 
 
 def vram_free_gb() -> float:

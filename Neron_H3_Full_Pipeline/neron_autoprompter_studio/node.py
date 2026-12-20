@@ -116,18 +116,27 @@ class NeronAutoPrompterStudio:
     def generate(self, model, mmproj, system_prompt, prompt, max_tokens, temperature, n_ctx,
                  n_gpu_layers, camera_move=_AUTO, camera_angle=_AUTO, shot_size=_AUTO,
                  lens=_AUTO, camera_speed=_AUTO, camera_extra="",
-                 prompt_in=None, image_0=None, image_1=None, image_2=None, last_frame=None):
+                 prompt_in=None, image_0=None, image_1=None, image_2=None, last_frame=None,
+                 seconds=10.0):
         directive = _camera_directive(camera_move, camera_angle, shot_size, lens,
                                       camera_speed, camera_extra)
+        block = ""
         if directive:
-            block = "\n\n[CAMERA DIRECTION - apply it in the shot description]\n" + directive
+            block += "\n\n[CAMERA DIRECTION - apply it in the shot description]\n" + directive
             print(f"[Neron AutoPrompter Studio] Камера: {directive}")
-            if prompt_in and prompt_in.strip():
-                prompt_in = prompt_in.strip() + block
-            else:
-                prompt = (prompt or "").strip() + block
         else:
             print("[Neron AutoPrompter Studio] Камера: авто (директива не добавляется)")
+        try:
+            dur = max(1.0, min(15.0, float(seconds)))
+        except Exception:
+            dur = 10.0
+        block += ("\n\n[VIDEO DURATION - mandatory]\nTarget duration: %.1f seconds. "
+                  "Every timing mark in the prompt must stay within 0.00-%.1f seconds." % (dur, dur))
+        print(f"[Neron AutoPrompter Studio] Длительность: {dur:.1f} с")
+        if prompt_in and prompt_in.strip():
+            prompt_in = prompt_in.strip() + block
+        else:
+            prompt = (prompt or "").strip() + block
 
         base = _find_base_class()()
         out = base.generate(
@@ -189,22 +198,27 @@ class NeronAutoPrompterStudioV2(NeronAutoPrompterStudio):
                 required[key] = (spec[0], opts)
         # в самый конец, чтобы не сдвигать значения уже сохранённых нод
         required["unload_after"] = ("BOOLEAN", {"default": True})
+        required["seconds"] = ("FLOAT", {"default": 10.0, "min": 1.0, "max": 15.0, "step": 0.5})
         return {"required": required, "optional": dict(base.get("optional", {}))}
 
     # RESPONSE + кадры «насквозь»: подключённые картинки выходят из ноды и идут дальше,
     # поэтому не нужно тянуть второй провод от Load Image. Выход «камеры» убран.
-    RETURN_TYPES = ("STRING", "IMAGE", "IMAGE", "IMAGE", "IMAGE")
-    RETURN_NAMES = ("RESPONSE", "first_frame", "mid_frame_1", "mid_frame_2", "last_frame")
+    RETURN_TYPES = ("STRING", "IMAGE", "IMAGE", "IMAGE", "IMAGE", "FLOAT")
+    RETURN_NAMES = ("RESPONSE", "first_frame", "mid_frame_1", "mid_frame_2", "last_frame", "seconds")
 
-    def generate(self, model=None, mmproj=None, unload_after=True, **kwargs):
+    def generate(self, model=None, mmproj=None, unload_after=True, seconds=10.0, **kwargs):
         # нужных файлов нет -> нода докачает их сама и продолжит;
         # сервер модели поднимает базовая нода сама при запуске графа
         inst = _installer()
         inst.ensure_files(model, mmproj)
         try:
-            res = super().generate(model=model, mmproj=mmproj, **kwargs)
+            res = super().generate(model=model, mmproj=mmproj, seconds=seconds, **kwargs)
+            try:
+                sec = float(seconds)
+            except Exception:
+                sec = 10.0
             return (res[0], kwargs.get("image_0"), kwargs.get("image_1"),
-                    kwargs.get("image_2"), kwargs.get("last_frame"))
+                    kwargs.get("image_2"), kwargs.get("last_frame"), sec)
         finally:
             # модель отработала -> освобождаем видеопамять для следующих нод
             if unload_after:

@@ -83,8 +83,8 @@ class NeronClarityMain:
 
     @classmethod
     def IS_CHANGED(cls, **kwargs):
-        # a new stashed video must invalidate a cached apply-only run
-        return _STASH_VER[0]
+        # a new stashed video or a fresh apply click (run_nonce) must invalidate a cached run
+        return "%s:%s" % (_STASH_VER[0], kwargs.get("run_nonce") or "")
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -120,6 +120,8 @@ class NeronClarityMain:
                 "judge": ("BOOLEAN", {"default": True, "tooltip":
                           "Судья по движению: сравнивает кадр с соседями вдоль движения и убирает дрожь "
                           "текстур, не трогая настоящее движение. Модель (~20 МБ) скачается сама при первом запуске."}),
+                # unique stamp per button click: forces caching to re-run and re-save the result
+                "run_nonce": ("STRING", {"default": ""}),
                 # «Огранка» moved to the frame cards (key "edge"), so it is edited per frame and shows live.
             },
             "hidden": {"unique_id": "UNIQUE_ID"},
@@ -163,10 +165,10 @@ class NeronClarityMain:
         wanted = [int(t) for t in str(frames_list or "").replace(";", ",").replace(" ", ",").split(",")
                   if t.strip().isdigit() and int(t) >= 1]
         if wanted:
-            idxs = sorted({t - 1 for t in wanted if t - 1 < n})
+            valid = sorted({t - 1 for t in wanted if t - 1 < n})
             skipped = sorted({t for t in wanted if t - 1 >= n})
-            if not idxs:
-                raise ValueError(f"None of the listed frames exist: the video has {n} frames.")
+            if valid:
+                idxs = valid
 
         # A run that brings a fresh video from the generator ALWAYS stops at the frames, whatever the
         # mode widget says: nothing (video, last frame) may reach the save nodes before the edits.

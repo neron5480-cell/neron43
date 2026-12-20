@@ -207,6 +207,7 @@ class NeronH3EngineV2:
                 "width": ("INT", {"forceInput": True}),
                 "height": ("INT", {"forceInput": True}),
                 "length_in": ("INT", {"forceInput": True}),
+                "seconds_in": ("FLOAT", {"forceInput": True}),
             },
         }
 
@@ -272,11 +273,13 @@ class NeronH3EngineV2:
                  prompt=None, models=None, loras=None,
                  ref_image_0=None, ref_image_1=None, ref_image_2=None, ref_image_3=None,
                  ref_video=None, ref_video_audio=None, ref_audio=None,
-                 width=None, height=None, length_in=None):
+                 width=None, height=None, length_in=None, seconds_in=None):
         prompt = str(prompt).strip() if prompt else ""
         if not prompt:
             raise ValueError("[H3 v2] Промпт не подключён: подключи вход 'prompt'.")
 
+        if seconds_in is not None and float(seconds_in) > 0:
+            seconds = float(seconds_in)
         seconds = clamp_seconds(seconds)
         if length_in is not None and int(length_in) > 0:
             total_frames = int(length_in)

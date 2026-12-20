@@ -1,236 +1,1369 @@
 {
-  "id": "a477deb9-9dd1-4404-961d-bec6a6671b5e",
-  "revision": 0,
-  "last_node_id": 3764550166909955,
-  "last_link_id": 4085505771795471,
-  "nodes": [
-    {
-      "id": 41, "type": "NeronPromptText", "title": "Промт",
-      "pos": [-5558.96, 7747.63], "size": [289.86, 297.92], "flags": {}, "order": 0, "mode": 0,
-      "properties": {"Node name for S&R": "NeronPromptText"},
-      "inputs": [{"name": "prompt", "type": "STRING", "widget": {"name": "prompt"}, "link": null}],
-      "outputs": [
-        {"name": "prompt", "type": "STRING", "links": [3106786302955433]},
-        {"name": "show_help", "type": "STRING", "links": null}
-      ],
-      "widgets_values": [""],
-      "color": "#332922", "bgcolor": "#593930"
-    },
-    {
-      "id": 94, "type": "NeronVideoCombine",
-      "pos": [-3210.15, 7243.55], "size": [538.28, 802], "flags": {}, "order": 9, "mode": 0,
-      "properties": {"Node name for S&R": "NeronVideoCombine", "neron_manual_size": true, "neron_panel_h": 626},
-      "inputs": [
-        {"name": "filename_prefix", "type": "STRING", "widget": {"name": "filename_prefix"}, "link": null},
-        {"name": "format", "type": "COMBO", "widget": {"name": "format"}, "link": null},
-        {"name": "quality_crf", "type": "INT", "widget": {"name": "quality_crf"}, "link": null},
-        {"name": "fps", "type": "FLOAT", "widget": {"name": "fps"}, "link": null},
-        {"name": "video", "shape": 7, "type": "*", "link": null},
-        {"name": "images", "shape": 7, "type": "IMAGE", "link": 1920861704210330},
-        {"name": "audio", "shape": 7, "type": "AUDIO", "link": 3438619422226187}
-      ],
-      "outputs": [{"name": "saved_path", "type": "STRING", "links": null}],
-      "widgets_values": ["Neron_Video", "mp4 (как есть, без перекодирования)", 18, 24, ""]
-    },
-    {
-      "id": 95, "type": "SaveImageAdvanced",
-      "pos": [-2570.01, 7277.21], "size": [300, 400], "flags": {}, "order": 10, "mode": 0,
-      "properties": {"Node name for S&R": "SaveImageAdvanced"},
-      "inputs": [
-        {"name": "images", "type": "IMAGE", "link": 1851359491437590},
-        {"name": "filename_prefix", "type": "STRING", "widget": {"name": "filename_prefix"}, "link": null},
-        {"name": "format", "type": "COMFY_DYNAMICCOMBO_V3", "widget": {"name": "format"}, "link": null},
-        {"name": "format.bit_depth", "type": "COMBO", "widget": {"name": "format.bit_depth"}, "link": null},
-        {"name": "format.input_color_space", "type": "COMBO", "widget": {"name": "format.input_color_space"}, "link": null},
-        {"name": "format.channels", "shape": 7, "type": "COMBO", "widget": {"name": "format.channels"}, "link": null}
-      ],
-      "outputs": [{"name": "images", "type": "IMAGE", "links": null}],
-      "widgets_values": ["ComfyUI", "png", "8-bit", "sRGB", "auto"]
-    },
-    {
-      "id": 2633090110888980, "type": "PreviewAny",
-      "pos": [-5242.14, 7765.64], "size": [254.19, 314], "flags": {}, "order": 6, "mode": 0,
-      "properties": {"Node name for S&R": "PreviewAny"},
-      "inputs": [{"name": "source", "type": "*", "link": 223660686880590}],
-      "outputs": [{"name": "STRING", "type": "STRING", "links": []}],
-      "widgets_values": []
-    },
-    {
-      "id": 2160559984690083, "type": "NeronH3EngineV2",
-      "pos": [-4441.52, 7263.55], "size": [616.31, 412], "flags": {}, "order": 7, "mode": 0,
-      "properties": {"Node name for S&R": "NeronH3EngineV2", "neron_expert": false},
-      "inputs": [
-        {"name": "mode", "type": "COMBO", "widget": {"name": "mode"}, "link": null},
-        {"name": "seconds", "type": "FLOAT", "widget": {"name": "seconds"}, "link": null},
-        {"name": "resolution_mode", "type": "COMBO", "widget": {"name": "resolution_mode"}, "link": null},
-        {"name": "resolution_preset", "type": "COMBO", "widget": {"name": "resolution_preset"}, "link": null},
-        {"name": "manual_width", "type": "INT", "widget": {"name": "manual_width"}, "link": null},
-        {"name": "manual_height", "type": "INT", "widget": {"name": "manual_height"}, "link": null},
-        {"name": "divisible_by", "type": "COMBO", "widget": {"name": "divisible_by"}, "link": null},
-        {"name": "turbo_steps", "type": "INT", "widget": {"name": "turbo_steps"}, "link": null},
-        {"name": "normal_steps", "type": "INT", "widget": {"name": "normal_steps"}, "link": null},
-        {"name": "seed", "type": "INT", "widget": {"name": "seed"}, "link": null},
-        {"name": "free_after_run", "type": "BOOLEAN", "widget": {"name": "free_after_run"}, "link": null},
-        {"name": "decode_tile_size", "type": "INT", "widget": {"name": "decode_tile_size"}, "link": null},
-        {"name": "unet_model", "type": "COMBO", "widget": {"name": "unet_model"}, "link": null},
-        {"name": "clip_model", "type": "COMBO", "widget": {"name": "clip_model"}, "link": null},
-        {"name": "vae_video_model", "type": "COMBO", "widget": {"name": "vae_video_model"}, "link": null},
-        {"name": "vae_audio_model", "type": "COMBO", "widget": {"name": "vae_audio_model"}, "link": null},
-        {"name": "turbo_lora_model", "type": "COMBO", "widget": {"name": "turbo_lora_model"}, "link": null},
-        {"label": "Промт", "name": "prompt", "shape": 7, "type": "STRING", "link": 4085505771795471},
-        {"label": "LoRA-стек", "name": "loras", "shape": 7, "type": "H3_LORAS", "link": 4085505771795469},
-        {"label": "Кадр-референс 1", "name": "ref_image_0", "shape": 7, "type": "IMAGE", "link": 4085505771795470},
-        {"label": "Кадр-референс 2", "name": "ref_image_1", "shape": 7, "type": "IMAGE", "link": null}
-      ],
-      "outputs": [
-        {"label": "Видео (кадры)", "name": "video", "type": "IMAGE", "links": [4001523606523257]},
-        {"label": "Звук", "name": "audio", "type": "AUDIO", "links": [2593940067734137]},
-        {"label": "Последний кадр", "name": "last_frame", "type": "IMAGE", "links": []},
-        {"label": "Число кадров", "name": "frames_count", "type": "INT", "links": []}
-      ],
-      "widgets_values": ["Turbo / Турбо", 10, "Пресеты / Presets", "Кино 16:9 (1344x768)", 1344, 768, 32, 8, 20, 1, "fixed", true, 0,
-        "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
-        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-        "minimax_h3_video_vae_fp16.safetensors",
-        "minimax_h3_audio_vae_fp32.safetensors",
-        "minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
-        ""]
-    },
-    {
-      "id": 3507913836848530, "type": "LoadImage",
-      "pos": [-5950.63, 7193.83], "size": [599.65, 457.11], "flags": {}, "order": 1, "mode": 0,
-      "properties": {"Node name for S&R": "LoadImage"},
-      "inputs": [{"name": "image", "type": "COMBO", "widget": {"name": "image"}, "link": null}],
-      "outputs": [
-        {"name": "IMAGE", "type": "IMAGE", "links": [3883273798279340]},
-        {"name": "MASK", "type": "MASK", "links": []}
-      ],
-      "widgets_values": ["example.png", "image"]
-    },
-    {
-      "id": 2324360917664356, "type": "NeronClarityMain",
-      "pos": [-3802.72, 7263.55], "size": [570.09, 560], "flags": {}, "order": 8, "mode": 0,
-      "properties": {"Node name for S&R": "NeronClarityMain", "neron_expert": false},
-      "inputs": [
-        {"name": "image", "type": "IMAGE", "link": 4001523606523257},
-        {"name": "mode", "type": "COMBO", "widget": {"name": "mode"}, "link": null},
-        {"name": "carry", "type": "COMBO", "widget": {"name": "carry"}, "link": null},
-        {"name": "stabilize", "type": "BOOLEAN", "widget": {"name": "stabilize"}, "link": null},
-        {"name": "stab_strength", "type": "FLOAT", "widget": {"name": "stab_strength"}, "link": null},
-        {"name": "deflicker", "type": "BOOLEAN", "widget": {"name": "deflicker"}, "link": null},
-        {"name": "deflick_strength", "type": "FLOAT", "widget": {"name": "deflick_strength"}, "link": null},
-        {"name": "skin_protect", "type": "FLOAT", "widget": {"name": "skin_protect"}, "link": null},
-        {"name": "area", "type": "COMBO", "widget": {"name": "area"}, "link": null},
-        {"name": "box_x", "type": "FLOAT", "widget": {"name": "box_x"}, "link": null},
-        {"name": "box_y", "type": "FLOAT", "widget": {"name": "box_y"}, "link": null},
-        {"name": "box_w", "type": "FLOAT", "widget": {"name": "box_w"}, "link": null},
-        {"name": "box_h", "type": "FLOAT", "widget": {"name": "box_h"}, "link": null},
-        {"name": "audio_gain_db", "type": "FLOAT", "widget": {"name": "audio_gain_db"}, "link": null},
-        {"name": "audio_normalize", "type": "BOOLEAN", "widget": {"name": "audio_normalize"}, "link": null},
-        {"name": "audio_low_cut", "type": "FLOAT", "widget": {"name": "audio_low_cut"}, "link": null},
-        {"name": "audio_fade_in", "type": "FLOAT", "widget": {"name": "audio_fade_in"}, "link": null},
-        {"name": "audio_fade_out", "type": "FLOAT", "widget": {"name": "audio_fade_out"}, "link": null},
-        {"name": "preview_count", "type": "INT", "widget": {"name": "preview_count"}, "link": null},
-        {"name": "audio", "shape": 7, "type": "AUDIO", "link": 2593940067734137},
-        {"name": "frame_bus", "shape": 7, "type": "NERON_BUS", "link": 1223957447260218},
-        {"name": "people_mask", "shape": 7, "type": "MASK", "link": null},
-        {"name": "frames_list", "shape": 7, "type": "STRING", "widget": {"name": "frames_list"}, "link": null}
-      ],
-      "outputs": [
-        {"name": "image", "type": "IMAGE", "links": [1920861704210330]},
-        {"name": "audio", "type": "AUDIO", "links": [3438619422226187]},
-        {"name": "last_frame", "type": "IMAGE", "links": [1851359491437590]}
-      ],
-      "widgets_values": ["Всё видео / Whole video", "С кадра и дальше / From the frame onward", true, 0.35, true, 0.5, 0.7, "Весь кадр / Whole frame", 20, 5, 60, 90, 0, false, 0, 0, 0, 10, "", ""]
-    },
-    {
-      "id": 3278433607377870, "type": "NeronFrameGrade",
-      "pos": [-4960.98, 7866.51], "size": [1144.73, 1051.64], "flags": {}, "order": 2, "mode": 0,
-      "properties": {"Node name for S&R": "NeronFrameGrade"},
-      "inputs": [{"name": "cards_json", "type": "STRING", "widget": {"name": "cards_json"}, "link": null}],
-      "outputs": [{"name": "bus", "type": "NERON_BUS", "links": [1223957447260218]}],
-      "widgets_values": ["{\"cards\":[{\"f\":0,\"p\":{\"brightness\":1.1,\"sharpen\":0.7,\"contrast\":0.05,\"details\":0.3}}]}", ""]
-    },
-    {
-      "id": 1074296461626705, "type": "NeronAutoPrompterStudioV2",
-      "pos": [-5334.01, 7263.55], "size": [560.68, 357], "flags": {}, "order": 5, "mode": 0,
-      "properties": {"Node name for S&R": "NeronAutoPrompterStudioV2", "neron_expert": false},
-      "inputs": [
-        {"name": "camera_move", "type": "COMBO", "widget": {"name": "camera_move"}, "link": null},
-        {"name": "camera_angle", "type": "COMBO", "widget": {"name": "camera_angle"}, "link": null},
-        {"name": "shot_size", "type": "COMBO", "widget": {"name": "shot_size"}, "link": null},
-        {"name": "camera_speed", "type": "COMBO", "widget": {"name": "camera_speed"}, "link": null},
-        {"name": "lens", "type": "COMBO", "widget": {"name": "lens"}, "link": null},
-        {"name": "camera_extra", "type": "STRING", "widget": {"name": "camera_extra"}, "link": null},
-        {"name": "prompt", "type": "STRING", "widget": {"name": "prompt"}, "link": null},
-        {"name": "model", "type": "COMBO", "widget": {"name": "model"}, "link": null},
-        {"name": "mmproj", "type": "COMBO", "widget": {"name": "mmproj"}, "link": null},
-        {"name": "system_prompt", "type": "COMBO", "widget": {"name": "system_prompt"}, "link": null},
-        {"name": "max_tokens", "type": "INT", "widget": {"name": "max_tokens"}, "link": null},
-        {"name": "temperature", "type": "FLOAT", "widget": {"name": "temperature"}, "link": null},
-        {"name": "n_ctx", "type": "INT", "widget": {"name": "n_ctx"}, "link": null},
-        {"name": "n_gpu_layers", "type": "INT", "widget": {"name": "n_gpu_layers"}, "link": null},
-        {"name": "unload_after", "type": "BOOLEAN", "widget": {"name": "unload_after"}, "link": null},
-        {"label": "Промт", "name": "prompt_in", "shape": 7, "type": "STRING", "link": 3106786302955433},
-        {"label": "Первый кадр", "name": "image_0", "shape": 7, "type": "IMAGE", "link": 3883273798279340},
-        {"label": "Промежуточный кадр 1", "name": "image_1", "shape": 7, "type": "IMAGE", "link": null}
-      ],
-      "outputs": [
-        {"label": "Промт для видео (текст)", "name": "RESPONSE", "type": "STRING", "links": [223660686880590, 4085505771795471]},
-        {"label": "Первый кадр", "name": "first_frame", "type": "IMAGE", "links": [4085505771795470]}
-      ],
-      "widgets_values": ["Авто / Auto", "Авто / Auto", "Авто / Auto", "Авто / Auto", "Авто / Auto", "", "",
-        "Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-Q8_0.gguf",
-        "mmproj-F16.gguf",
-        "H3_NSFW_Engine 1.txt", 4096, 0.7, 20480, -1, true, ""]
-    },
-    {
-      "id": 3764550166909955, "type": "NeronH3LoraStackV2",
-      "pos": [-4750.84, 7283.55], "size": [286.84, 250], "flags": {}, "order": 3, "mode": 0,
-      "properties": {"Node name for S&R": "NeronH3LoraStackV2"},
-      "inputs": [
-        {"name": "slot_1_enabled", "type": "BOOLEAN", "widget": {"name": "slot_1_enabled"}, "link": null},
-        {"name": "slot_1_lora", "type": "COMBO", "widget": {"name": "slot_1_lora"}, "link": null},
-        {"name": "slot_1_strength", "type": "FLOAT", "widget": {"name": "slot_1_strength"}, "link": null},
-        {"name": "slot_2_enabled", "type": "BOOLEAN", "widget": {"name": "slot_2_enabled"}, "link": null},
-        {"name": "slot_2_lora", "type": "COMBO", "widget": {"name": "slot_2_lora"}, "link": null},
-        {"name": "slot_2_strength", "type": "FLOAT", "widget": {"name": "slot_2_strength"}, "link": null},
-        {"name": "slot_3_enabled", "type": "BOOLEAN", "widget": {"name": "slot_3_enabled"}, "link": null},
-        {"name": "slot_3_lora", "type": "COMBO", "widget": {"name": "slot_3_lora"}, "link": null},
-        {"name": "slot_3_strength", "type": "FLOAT", "widget": {"name": "slot_3_strength"}, "link": null},
-        {"name": "previous", "shape": 7, "type": "H3_LORAS", "link": null}
-      ],
-      "outputs": [{"name": "loras", "type": "H3_LORAS", "links": [4085505771795469]}],
-      "widgets_values": [false, "None / Не выбрано", 1, false, "None / Не выбрано", 1, false, "None / Не выбрано", 1]
-    },
-    {
-      "id": 771822233634445, "type": "NeronThemeStudio",
-      "pos": [-6134.79, 7731.55], "size": [587.02, 439.95], "flags": {"collapsed": true}, "order": 4, "mode": 0,
-      "properties": {"Node name for S&R": "NeronThemeStudio", "nts_manual_size": true, "nts_panel_h": 400, "nts_expert": false},
-      "inputs": [
-        {"name": "theme_json", "type": "STRING", "widget": {"name": "theme_json"}, "link": null},
-        {"name": "image", "shape": 7, "type": "IMAGE", "link": null}
-      ],
-      "outputs": [],
-      "widgets_values": ["{\"v\":1,\"theme\":{\"v\":1,\"id\":\"graphite\",\"name\":\"Графит / Graphite\",\"author\":\"Neron\",\"c\":{\"bg\":\"#151618\",\"grid\":\"#1d1f22\",\"title\":\"#2e3034\",\"body\":\"#26282b\",\"text\":\"#d6d8dc\",\"widget\":\"#1c1d20\",\"line\":\"#4a4d54\",\"link\":\"#9aa0aa\",\"menu\":\"#18191b\",\"accent\":\"#8ab4f8\"},\"roles\":{\"model\":\"#b39ddb\",\"input\":\"#64b5f6\",\"text\":\"#ffb74d\",\"gen\":\"#e57373\",\"latent\":\"#f48fb1\",\"image\":\"#4dd0e1\",\"audio\":\"#81c784\",\"output\":\"#aed581\",\"util\":\"#90a4ae\"},\"tint\":0.3,\"btint\":0.03,\"glow\":0.2,\"ui\":true,\"opacity\":1,\"halo\":0,\"wires\":{\"mode\":\"type\",\"custom\":{}},\"life\":{\"level\":1,\"frame\":true,\"wires\":true,\"bgfx\":\"none\",\"work\":true,\"beat\":true,\"speed\":1,\"fps\":0,\"quietRun\":false}},\"tab\":\"create\",\"lastImg\":null,\"sel\":null,\"pick\":null,\"picKey\":null}", ""]
-    }
-  ],
-  "links": [
-    [4001523606523257, 2160559984690083, 0, 2324360917664356, 0, "IMAGE"],
-    [1920861704210330, 2324360917664356, 0, 94, 5, "IMAGE"],
-    [3438619422226187, 2324360917664356, 1, 94, 6, "AUDIO"],
-    [2593940067734137, 2160559984690083, 1, 2324360917664356, 19, "AUDIO"],
-    [1223957447260218, 3278433607377870, 0, 2324360917664356, 20, "NERON_BUS"],
-    [223660686880590, 1074296461626705, 0, 2633090110888980, 0, "STRING"],
-    [1851359491437590, 2324360917664356, 2, 95, 0, "IMAGE"],
-    [4085505771795471, 1074296461626705, 0, 2160559984690083, 17, "STRING"],
-    [4085505771795469, 3764550166909955, 0, 2160559984690083, 18, "H3_LORAS"],
-    [4085505771795470, 1074296461626705, 1, 2160559984690083, 19, "IMAGE"],
-    [3106786302955433, 41, 0, 1074296461626705, 15, "STRING"],
-    [3883273798279340, 3507913836848530, 0, 1074296461626705, 16, "IMAGE"]
-  ],
-  "groups": [],
-  "config": {},
-  "extra": {"ds": {"scale": 0.76, "offset": [6482.74, -7056.59]}, "frontendVersion": "1.55.17"},
-  "version": 0.4
+    "id":  "a477deb9-9dd1-4404-961d-bec6a6671b5e",
+    "revision":  0,
+    "last_node_id":  3764550166909955,
+    "last_link_id":  4085505771795471,
+    "nodes":  [
+                  {
+                      "id":  41,
+                      "type":  "NeronPromptText",
+                      "title":  "Промт",
+                      "pos":  [
+                                  -5558.96,
+                                  7747.63
+                              ],
+                      "size":  [
+                                   289.86,
+                                   297.92
+                               ],
+                      "flags":  {
+
+                                },
+                      "order":  0,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "NeronPromptText"
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "prompt",
+                                         "type":  "STRING",
+                                         "widget":  {
+                                                        "name":  "prompt"
+                                                    },
+                                         "link":  null
+                                     }
+                                 ],
+                      "outputs":  [
+                                      {
+                                          "name":  "prompt",
+                                          "type":  "STRING",
+                                          "links":  [
+                                                        3106786302955433
+                                                    ]
+                                      },
+                                      {
+                                          "name":  "show_help",
+                                          "type":  "STRING",
+                                          "links":  null
+                                      }
+                                  ],
+                      "widgets_values":  [
+                                             ""
+                                         ],
+                      "color":  "#332922",
+                      "bgcolor":  "#593930"
+                  },
+                  {
+                      "id":  94,
+                      "type":  "NeronVideoCombine",
+                      "pos":  [
+                                  -3210.15,
+                                  7243.55
+                              ],
+                      "size":  [
+                                   538.28,
+                                   802
+                               ],
+                      "flags":  {
+
+                                },
+                      "order":  9,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "NeronVideoCombine",
+                                         "neron_manual_size":  true,
+                                         "neron_panel_h":  626
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "filename_prefix",
+                                         "type":  "STRING",
+                                         "widget":  {
+                                                        "name":  "filename_prefix"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "format",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "format"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "quality_crf",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "quality_crf"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "fps",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "fps"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "video",
+                                         "shape":  7,
+                                         "type":  "*",
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "images",
+                                         "shape":  7,
+                                         "type":  "IMAGE",
+                                         "link":  1920861704210330
+                                     },
+                                     {
+                                         "name":  "audio",
+                                         "shape":  7,
+                                         "type":  "AUDIO",
+                                         "link":  3438619422226187
+                                     }
+                                 ],
+                      "outputs":  [
+                                      {
+                                          "name":  "saved_path",
+                                          "type":  "STRING",
+                                          "links":  null
+                                      }
+                                  ],
+                      "widgets_values":  [
+                                             "Neron_Video",
+                                             "mp4 (как есть, без перекодирования)",
+                                             18,
+                                             24,
+                                             ""
+                                         ]
+                  },
+                  {
+                      "id":  95,
+                      "type":  "SaveImageAdvanced",
+                      "pos":  [
+                                  -2570.01,
+                                  7277.21
+                              ],
+                      "size":  [
+                                   300,
+                                   400
+                               ],
+                      "flags":  {
+
+                                },
+                      "order":  10,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "SaveImageAdvanced"
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "images",
+                                         "type":  "IMAGE",
+                                         "link":  1851359491437590
+                                     },
+                                     {
+                                         "name":  "filename_prefix",
+                                         "type":  "STRING",
+                                         "widget":  {
+                                                        "name":  "filename_prefix"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "format",
+                                         "type":  "COMFY_DYNAMICCOMBO_V3",
+                                         "widget":  {
+                                                        "name":  "format"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "format.bit_depth",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "format.bit_depth"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "format.input_color_space",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "format.input_color_space"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "format.channels",
+                                         "shape":  7,
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "format.channels"
+                                                    },
+                                         "link":  null
+                                     }
+                                 ],
+                      "outputs":  [
+                                      {
+                                          "name":  "images",
+                                          "type":  "IMAGE",
+                                          "links":  null
+                                      }
+                                  ],
+                      "widgets_values":  [
+                                             "ComfyUI",
+                                             "png",
+                                             "8-bit",
+                                             "sRGB",
+                                             "auto"
+                                         ]
+                  },
+                  {
+                      "id":  2633090110888980,
+                      "type":  "PreviewAny",
+                      "pos":  [
+                                  -5242.14,
+                                  7765.64
+                              ],
+                      "size":  [
+                                   254.19,
+                                   314
+                               ],
+                      "flags":  {
+
+                                },
+                      "order":  6,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "PreviewAny"
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "source",
+                                         "type":  "*",
+                                         "link":  223660686880590
+                                     }
+                                 ],
+                      "outputs":  [
+                                      {
+                                          "name":  "STRING",
+                                          "type":  "STRING",
+                                          "links":  [
+
+                                                    ]
+                                      }
+                                  ],
+                      "widgets_values":  [
+
+                                         ]
+                  },
+                  {
+                      "id":  2160559984690083,
+                      "type":  "NeronH3EngineV2",
+                      "pos":  [
+                                  -4441.52,
+                                  7263.55
+                              ],
+                      "size":  [
+                                   616.31,
+                                   412
+                               ],
+                      "flags":  {
+
+                                },
+                      "order":  7,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "NeronH3EngineV2",
+                                         "neron_expert":  false
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "mode",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "mode"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "seconds",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "seconds"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "resolution_mode",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "resolution_mode"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "resolution_preset",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "resolution_preset"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "manual_width",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "manual_width"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "manual_height",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "manual_height"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "divisible_by",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "divisible_by"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "turbo_steps",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "turbo_steps"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "normal_steps",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "normal_steps"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "seed",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "seed"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "free_after_run",
+                                         "type":  "BOOLEAN",
+                                         "widget":  {
+                                                        "name":  "free_after_run"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "decode_tile_size",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "decode_tile_size"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "unet_model",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "unet_model"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "clip_model",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "clip_model"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "vae_video_model",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "vae_video_model"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "vae_audio_model",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "vae_audio_model"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "turbo_lora_model",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "turbo_lora_model"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "label":  "Промт",
+                                         "name":  "prompt",
+                                         "shape":  7,
+                                         "type":  "STRING",
+                                         "link":  4085505771795471
+                                     },
+                                     {
+                                         "label":  "LoRA-стек",
+                                         "name":  "loras",
+                                         "shape":  7,
+                                         "type":  "H3_LORAS",
+                                         "link":  4085505771795469
+                                     },
+                                     {
+                                         "label":  "Кадр-референс 1",
+                                         "name":  "ref_image_0",
+                                         "shape":  7,
+                                         "type":  "IMAGE",
+                                         "link":  4085505771795470
+                                     },
+                                     {
+                                         "label":  "Кадр-референс 2",
+                                         "name":  "ref_image_1",
+                                         "shape":  7,
+                                         "type":  "IMAGE",
+                                         "link":  null
+                                     },
+                                     {
+                                         "label":  "Секунды из Автопромтера",
+                                         "name":  "seconds_in",
+                                         "shape":  7,
+                                         "type":  "FLOAT",
+                                         "link":  4085505771795475
+                                     }
+                                 ],
+                      "outputs":  [
+                                      {
+                                          "label":  "Видео (кадры)",
+                                          "name":  "video",
+                                          "type":  "IMAGE",
+                                          "links":  [
+                                                        4001523606523257
+                                                    ]
+                                      },
+                                      {
+                                          "label":  "Звук",
+                                          "name":  "audio",
+                                          "type":  "AUDIO",
+                                          "links":  [
+                                                        2593940067734137
+                                                    ]
+                                      },
+                                      {
+                                          "label":  "Последний кадр",
+                                          "name":  "last_frame",
+                                          "type":  "IMAGE",
+                                          "links":  [
+
+                                                    ]
+                                      },
+                                      {
+                                          "label":  "Число кадров",
+                                          "name":  "frames_count",
+                                          "type":  "INT",
+                                          "links":  [
+
+                                                    ]
+                                      }
+                                  ],
+                      "widgets_values":  [
+                                             "Turbo / Турбо",
+                                             10,
+                                             "Пресеты / Presets",
+                                             "Кино 16:9 (1344x768)",
+                                             1344,
+                                             768,
+                                             32,
+                                             8,
+                                             20,
+                                             1,
+                                             "fixed",
+                                             true,
+                                             0,
+                                             "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+                                             "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+                                             "minimax_h3_video_vae_fp16.safetensors",
+                                             "minimax_h3_audio_vae_fp32.safetensors",
+                                             "minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
+                                             ""
+                                         ]
+                  },
+                  {
+                      "id":  3507913836848530,
+                      "type":  "LoadImage",
+                      "pos":  [
+                                  -5950.63,
+                                  7193.83
+                              ],
+                      "size":  [
+                                   599.65,
+                                   457.11
+                               ],
+                      "flags":  {
+
+                                },
+                      "order":  1,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "LoadImage"
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "image",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "image"
+                                                    },
+                                         "link":  null
+                                     }
+                                 ],
+                      "outputs":  [
+                                      {
+                                          "name":  "IMAGE",
+                                          "type":  "IMAGE",
+                                          "links":  [
+                                                        3883273798279340
+                                                    ]
+                                      },
+                                      {
+                                          "name":  "MASK",
+                                          "type":  "MASK",
+                                          "links":  [
+
+                                                    ]
+                                      }
+                                  ],
+                      "widgets_values":  [
+                                             "example.png",
+                                             "image"
+                                         ]
+                  },
+                  {
+                      "id":  2324360917664356,
+                      "type":  "NeronClarityMain",
+                      "pos":  [
+                                  -3802.72,
+                                  7263.55
+                              ],
+                      "size":  [
+                                   570.09,
+                                   560
+                               ],
+                      "flags":  {
+
+                                },
+                      "order":  8,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "NeronClarityMain",
+                                         "neron_expert":  false
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "image",
+                                         "type":  "IMAGE",
+                                         "link":  4001523606523257
+                                     },
+                                     {
+                                         "name":  "mode",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "mode"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "carry",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "carry"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "stabilize",
+                                         "type":  "BOOLEAN",
+                                         "widget":  {
+                                                        "name":  "stabilize"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "stab_strength",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "stab_strength"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "deflicker",
+                                         "type":  "BOOLEAN",
+                                         "widget":  {
+                                                        "name":  "deflicker"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "deflick_strength",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "deflick_strength"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "skin_protect",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "skin_protect"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "area",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "area"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "box_x",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "box_x"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "box_y",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "box_y"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "box_w",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "box_w"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "box_h",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "box_h"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "audio_gain_db",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "audio_gain_db"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "audio_normalize",
+                                         "type":  "BOOLEAN",
+                                         "widget":  {
+                                                        "name":  "audio_normalize"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "audio_low_cut",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "audio_low_cut"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "audio_fade_in",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "audio_fade_in"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "audio_fade_out",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "audio_fade_out"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "preview_count",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "preview_count"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "audio",
+                                         "shape":  7,
+                                         "type":  "AUDIO",
+                                         "link":  2593940067734137
+                                     },
+                                     {
+                                         "name":  "frame_bus",
+                                         "shape":  7,
+                                         "type":  "NERON_BUS",
+                                         "link":  1223957447260218
+                                     },
+                                     {
+                                         "name":  "people_mask",
+                                         "shape":  7,
+                                         "type":  "MASK",
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "frames_list",
+                                         "shape":  7,
+                                         "type":  "STRING",
+                                         "widget":  {
+                                                        "name":  "frames_list"
+                                                    },
+                                         "link":  null
+                                     }
+                                 ],
+                      "outputs":  [
+                                      {
+                                          "name":  "image",
+                                          "type":  "IMAGE",
+                                          "links":  [
+                                                        1920861704210330
+                                                    ]
+                                      },
+                                      {
+                                          "name":  "audio",
+                                          "type":  "AUDIO",
+                                          "links":  [
+                                                        3438619422226187
+                                                    ]
+                                      },
+                                      {
+                                          "name":  "last_frame",
+                                          "type":  "IMAGE",
+                                          "links":  [
+                                                        1851359491437590
+                                                    ]
+                                      }
+                                  ],
+                      "widgets_values":  [
+                                             "Всё видео / Whole video",
+                                             "С кадра и дальше / From the frame onward",
+                                             true,
+                                             0.35,
+                                             true,
+                                             0.5,
+                                             0.7,
+                                             "Весь кадр / Whole frame",
+                                             20,
+                                             5,
+                                             60,
+                                             90,
+                                             0,
+                                             false,
+                                             0,
+                                             0,
+                                             0,
+                                             10,
+                                             "",
+                                             true
+                                         ]
+                  },
+                  {
+                      "id":  3278433607377870,
+                      "type":  "NeronFrameGrade",
+                      "pos":  [
+                                  -4960.98,
+                                  7866.51
+                              ],
+                      "size":  [
+                                   1144.73,
+                                   1051.64
+                               ],
+                      "flags":  {
+
+                                },
+                      "order":  2,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "NeronFrameGrade"
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "cards_json",
+                                         "type":  "STRING",
+                                         "widget":  {
+                                                        "name":  "cards_json"
+                                                    },
+                                         "link":  null
+                                     }
+                                 ],
+                      "outputs":  [
+                                      {
+                                          "name":  "bus",
+                                          "type":  "NERON_BUS",
+                                          "links":  [
+                                                        1223957447260218
+                                                    ]
+                                      }
+                                  ],
+                      "widgets_values":  [
+                                             "{\"cards\":[{\"f\":0,\"p\":{\"brightness\":1.1,\"sharpen\":0.7,\"contrast\":0.05,\"details\":0.3,\"edge\":0.4}}]}",
+                                             ""
+                                         ]
+                  },
+                  {
+                      "id":  1074296461626705,
+                      "type":  "NeronAutoPrompterStudioV2",
+                      "pos":  [
+                                  -5334.01,
+                                  7263.55
+                              ],
+                      "size":  [
+                                   560.68,
+                                   357
+                               ],
+                      "flags":  {
+
+                                },
+                      "order":  5,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "NeronAutoPrompterStudioV2",
+                                         "neron_expert":  false
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "camera_move",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "camera_move"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "camera_angle",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "camera_angle"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "shot_size",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "shot_size"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "camera_speed",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "camera_speed"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "lens",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "lens"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "camera_extra",
+                                         "type":  "STRING",
+                                         "widget":  {
+                                                        "name":  "camera_extra"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "prompt",
+                                         "type":  "STRING",
+                                         "widget":  {
+                                                        "name":  "prompt"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "model",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "model"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "mmproj",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "mmproj"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "system_prompt",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "system_prompt"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "max_tokens",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "max_tokens"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "temperature",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "temperature"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "n_ctx",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "n_ctx"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "n_gpu_layers",
+                                         "type":  "INT",
+                                         "widget":  {
+                                                        "name":  "n_gpu_layers"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "unload_after",
+                                         "type":  "BOOLEAN",
+                                         "widget":  {
+                                                        "name":  "unload_after"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "label":  "Промт",
+                                         "name":  "prompt_in",
+                                         "shape":  7,
+                                         "type":  "STRING",
+                                         "link":  3106786302955433
+                                     },
+                                     {
+                                         "label":  "Первый кадр",
+                                         "name":  "image_0",
+                                         "shape":  7,
+                                         "type":  "IMAGE",
+                                         "link":  3883273798279340
+                                     },
+                                     {
+                                         "label":  "Промежуточный кадр 1",
+                                         "name":  "image_1",
+                                         "shape":  7,
+                                         "type":  "IMAGE",
+                                         "link":  null
+                                     }
+                                 ],
+                      "outputs":  [
+                                      {
+                                          "label":  "Промт для видео (текст)",
+                                          "name":  "RESPONSE",
+                                          "type":  "STRING",
+                                          "links":  [
+                                                        223660686880590,
+                                                        4085505771795471
+                                                    ]
+                                      },
+                                      {
+                                          "label":  "Первый кадр",
+                                          "name":  "first_frame",
+                                          "type":  "IMAGE",
+                                          "links":  [
+                                                        4085505771795470
+                                                    ]
+                                      },
+                                      {
+                                          "label":  "Промежуточный кадр 1",
+                                          "name":  "mid_frame_1",
+                                          "type":  "IMAGE",
+                                          "links":  null
+                                      },
+                                      {
+                                          "label":  "Промежуточный кадр 2",
+                                          "name":  "mid_frame_2",
+                                          "type":  "IMAGE",
+                                          "links":  null
+                                      },
+                                      {
+                                          "label":  "Последний кадр",
+                                          "name":  "last_frame",
+                                          "type":  "IMAGE",
+                                          "links":  null
+                                      },
+                                      {
+                                          "label":  "Секунды (длительность)",
+                                          "name":  "seconds",
+                                          "type":  "FLOAT",
+                                          "links":  [
+                                                        4085505771795475
+                                                    ]
+                                      }
+                                  ],
+                      "widgets_values":  [
+                                             "Авто / Auto",
+                                             "Авто / Auto",
+                                             "Авто / Auto",
+                                             "Авто / Auto",
+                                             "Авто / Auto",
+                                             "",
+                                             "",
+                                             "Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-Q8_0.gguf",
+                                             "mmproj-F16.gguf",
+                                             "H3_NSFW_Engine 1.txt",
+                                             4096,
+                                             0.7,
+                                             20480,
+                                             -1,
+                                             true,
+                                             10
+                                         ]
+                  },
+                  {
+                      "id":  3764550166909955,
+                      "type":  "NeronH3LoraStackV2",
+                      "pos":  [
+                                  -4750.84,
+                                  7283.55
+                              ],
+                      "size":  [
+                                   286.84,
+                                   250
+                               ],
+                      "flags":  {
+
+                                },
+                      "order":  3,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "NeronH3LoraStackV2"
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "slot_1_enabled",
+                                         "type":  "BOOLEAN",
+                                         "widget":  {
+                                                        "name":  "slot_1_enabled"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "slot_1_lora",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "slot_1_lora"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "slot_1_strength",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "slot_1_strength"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "slot_2_enabled",
+                                         "type":  "BOOLEAN",
+                                         "widget":  {
+                                                        "name":  "slot_2_enabled"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "slot_2_lora",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "slot_2_lora"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "slot_2_strength",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "slot_2_strength"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "slot_3_enabled",
+                                         "type":  "BOOLEAN",
+                                         "widget":  {
+                                                        "name":  "slot_3_enabled"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "slot_3_lora",
+                                         "type":  "COMBO",
+                                         "widget":  {
+                                                        "name":  "slot_3_lora"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "slot_3_strength",
+                                         "type":  "FLOAT",
+                                         "widget":  {
+                                                        "name":  "slot_3_strength"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "previous",
+                                         "shape":  7,
+                                         "type":  "H3_LORAS",
+                                         "link":  null
+                                     }
+                                 ],
+                      "outputs":  [
+                                      {
+                                          "name":  "loras",
+                                          "type":  "H3_LORAS",
+                                          "links":  [
+                                                        4085505771795469
+                                                    ]
+                                      }
+                                  ],
+                      "widgets_values":  [
+                                             false,
+                                             "None / Не выбрано",
+                                             1,
+                                             false,
+                                             "None / Не выбрано",
+                                             1,
+                                             false,
+                                             "None / Не выбрано",
+                                             1
+                                         ]
+                  },
+                  {
+                      "id":  771822233634445,
+                      "type":  "NeronThemeStudio",
+                      "pos":  [
+                                  -6134.79,
+                                  7731.55
+                              ],
+                      "size":  [
+                                   587.02,
+                                   439.95
+                               ],
+                      "flags":  {
+                                    "collapsed":  true
+                                },
+                      "order":  4,
+                      "mode":  0,
+                      "properties":  {
+                                         "Node name for S\u0026R":  "NeronThemeStudio",
+                                         "nts_manual_size":  true,
+                                         "nts_panel_h":  400,
+                                         "nts_expert":  false
+                                     },
+                      "inputs":  [
+                                     {
+                                         "name":  "theme_json",
+                                         "type":  "STRING",
+                                         "widget":  {
+                                                        "name":  "theme_json"
+                                                    },
+                                         "link":  null
+                                     },
+                                     {
+                                         "name":  "image",
+                                         "shape":  7,
+                                         "type":  "IMAGE",
+                                         "link":  null
+                                     }
+                                 ],
+                      "outputs":  [
+
+                                  ],
+                      "widgets_values":  [
+                                             "{\"v\":1,\"theme\":{\"v\":1,\"id\":\"graphite\",\"name\":\"Графит / Graphite\",\"author\":\"Neron\",\"c\":{\"bg\":\"#151618\",\"grid\":\"#1d1f22\",\"title\":\"#2e3034\",\"body\":\"#26282b\",\"text\":\"#d6d8dc\",\"widget\":\"#1c1d20\",\"line\":\"#4a4d54\",\"link\":\"#9aa0aa\",\"menu\":\"#18191b\",\"accent\":\"#8ab4f8\"},\"roles\":{\"model\":\"#b39ddb\",\"input\":\"#64b5f6\",\"text\":\"#ffb74d\",\"gen\":\"#e57373\",\"latent\":\"#f48fb1\",\"image\":\"#4dd0e1\",\"audio\":\"#81c784\",\"output\":\"#aed581\",\"util\":\"#90a4ae\"},\"tint\":0.3,\"btint\":0.03,\"glow\":0.2,\"ui\":true,\"opacity\":1,\"halo\":0,\"wires\":{\"mode\":\"type\",\"custom\":{}},\"life\":{\"level\":1,\"frame\":true,\"wires\":true,\"bgfx\":\"none\",\"work\":true,\"beat\":true,\"speed\":1,\"fps\":0,\"quietRun\":false}},\"tab\":\"create\",\"lastImg\":null,\"sel\":null,\"pick\":null,\"picKey\":null}",
+                                             ""
+                                         ]
+                  }
+              ],
+    "links":  [
+                  [
+                      4001523606523257,
+                      2160559984690083,
+                      0,
+                      2324360917664356,
+                      0,
+                      "IMAGE"
+                  ],
+                  [
+                      1920861704210330,
+                      2324360917664356,
+                      0,
+                      94,
+                      5,
+                      "IMAGE"
+                  ],
+                  [
+                      3438619422226187,
+                      2324360917664356,
+                      1,
+                      94,
+                      6,
+                      "AUDIO"
+                  ],
+                  [
+                      2593940067734137,
+                      2160559984690083,
+                      1,
+                      2324360917664356,
+                      19,
+                      "AUDIO"
+                  ],
+                  [
+                      1223957447260218,
+                      3278433607377870,
+                      0,
+                      2324360917664356,
+                      20,
+                      "NERON_BUS"
+                  ],
+                  [
+                      223660686880590,
+                      1074296461626705,
+                      0,
+                      2633090110888980,
+                      0,
+                      "STRING"
+                  ],
+                  [
+                      1851359491437590,
+                      2324360917664356,
+                      2,
+                      95,
+                      0,
+                      "IMAGE"
+                  ],
+                  [
+                      4085505771795471,
+                      1074296461626705,
+                      0,
+                      2160559984690083,
+                      17,
+                      "STRING"
+                  ],
+                  [
+                      4085505771795469,
+                      3764550166909955,
+                      0,
+                      2160559984690083,
+                      18,
+                      "H3_LORAS"
+                  ],
+                  [
+                      4085505771795470,
+                      1074296461626705,
+                      1,
+                      2160559984690083,
+                      19,
+                      "IMAGE"
+                  ],
+                  [
+                      3106786302955433,
+                      41,
+                      0,
+                      1074296461626705,
+                      15,
+                      "STRING"
+                  ],
+                  [
+                      3883273798279340,
+                      3507913836848530,
+                      0,
+                      1074296461626705,
+                      16,
+                      "IMAGE"
+                  ],
+                  [
+                      4085505771795475,
+                      "1074296461626705",
+                      5,
+                      "2160559984690083",
+                      21,
+                      "FLOAT"
+                  ]
+              ],
+    "groups":  [
+
+               ],
+    "config":  {
+
+               },
+    "extra":  {
+                  "ds":  {
+                             "scale":  0.76,
+                             "offset":  [
+                                            6482.74,
+                                            -7056.59
+                                        ]
+                         },
+                  "frontendVersion":  "1.55.17"
+              },
+    "version":  0.4
 }

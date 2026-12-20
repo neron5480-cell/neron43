@@ -9,7 +9,7 @@ const NODE = "NeronAutoPrompterStudioV2";
 const COL = { setup: "#2f5d8a", cam: "#6a4c93", exp: "#4a5568", model: "#3d6b5a", tune: "#7a5a2e" };
 const AUTO = "Авто / Auto";
 const MAIN_FIELDS = ["camera_angle", "shot_size", "camera_move", "camera_speed", "camera_extra"];
-const TUNE_DEFAULTS = { max_tokens: 4096, temperature: 0.7, n_ctx: 20480, n_gpu_layers: -1 };
+const TUNE_DEFAULTS = { max_tokens: 4096, temperature: 0.7, n_ctx: 20480, n_gpu_layers: -1, seconds: 10.0 };
 
 const HELP_RU = `🎬 AutoPrompter + камера
 
@@ -116,7 +116,9 @@ function build(node) {
   ctl.camera_speed = select(["Скорость / Speed"], vals("camera_speed"), (v) => set("camera_speed", v));
   ctl.camera_extra = text(["Своё пожелание / Your wish"], (v) => wset(node, "camera_extra", v), false,
     ["например: медленно, из-за шторы / e.g. slowly, from behind a curtain"]);
+  if (wmap.seconds) ctl.seconds = slider(["⏱ Длительность видео, сек / Video length, sec"], 1, 15, 0.5, (v) => set("seconds", v), () => set("seconds", TUNE_DEFAULTS.seconds));
   scroll.append(secCam, ctl.camera_angle.row, ctl.shot_size.row, ctl.camera_move.row, ctl.camera_speed.row, ctl.camera_extra.row);
+  if (ctl.seconds) scroll.append(ctl.seconds.row);
 
   // ---------- переключатель эксперта
   const tgl = toggle(["🔧 Режим эксперта / 🔧 Expert mode"], (v) => setExpert(v));
@@ -241,6 +243,7 @@ function build(node) {
   const OUT_LBL = {
     RESPONSE: ["Промт для видео (текст)", "Video prompt (text)"],
     first_frame: IN_LBL.image_0, mid_frame_1: IN_LBL.image_1, mid_frame_2: IN_LBL.image_2, last_frame: IN_LBL.last_frame,
+    seconds: ["Секунды (длительность)", "Seconds (duration)"],
   };
   const applyLabels = () => {
     (node.inputs || []).forEach((i) => { if (IN_LBL[i.name]) i.label = tr(IN_LBL[i.name]); });
@@ -264,16 +267,16 @@ function build(node) {
       for (let i = 0; i < kIn; i++) {
         if (!inp().some((x) => x.name === CHAIN[i])) node.addInput(CHAIN[i], "IMAGE", { shape: 7 });
       }
-      // выходы-«насквозь»: ровно столько, сколько подключено входов (индексы должны совпадать с сервером)
-      const outs = node.outputs || [];
-      outs.forEach((o, i) => {
-        if (i >= 1 && i <= OUTS.length && o.name !== OUTS[i - 1] && !(o.links && o.links.length)) { o.name = OUTS[i - 1]; o.type = "IMAGE"; }
-      });
-      let lastOut = -1;
-      OUTS.forEach((n, i) => { const o = outs[i + 1]; if (o && o.links && o.links.length) lastOut = i; });
-      const kOut = Math.max(last, lastOut) + 1;
-      while ((node.outputs || []).length - 1 > kOut) node.removeOutput(node.outputs.length - 1);
-      while ((node.outputs || []).length - 1 < kOut) node.addOutput(OUTS[node.outputs.length - 1], "IMAGE");
+      // выходы: 0 — RESPONSE, 1..4 — кадры «насквозь», 5 — секунды для синхронизации с движком.
+      // Индексы должны совпадать с сервером, поэтому все шесть слотов всегда на месте.
+      const outNames = ["RESPONSE", ...OUTS, "seconds"];
+      const outTypes = ["STRING", "IMAGE", "IMAGE", "IMAGE", "IMAGE", "FLOAT"];
+      for (let i = 0; i < outNames.length; i++) {
+        const o = (node.outputs || [])[i];
+        if (!o) node.addOutput(outNames[i], outTypes[i]);
+        else if (!(o.links && o.links.length)) { o.name = outNames[i]; o.type = outTypes[i]; }
+      }
+      while ((node.outputs || []).length > outNames.length) node.removeOutput(node.outputs.length - 1);
       applyLabels();
       // строки входов/выходов считает сама рамка ноды (computeSize): просто подгоняем высоту
       scheduleFit();
@@ -290,6 +293,7 @@ function build(node) {
     const mv = get("camera_move");
     ctl.camera_speed.row.style.display = (mv && mv !== AUTO && !String(mv).startsWith("Статичная")) ? "" : "none";
     ctl.prompt.set(get("prompt") ?? "");
+    if (ctl.seconds) ctl.seconds.set(get("seconds") ?? TUNE_DEFAULTS.seconds, get("seconds") !== TUNE_DEFAULTS.seconds);
     ["model", "mmproj", "system_prompt"].forEach((k) => ctl[k].set(get(k) ?? ""));
     ctl.max_tokens.set(get("max_tokens"), get("max_tokens") !== TUNE_DEFAULTS.max_tokens);
     ctl.temperature.set(get("temperature"), get("temperature") !== TUNE_DEFAULTS.temperature);
