@@ -1,10 +1,11 @@
 # Neron Nodes for ComfyUI
 
-Здесь три проекта для ComfyUI:
+Здесь четыре проекта для ComfyUI:
 
 | Проект | Что это | Где ставить |
 |---|---|---|
 | **Neron H3 Full Pipeline** | Картинка + идея → автопромт (локальная LLM) → видео со звуком на MiniMax H3 → чистка/грейдинг кадров → MP4. Один пакет, 7 нод + встроенная нода «Промт», без лишнего. | ComfyUI Manager → **Neron H3 Full Pipeline** (Comfy Registry) или папка [`Neron_H3_Full_Pipeline`](Neron_H3_Full_Pipeline/) |
+| **Neron Animate** | Оживление фото по видео-донору на Wan Animate 2: одна нода, пустой `prompt` = сцена как на фото, длинные ролики до 30 с кусками, два режима (стандарт / дистилл), «👁 Опиши фото», «✨ Студия» (правка кадров и полировка Clarity с сохранением mp4 без перегенерации). | ComfyUI Manager → **Neron Animate** (Comfy Registry) или папка [`Neron_Animate`](Neron_Animate/) |
 | **Neron H3 Fast** | Лёгкое ядро MiniMax H3 для слабых ПК (8 ГБ VRAM / 32 ГБ RAM): промпт (+ кадр) → видео со звуком, 6–8 шагов, авто-докачка моделей, отдельная нода апскейла, оформление в стиле Clarity. | ComfyUI Manager → **Neron H3 Fast** (Comfy Registry) или папка [`Neron_H3_Fast`](Neron_H3_Fast/) |
 | **Neron Image — Krea 2** | Одна нода вместо двадцати: text-to-image до 2K на Krea 2 Turbo, правка фото (картинка → картинка) и опциональная подгонка под любой формат через Flux Fill, автопромптер, RU/EN, тема. | ComfyUI Manager → **Neron Image — Krea 2** (Comfy Registry) или папка [`ComfyUI-NeronImage`](ComfyUI-NeronImage/) |
 
@@ -75,6 +76,19 @@ Neron_H3_Full_Pipeline/
 - Оформление в стиле Neron Clarity (RU/EN, цветные секции, ползунки, справка/сброс). Модели (≈ 44.5 ГБ H3 + модели апскейла) докачиваются сами при первом запуске (с докачкой после обрыва).
 - Процессы: `Neron_H3_Fast/workflows/Neron_H3_Fast.json` (голый движок) и `Neron_H3_Fast_Clarity.json` (Fast → Neron Clarity → апскейл → видео; Clarity берётся из Neron H3 Full Pipeline).
 - Подробности, замеры и опции (AutoPrompter снаружи): [`Neron_H3_Fast/README.md`](Neron_H3_Fast/README.md).
+
+---
+
+## 4. Neron Animate — оживление фото (Wan Animate 2)
+
+Одна нода для ComfyUI: **фото персонажа + видео-донор → персонаж с фото повторяет движение из видео**. Движок — **Wan Animate 2** из ядра ComfyUI 0.49+ (без скелета и извлечения поз). Пустой `prompt` сохраняет сцену, фон, свет и одежду с фото; непустой — переписывает образ по описанию. Длинные ролики до **30 с** считаются кусками по 81 кадру с продолжением движения.
+
+- **🎬 Neron Animate** — режимы **🎯 Стандарт** (6 шагов + LoRA, ≈ 2:24 на 81 кадр 480×848) и **⚡ Дистилл** (10 шагов, ≈ 3:30–3:45), размеры 480×848 / авто по фото / 848×480 / 832×480 / 640×640 / свой, эксперт-настройки, RU/EN, авто-докачка моделей кнопкой «📥 Модели».
+- **👁 Опиши фото** — необязательная кнопка: локальная Qwen3.5-9B заполняет `prompt` двумя строками (персонаж + фон) по фото из `LoadImage → photo`.
+- **✨ Студия** — правка готового ролика **без перегенерации**: кадры последнего рендера остаются в RAM, превью «до/после» со шторкой, карточки кадров, полировка Clarity (стабилизация, антимерцание, судья RAFT) и «💾 Применить и сохранить» в mp4 h264+aac. Для полировки нужен соседний пакет **Neron H3 Full Pipeline** (`neron_clarity_studio`); без него студия листает кадры и сохраняет ролик как есть.
+- Установка: **ComfyUI Manager** → **Neron Animate** (Comfy Registry) или скопировать папку [`Neron_Animate`](Neron_Animate/) в `ComfyUI/custom_nodes/`.
+- Рабочий процесс: [`Neron_Animate/workflows/Neron_Animate.json`](Neron_Animate/workflows/Neron_Animate.json) (LoadImage + LoadVideo + Neron Animate + SaveVideo + памятка).
+- Модели Wan Animate 2 (≈ 24 ГБ на режим) докачиваются из ноды; подробности, замеры и ограничения — в [`Neron_Animate/README.md`](Neron_Animate/README.md).
 
 ---
 

@@ -1,0 +1,17 @@
+[project]
+name = "neron-animate"
+description = "🎬 Neron Animate — оживление фото: фото персонажа + видео-донор → персонаж повторяет движение (Wan Animate 2, официальные модели Comfy-Org). Одна нода, авто-докачка моделей, длинные ролики до 30 с кусками, пустой prompt = сцена как на фото, кнопка «👁 Опиши фото» (vision Qwen3.5-9B), два режима: стандарт 6 шагов + LoRA и дистилл 10 шагов, «✨ Студия»: кадры готового ролика в RAM, превью до/после, карточки и полировка Clarity, сохранение без перегенерации. Photo-to-motion animation with Wan Animate 2: one node, model downloads, long clips in chunks, optional photo caption, a studio to grade/save the rendered clip without re-rendering."
+version = "0.3.1"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/neron5480-cell/neron43/tree/main/Neron_Animate"
+Documentation = "https://github.com/neron5480-cell/neron43/tree/main/Neron_Animate#readme"
+"Bug Tracker" = "https://github.com/neron5480-cell/neron43/issues"
+
+[tool.comfy]
+PublisherId = "neron"
+DisplayName = "🎬 Neron Animate"
+Icon = "https://raw.githubusercontent.com/neron5480-cell/neron43/main/Neron_Animate/icon.jpg"
