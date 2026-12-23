@@ -314,11 +314,18 @@ def frame(data):
         if cl is not None:
             st, rows = _read_cards(cl, data)
         p, smooth, _k = _read_params(data)
+        fast = _b(data.get("fast"))
         rev = e["rev"] + 1
         e["rev"] = rev
         t0 = time.time()
-        out = cl["studio2"]._process(e["frames"], i, i + 1, p, rows, smooth, None, BOX)[0] if cl is not None \
-            else e["frames"][i]
+        if cl is not None:
+            pf = dict(p)
+            if fast:
+                # быстрый отклик ползунков: только грейдинг/карточки, без тяжёлых stabilize/deflicker/RAFT
+                pf.update({"stabilize": False, "deflicker": False, "judge": False})
+            out = cl["studio2"]._process(e["frames"], i, i + 1, pf, rows, smooth, None, BOX)[0]
+        else:
+            out = e["frames"][i]
         fb, ub = _save_jpg(e["frames"][i], f"{e['token']}_r{rev}_f{i}b", 1440)
         fa, ua = _save_jpg(out, f"{e['token']}_r{rev}_f{i}a", 1440)
         _del_files(e["fr_files"])
@@ -331,7 +338,7 @@ def frame(data):
         _free_vram()
         return {"ok": True, "index": i, "n": n, "fps": e["fps"], "rev": rev,
                 "seconds": round(i / e["fps"], 3), "before": ub, "after": ua,
-                "card": gov, "ms": round((time.time() - t0) * 1000.0)}
+                "card": gov, "ms": round((time.time() - t0) * 1000.0), "fast": bool(fast and cl is not None)}
 
 
 def _save_video(frames, fps, audio, prefix):
@@ -360,7 +367,8 @@ def _save_video(frames, fps, audio, prefix):
                           f"EN: Could not save the clip to «{prefix}»: {type(e).__name__}: {e}")
     url = "/view?filename=" + urllib.parse.quote(fname) + "&type=output&subfolder=" + urllib.parse.quote(sub or "")
     rel = ((sub.replace("\\", "/") + "/") if sub else "") + fname
-    return {"file": rel, "subfolder": sub, "filename": fname, "url": url, "folder": os.path.dirname(path)}
+    size_mb = round(os.path.getsize(path) / 1048576.0, 2)
+    return {"file": rel, "subfolder": sub, "filename": fname, "url": url, "folder": os.path.dirname(path), "size_mb": size_mb}
 
 
 def apply(data):
@@ -412,6 +420,33 @@ def apply(data):
         log.info("%s студия: сохранено %s (%d кадров, Clarity %.1f с, всего %.1f с)", TAG, res["file"], n,
                  res["clarity_s"], res["total_s"])
         return res
+
+
+def reveal(data):
+    """Показать сохранённый ролик в проводнике (Windows) / папке — только внутри output."""
+    import folder_paths
+    import subprocess
+    out = os.path.abspath(folder_paths.get_output_directory())
+    fname = os.path.basename(str(data.get("filename") or "").replace("\\", "/"))
+    sub = str(data.get("subfolder") or "").replace("\\", "/").strip("/")
+    if not fname or ".." in sub.split("/") or os.path.isabs(sub) or (len(sub) > 1 and sub[1] == ":"):
+        raise StudioError("Некорректный путь к сохранённому ролику.\n\nEN: Bad saved clip path.")
+    path = os.path.abspath(os.path.join(out, sub, fname))
+    try:
+        inside = os.path.commonpath([out, path]) == out
+    except ValueError:
+        inside = False
+    if not inside or not os.path.isfile(path):
+        raise StudioError(f"Файл «{path}» не найден в output.\n\nEN: The file «{path}» was not found in output.")
+    try:
+        if os.name == "nt":
+            subprocess.Popen(["explorer.exe", "/select," + path])
+        else:
+            opener = "open" if sys.platform == "darwin" else "xdg-open"
+            subprocess.Popen([opener, os.path.dirname(path)])
+    except Exception as e:
+        raise StudioError(f"Не удалось открыть проводник: {e}\n\nEN: Could not open the file manager: {e}")
+    return {"ok": True, "path": path}
 
 
 def release(data):
@@ -480,6 +515,10 @@ def register_routes():
     @routes.post("/neron_animate/studio/apply")
     async def _st_apply(request):
         return await _call(apply, await _body(request))
+
+    @routes.post("/neron_animate/studio/reveal")
+    async def _st_reveal(request):
+        return await _call(reveal, await _body(request))
 
     @routes.post("/neron_animate/studio/release")
     async def _st_release(request):

@@ -561,6 +561,16 @@ function mountPanel(node, specs) {
     const box = mkEl("div", "na-ctl"); panel.appendChild(box);
     const statusEl = mkEl("div", "na-status"); panel.appendChild(statusEl);
     panel.insertBefore(strip, statusEl);
+    const savedEl = mkEl("div", "na-saved"); savedEl.style.display = "none";
+    panel.insertBefore(savedEl, statusEl);
+    node.__naSaved = (r) => {
+        if (!r || !r.file) return;
+        const a = mkEl("a", "na-st-link"); a.href = r.url; a.target = "_blank"; a.rel = "noopener";
+        a.textContent = `💾 ${tr(["Сохранено из студии", "Saved from studio"])}: output/${r.file}` +
+            (r.size_mb != null ? ` (${r.size_mb} ${tr(["МБ", "MB"])})` : "");
+        savedEl.innerHTML = ""; savedEl.append(a); savedEl.style.display = "";
+        try { fit(true); } catch (_) {}
+    };
     const barEl = mkEl("div", "na-bar"); barEl.innerHTML = "<i></i>"; panel.appendChild(barEl);
     const barFill = barEl.querySelector("i");
 
@@ -964,6 +974,9 @@ function ensureStudioCss() {
 .na-st-res{display:flex;flex-direction:column;gap:7px}
 .na-st-ok{color:#9fe0b0;font-size:12px;word-break:break-all}
 .na-st-video{width:100%;max-height:300px;border-radius:9px;background:#000;border:1px solid #3d3a38;display:block}
+.na-st-resbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.na-st-resbtns .na-st-btn{width:auto;padding:4px 9px;font-size:11px}
+.na-saved{margin:2px 0 2px;line-height:1.35;word-break:break-all;font-size:11px}
 .na-st-link{color:#f0b46a;font-size:11px;text-decoration:none;word-break:break-all}
 .na-st-link:hover{text-decoration:underline;color:#ffd9a6}
 .na-st-cardsum{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
@@ -1034,6 +1047,7 @@ const ST = {
     busyPv: false, busyFr: false, busyApply: false, pvErr: "", frErr: "", applyErr: "", result: null,
     prefix: "video/Neron_Studio", presets: {}, refs: {}, hooked: false, nodes: new Set(),
     pvTimer: 0, frTimer: 0, pvSeq: 0, frSeq: 0, applyTimer: 0, applyT0: 0, saveTimer: 0, applySeq: 0,
+    frBusy: false, frAgain: "", frFullTimer: 0,
     pvDirty: true, wallScroll: 0, waitRender: false, bound: false, basePreset: "",
 };
 
@@ -1282,12 +1296,44 @@ function stRenderResult() {
             R.resultBox.append(mkEl("div", "na-st-err", ST.applyErr));
         } else if (ST.result) {
             const r = ST.result;
-            const ok = setT(mkEl("div", "na-st-ok"), [`✅ Сохранено: ${r.file}`, `✅ Saved: ${r.file}`]);
+            const rel = "output/" + r.file;
+            const size = r.size_mb != null ? ` (${r.size_mb} ${tr(["МБ", "MB"])})` : "";
+            const ok = setT(mkEl("div", "na-st-ok"), [`✅ Сохранено: ${rel}${size}`, `✅ Saved: ${rel}${size}`]);
             const v = mkEl("video", "na-st-video"); v.controls = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.src = r.url;
-            const a = setT(mkEl("a", "na-st-link"), ["Открыть файл в новой вкладке ↗", "Open the file in a new tab ↗"]); a.href = r.url; a.target = "_blank"; a.rel = "noopener";
-            R.resultBox.append(ok, v, a);
+            const row = mkEl("div", "na-st-resbtns");
+            const a = setT(mkEl("a", "na-st-btn"), ["▶ Открыть видео ↗", "▶ Open video ↗"]); a.href = r.url; a.target = "_blank"; a.rel = "noopener";
+            a.style.cssText = "text-decoration:none;display:inline-block";
+            const cp = setT(mkEl("button", "na-st-btn"), ["📋 Скопировать путь", "📋 Copy path"]); cp.type = "button";
+            cp.onclick = async () => {
+                const txt = rel;
+                let okCopy = false;
+                try { await navigator.clipboard.writeText(txt); okCopy = true; } catch (_) {}
+                if (!okCopy) { try { const ta = mkEl("textarea"); ta.value = txt; ta.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.append(ta); ta.select(); okCopy = document.execCommand("copy"); ta.remove(); } catch (_) {} }
+                cp.textContent = okCopy ? tr(["✓ Путь скопирован", "✓ Path copied"]) : tr(["Путь: " + txt, "Path: " + txt]);
+                setTimeout(() => { try { cp.textContent = tr(["📋 Скопировать путь", "📋 Copy path"]); } catch (_) {} }, 1600);
+            };
+            row.append(a, cp);
+            if (r.size_mb != null) {   // новая версия сервера: умеет открыть проводник
+                const rev = setT(mkEl("button", "na-st-btn"), ["📂 Показать в проводнике", "📂 Show in folder"]); rev.type = "button"; rev.onclick = () => stReveal(r);
+                row.append(rev);
+            }
+            const note = setT(mkEl("div", "na-st-note"), [
+                "Готовый ролик лежит отдельным файлом в output — исходное видео в ComfyUI (Save Video) не меняется.",
+                "The finished clip is a separate file in output — the original ComfyUI video (Save Video) stays unchanged."]);
+            R.resultBox.append(ok, v, row, note);
             try { const p = v.play(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
         }
+    }
+}
+async function stReveal(r) {
+    try {
+        const res = await stPost("/neron_animate/studio/reveal", { filename: r.filename, subfolder: r.subfolder || "" });
+        if (ST.refs?.applyStat) {
+            ST.refs.applyStat.className = "na-st-stat";
+            ST.refs.applyStat.textContent = tr([`📂 Открыто в проводнике: ${res.path}`, `📂 Shown in file manager: ${res.path}`]);
+        }
+    } catch (e) {
+        if (ST.refs?.applyStat) { ST.refs.applyStat.className = "na-st-stat err"; ST.refs.applyStat.textContent = e.message || String(e); }
     }
 }
 // ---------- пресеты и сайдбар стены ----------
@@ -1417,6 +1463,7 @@ async function stApplyAndSave() {
     ST.result = r; ST.applyErr = err;
     ST.busyApply = false; clearInterval(ST.applyTimer); ST.applyTimer = 0;
     stRenderResult(); stSaveNodeStateSoon();
+    if (ST.result) ST.node?.__naSaved?.(ST.result);
     if (ST.mode !== "wall") stRebuild();
 }
 async function stRelease() {
@@ -1426,7 +1473,8 @@ async function stRelease() {
         const node = ST.node;
         ST.render = r.render && node && String(r.render.node) === String(node.id) ? r.render : null;
         if (node) node.__naRender?.(ST.render || { thumbs: [] });
-        ST.preview = null; ST.frameData = null; ST.pvDirty = true; ST.pvErr = ""; ST.pvErr = ""; ST.result = null; ST.applyErr = "";
+        ST.preview = null; ST.frameData = null; ST.pvDirty = true; ST.pvErr = ""; ST.frAgain = ""; ST.result = null; ST.applyErr = "";
+        clearTimeout(ST.frFullTimer); ST.frFullTimer = 0;
         ST.mode = "wall"; ST.waitRender = false;
         stRebuild();
     } catch (e) { ST.applyErr = e.message || String(e); stRenderResult(); }
@@ -1493,7 +1541,7 @@ function stAfterChange(struct) {
     ST.pvDirty = true;
     if (ST.mode === "frame") {
         if (struct && ST.overlay) stRenderCardPanel();
-        stScheduleFrame(220);
+        stScheduleFrame(struct ? 60 : 110, true);
     } else if (ST.mode === "wall") {
         if (ST.tab === "frames" && ST.overlay) stRenderTabBody();
         stSchedulePreview(struct ? 60 : 240);
@@ -1550,8 +1598,8 @@ async function openStudio(node, frameIndex) {
 }
 function closeStudio() {
     const ov = ST.overlay;
-    clearTimeout(ST.pvTimer); clearTimeout(ST.frTimer); clearInterval(ST.applyTimer);
-    ST.pvTimer = 0; ST.frTimer = 0; ST.applyTimer = 0;
+    clearTimeout(ST.pvTimer); clearTimeout(ST.frTimer); clearTimeout(ST.frFullTimer); clearInterval(ST.applyTimer);
+    ST.pvTimer = 0; ST.frTimer = 0; ST.frFullTimer = 0; ST.frAgain = ""; ST.applyTimer = 0;
     if (ST.state) stSaveNodeStateNow();
     ST.overlay = null; ST.node = null; ST.render = null; ST.preview = null; ST.frameData = null; ST.result = null;
     ST.busyPv = false; ST.busyFr = false; ST.busyApply = false; ST.waitRender = false; ST.mode = "wall"; ST.refs = {};
@@ -1561,7 +1609,8 @@ function closeStudio() {
 function stBackToWall() {
     if (!ST.overlay || ST.mode !== "frame") return;
     ST.mode = "wall"; ST.tab = "scene"; ST.showBefore = false;
-    ST.frSeq++; ST.busyFr = false; clearTimeout(ST.frTimer); ST.frTimer = 0;
+    ST.frSeq++; ST.busyFr = false; ST.frAgain = ""; clearTimeout(ST.frTimer); ST.frTimer = 0;
+    clearTimeout(ST.frFullTimer); ST.frFullTimer = 0;
     const stale = ST.pvDirty || !ST.preview;
     if (stale) ST.preview = null; // иначе стена пересоздаст <img> на файлы, которые сервер уже готовится удалить
     stRebuild();
@@ -1572,6 +1621,7 @@ function stOpenFrame(i) {
     if (!ST.render || !ST.overlay) return;
     if (ST.mode !== "frame") ST.wallScroll = ST.overlay.scrollTop || 0;
     clearTimeout(ST.pvTimer); ST.pvTimer = 0; clearTimeout(ST.frTimer); ST.frTimer = 0;
+    clearTimeout(ST.frFullTimer); ST.frFullTimer = 0; ST.frAgain = "";
     ST.mode = "frame"; ST.frame = Math.max(0, Math.min(ST.render.n - 1, i | 0));
     ST.showBefore = false; ST.split = 50; ST.frameData = null; ST.frErr = ""; ST.busyFr = false;
     ST.selCard = Math.max(0, stGov(ST.frame));
@@ -1659,7 +1709,7 @@ function stBuildFrame() {
             scrT = 0; if (!ST.render || ST.mode !== "frame") return;
             ST.selCard = Math.max(0, stGov(ST.frame));
             stRenderCardPanel();
-            stRefreshFrame();
+            stRefreshFrame(true);
         }, 90);
     };
     scrubRow.append(prev, scrub, next, lab);
@@ -1673,24 +1723,53 @@ function stBuildFrame() {
     if (ST.frameData) stApplyFrameData(); else { cmp.classList.toggle("busy", !!ST.busyFr); stApplySplit(); }
     return inner;
 }
-async function stRefreshFrame() {
+async function stRefreshFrame(fast = false) {
     if (!ST.render || ST.mode !== "frame" || !ST.overlay) return;
+    if (ST.frBusy) {
+        // один запрос кадра за раз; новые правки запомним и пересчитаем после ответа (full важнее fast)
+        if (!fast || ST.frAgain === "full") ST.frAgain = "full";
+        else if (!ST.frAgain) ST.frAgain = "fast";
+        ST.busyFr = true;
+        if (ST.refs.cmp) ST.refs.cmp.classList.add("busy");
+        return;
+    }
+    clearTimeout(ST.frFullTimer); ST.frFullTimer = 0;
     const seq = ++ST.frSeq;
-    ST.busyFr = true; ST.frErr = "";
+    ST.frBusy = true; ST.busyFr = true; ST.frErr = "";
     if (ST.refs.cmp) ST.refs.cmp.classList.add("busy");
     const want = ST.frame;
+    let r = null, err = "";
     try {
-        const r = await stPost("/neron_animate/studio/frame", { token: ST.render.token, i: want, cards: ST.state.cards, params: ST.state.params });
-        if (seq !== ST.frSeq || ST.mode !== "frame" || !ST.overlay) return;
-        if (r.index !== ST.frame) return;
-        ST.frameData = r; ST.busyFr = false;
+        r = await stPost("/neron_animate/studio/frame", { token: ST.render.token, i: want, cards: ST.state.cards, params: ST.state.params, fast: !!fast });
+    } catch (e) { err = e.message || String(e); }
+    ST.frBusy = false;
+    const alive = seq === ST.frSeq && ST.mode === "frame" && !!ST.overlay;
+    if (alive) {
+        if (err) {
+            ST.busyFr = false; ST.frAgain = "";
+            if (ST.refs.cmp) ST.refs.cmp.classList.remove("busy");
+            if (ST.refs.stat) { ST.refs.stat.className = "na-st-stat err"; ST.refs.stat.textContent = err; }
+            return;
+        }
+        if (r && r.index === ST.frame) {
+            ST.frameData = r;
+            stApplyFrameData();
+        }
+    }
+    const again = ST.frAgain; ST.frAgain = "";
+    if (again && ST.render && ST.mode === "frame" && ST.overlay) {
+        ST.busyFr = true;
+        if (ST.refs.cmp) ST.refs.cmp.classList.add("busy");
+        stRefreshFrame(again !== "full");
+        return;
+    }
+    if (alive) {
+        ST.busyFr = false;
         if (ST.refs.cmp) ST.refs.cmp.classList.remove("busy");
-        stApplyFrameData();
-    } catch (e) {
-        if (seq !== ST.frSeq || ST.mode !== "frame") return;
-        ST.busyFr = false; ST.frErr = e.message || String(e);
-        if (ST.refs.cmp) ST.refs.cmp.classList.remove("busy");
-        if (ST.refs.stat) { ST.refs.stat.className = "na-st-stat err"; ST.refs.stat.textContent = ST.frErr; }
+        // быстрый кадр показан сразу; через мгновение досчитаем полное качество (stabilize/deflicker/RAFT)
+        if (fast && r && r.fast) stScheduleFrameFull(450);
+    } else if (!ST.overlay || ST.mode !== "frame") {
+        ST.busyFr = false;
     }
 }
 function stApplyFrameData() {
@@ -1699,18 +1778,29 @@ function stApplyFrameData() {
     if (R.before && r.before && R.before.getAttribute("src") !== r.before) R.before.src = r.before;
     if (R.after && r.after && R.after.getAttribute("src") !== r.after) R.after.src = r.after;
     stApplySplit(); stFrameHeader();
-    if (R.stat) { R.stat.className = "na-st-stat"; R.stat.textContent = tr([`обновлено за ${r.ms} мс · кадр ${r.index + 1}`, `updated in ${r.ms} ms · frame ${r.index + 1}`]); }
+    if (R.stat) {
+        R.stat.className = "na-st-stat";
+        R.stat.textContent = r.fast
+            ? tr([`⚡ ${r.ms} мс · кадр ${r.index + 1} (быстрый просмотр, полировка досчитывается)`, `⚡ ${r.ms} ms · frame ${r.index + 1} (quick look, polish finishing)`])
+            : tr([`обновлено за ${r.ms} мс · кадр ${r.index + 1}`, `updated in ${r.ms} ms · frame ${r.index + 1}`]);
+    }
     if (R.cmp) R.cmp.classList.remove("busy");
 }
-function stScheduleFrame(delay = 120) {
-    clearTimeout(ST.frTimer);
-    ST.frTimer = setTimeout(() => { ST.frTimer = 0; if (ST.mode === "frame" && ST.render) stRefreshFrame(); }, delay);
+function stScheduleFrame(delay = 120, fast = false) {
+    clearTimeout(ST.frTimer); clearTimeout(ST.frFullTimer); ST.frFullTimer = 0;
+    ST.frTimer = setTimeout(() => { ST.frTimer = 0; if (ST.mode === "frame" && ST.render) stRefreshFrame(fast); }, delay);
+}
+function stScheduleFrameFull(delay = 450) {
+    clearTimeout(ST.frFullTimer);
+    ST.frFullTimer = setTimeout(() => { ST.frFullTimer = 0; if (ST.mode === "frame" && ST.render) stRefreshFrame(false); }, delay);
 }
 function stFrameMove(i) {
     if (!ST.render) return;
     const n = ST.render.n;
     ST.frame = Math.max(0, Math.min(n - 1, i | 0));
     ST.frameData = null; ST.frErr = ""; ST.busyFr = false;
+    ST.frSeq++; ST.frAgain = ""; clearTimeout(ST.frTimer); ST.frTimer = 0;
+    clearTimeout(ST.frFullTimer); ST.frFullTimer = 0;
     ST.selCard = Math.max(0, stGov(ST.frame));
     if (ST.refs.scrub) ST.refs.scrub.value = String(ST.frame);
     stFrameHeader();
@@ -1872,6 +1962,7 @@ function studioOnRender(meta) {
     if (!ST.overlay || !ST.node || !meta || !ST.state) return;
     if (String(meta.node) !== String(ST.node.id)) return;
     clearTimeout(ST.pvTimer); ST.pvTimer = 0; clearTimeout(ST.frTimer); ST.frTimer = 0;
+    clearTimeout(ST.frFullTimer); ST.frFullTimer = 0; ST.frAgain = "";
     ST.render = meta; ST.waitRender = false;
     ST.preview = null; ST.pvDirty = true; ST.frameData = null; ST.result = null; ST.applyErr = ""; ST.pvErr = ""; ST.frErr = "";
     ST.wallScroll = 0; ST.busyPv = false; ST.busyFr = false; ST.pvSeq++; ST.frSeq++;

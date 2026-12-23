@@ -175,6 +175,12 @@ Background description: <фон, поверхности, предметы, св�
 
 ## Изменения и лицензия
 
+- **v0.3.4:** «🎞 Кадры»: ползунки стали отзывчивее — сначала картинка обновляется быстрым грейдингом (без
+  stabilize/deflicker/RAFT), затем через ~0.45 с досчитывается полное качество; запросы кадра идут по одному и не
+  копят очередь. «💾 Применить и сохранить»: результат явно пишет путь `output/video/Neron_Studio_….mp4` и размер,
+  кнопки «▶ Открыть видео», «📋 Скопировать путь» и (после перезапуска ComfyUI) «📂 Показать в проводнике»; в панели
+  ноды остаётся строка «💾 Сохранено из студии: output/…». Исходный ролик в ComfyUI / Save Video не меняется —
+  готовый файл лежит отдельно в `output`.
 - **v0.3.3:** поля «Ширина × Высота» для «🔧 свой размер» вынесены из «⚙ Эксперт» полностью: появляются под
   выбором «Размер кадра» только для своего размера; дублирующие ползунки из эксперта убраны.
 - **v0.3.2:** «🔧 свой размер» стал наглядным: при его выборе прямо под селектором «Размер кадра» появляются поля
@@ -361,6 +367,12 @@ Qwen3.5-9B + mmproj (see above); everything else works without them. Studio poli
 Full Pipeline** package (`neron_clarity_studio`) in `custom_nodes`; without it the studio browses frames and saves the
 clip as is.
 
+- **v0.3.4:** «🎞 Frames»: sliders are much more responsive — the frame first updates with fast grading (no
+  stabilise/deflicker/RAFT), then full quality is recomputed in ~0.45 s; frame requests run one at a time and never
+  pile up. «💾 Apply & save»: the result now clearly shows the path `output/video/Neron_Studio_….mp4` and size, with
+  «▶ Open video», «📋 Copy path» and (after a ComfyUI restart) «📂 Show in folder» buttons; the node panel keeps a
+  «💾 Saved from studio: output/…» line. The original ComfyUI / Save Video clip is unchanged — the finished file is
+  saved separately in `output`.
 - **v0.3.3:** custom-size **Width × Height** fields are now fully out of «⚙ Expert»: they appear under the «Frame size»
   selector and only for custom size; the duplicate expert sliders are gone.
 - **v0.3.2:** custom size is now obvious: picking «🔧 custom size» shows **Width × Height, px** fields right under the
