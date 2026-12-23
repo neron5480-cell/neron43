@@ -55,9 +55,8 @@ English version: [English](#english).
   `seconds` (1.0–30.0 с; под слайдером — число кадров/кусков и оценка времени), `size` (📱 480×848 · портрет —
   по умолчанию, 🤖 авто по фото, 🖥 848×480, 🖥 832×480, ⬛ 640×640, 🔧 свой размер — тогда под выбором размера
   появляются поля **Ширина × Высота** в пикселях, 128–1280 кратно 16), `quality` (🎯 Стандарт / ⚡ Дистилл).
-- **⚙ Эксперт** (кнопка в шапке, состояние помнится в графе): `seed` (+🎲), `width`/`height` (те же ширина/высота для
-  «свой размер», кратно 16),
-  `steps` (0 = авто: 6 / 10), `cfg`, `shift`, `pose_strength`, `pose_start`, `pose_end`, `ref_strength`,
+- **⚙ Эксперт** (кнопка в шапке, состояние помнится в графе): `seed` (+🎲), `steps` (0 = авто: 6 / 10), `cfg`, `shift`,
+  `pose_strength`, `pose_start`, `pose_end`, `ref_strength`,
   `skip_sec` («начать с секунды» донора), `keep_audio` (звук донора в результат), `negative` (стандартный негатив Wan),
   `cache_device` (cpu/gpu), `cache_dtype` (int8/default/int4).
 - **Шапка:** «✨ Студия» (см. ниже), часы прогона ⏱, «⚙ Эксперт», «🌐 RU/EN» (весь интерфейс и справка на двух языках, запоминается).
@@ -176,6 +175,8 @@ Background description: <фон, поверхности, предметы, св�
 
 ## Изменения и лицензия
 
+- **v0.3.3:** поля «Ширина × Высота» для «🔧 свой размер» вынесены из «⚙ Эксперт» полностью: появляются под
+  выбором «Размер кадра» только для своего размера; дублирующие ползунки из эксперта убраны.
 - **v0.3.2:** «🔧 свой размер» стал наглядным: при его выборе прямо под селектором «Размер кадра» появляются поля
   «Ширина × Высота, пикс» (128–1280, кратно 16; Enter или потеря фокуса нормализует значение) — больше не нужно искать
   их в «⚙ Эксперт»; поля синхронизированы с ползунками эксперта, у пресетов скрыты.
@@ -260,8 +261,8 @@ both are wired inputs. Outputs: **`video`** (VIDEO → Save Video), **`frames`**
 Panel: Main (`prompt` — **empty by default** = as in the photo, or two lines `Character Description:` /
 `Background description:`; the **«👁 Describe photo»** button under it; `pose_prompt`; `seconds` 1.0–30.0 with a live
 note showing frames/chunks and estimated time; `size` — when custom size is selected, **Width × Height** number fields
-appear right under it, 128–1280 multiple of 16; `quality`), **⚙ Expert** (`seed`+🎲, the same `width`/`height` for custom
-size, `steps` 0 = auto 6/10, `cfg`, `shift`, `pose_strength`, `pose_start`, `pose_end`, `ref_strength`, `skip_sec`,
+appear right under it, 128–1280 multiple of 16; `quality`), **⚙ Expert** (`seed`+🎲, `steps` 0 = auto 6/10, `cfg`,
+`shift`, `pose_strength`, `pose_start`, `pose_end`, `ref_strength`, `skip_sec`,
 `keep_audio`, `negative`, `cache_device`, `cache_dtype`), run clock ⏱, 🌐 RU/EN switch, buttons «📥 Models» (both modes,
 progress, resume, token if ever needed), Reset, Help, stage status and sampling progress (per chunk for long clips).
 After a render a strip of 12 thumbnails appears in the panel — clicking a thumbnail opens the studio at that frame.
@@ -360,6 +361,8 @@ Qwen3.5-9B + mmproj (see above); everything else works without them. Studio poli
 Full Pipeline** package (`neron_clarity_studio`) in `custom_nodes`; without it the studio browses frames and saves the
 clip as is.
 
+- **v0.3.3:** custom-size **Width × Height** fields are now fully out of «⚙ Expert»: they appear under the «Frame size»
+  selector and only for custom size; the duplicate expert sliders are gone.
 - **v0.3.2:** custom size is now obvious: picking «🔧 custom size» shows **Width × Height, px** fields right under the
   «Frame size» selector (128–1280, multiple of 16; Enter or blur normalises the value) — no need to look for them in
   «⚙ Expert»; the fields stay in sync with the expert sliders and are hidden for presets.
