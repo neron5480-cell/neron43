@@ -476,7 +476,7 @@ const HELP_RU = `🎬 Neron Animate — оживление фото на Wan Ani
   1) LoadImage → photo: фото персонажа. План должен совпадать с донором (полный рост → полный рост, по грудь → по грудь).
   2) LoadVideo → video: видео-донор с движением. Любой длины — берётся кусок под длительность (с «начать с секунды» в ⚙ Эксперте).
   3) prompt: ПУСТО — сцена, фон, свет и одежда остаются как на фото (проверено: лучший результат). Непустой текст перезаписывает сцену/образ по описанию: две строки Character Description (кто в кадре) и Background description (фон и свет), по-английски. pose_prompt: что происходит (танец, шаги, жесты, камера).
-  4) Длительность 1–30 с: до 3.4 с (81 кадр при 24 к/с) — один проход, длиннее — кусками по 81 кадр с продолжением движения (как в официальном шаблоне). ▶ Запустить → Студия → Применить и передать → SaveVideo.
+  4) Длительность 1–30 с: до 3.4 с (81 кадр при 24 к/с) — один проход, длиннее — кусками по 81 кадр с продолжением движения (как в официальном шаблоне). ▶ Запустить → Студия → Сохранить видео → SaveVideo.
 • 👁 ОПИШИ ФОТО — кнопка под полем prompt: локальная vision-модель Qwen3.5-9B (GGUF + mmproj в models/LLM, llama-server из пакета Neron H3 Full Pipeline / ComfyUI-LLM-text-processor) смотрит фото из LoadImage → photo и заполняет prompt двумя строками (только видимое: кто в кадре и фон, без позы и домыслов). Поле заполняется — можно поправить. Обычно ≈ 7–10 с; повтор того же фото — мгновенно из кэша. На время описания модели ComfyUI выгружаются из VRAM, поэтому следующая генерация стартует холодной (~+10–15 с). Нет модели/сервера — кнопка подскажет; можно описать фото вручную.
 • ВЫХОДЫ: video (VIDEO — после подтверждения в Save Video), frames (IMAGE), fps (как у донора).
 • РЕЖИМЫ. 🎯 Стандарт — база Wan Animate 2 (int8) + LoRA lightx2v: 6 шагов, cfg 1.0, sampler lcm, ≈ 2:24 на 81 кадр 480×848 (RTX 5070 Ti 16 ГБ). ⚡ Дистилл — одна дистиллированная модель: 10 шагов, без LoRA, ≈ 3:30–3:45. По качеству на тесте одинаково, стандарт быстрее и детали чуть чётче. Файлы у режимов разные — «📥 Модели» качает только нужные (модель 15.5 ГБ + общие файлы ≈ 8 ГБ: энкодер текста 6.3, CLIP vision 1.2, VAE 0.25; у стандарта ещё LoRA 0.7).
@@ -484,7 +484,7 @@ const HELP_RU = `🎬 Neron Animate — оживление фото на Wan Ani
 • ⚙ ЭКСПЕРТ: сид и 🎲; шаги (0 = авто: 6 / 10); cfg; shift; сила движения; окно движения pose_start / pose_end (доля шагов); сила привязки к фото; «начать с секунды» донора; звук донора в результат; негатив; кэш поз.
 • КЭШ ПОЗ — это память ветки движения: на 480×848/81 кадр в bf16 ≈ 12.5 ГБ, int8 вдвое меньше (≈ 6 ГБ). cpu + int8 — безопасно для 16 ГБ VRAM (проверено). gpu — быстрее, если влезает в видеопамять.
 • ГРАБЛИ: разный план фото и донора — персонаж «плывёт»; активная камера в доноре — лучше статичная; с пустым prompt фон и одежда берутся с фото (цвет/фасон деталей может чуть отличаться — это нормально); в тексте описывай фон словами, а не «как на фото»; на стыках кусков возможны мелкие различия мимики/деталей; больше пикселей или кусков — дольше и риск нехватки памяти.
-• ✨ СТУДИЯ — весь ролик до/после со звуком во временном просмотре. Колесо или ± — масштаб, 1:1 — исходный размер, перетаскивание — перемещение, Пробел — оригинал, Esc — назад. Карточка действует с выбранного кадра. «Применить и передать» запускает выходы графа без повторной генерации. Новый запуск или перезапуск сервера сбрасывает ролик. Цвет по фото корректирует каждый блок перед продолжением. Мимика обновляет анализ движения и при наличии YuNet выделяет глаза и рот донора.
+• ✨ СТУДИЯ — весь ролик до/после со звуком во временном просмотре. Колесо или ± — масштаб, 1:1 — исходный размер, перетаскивание — перемещение, Пробел — оригинал, Esc — назад. Выбери кадр и сдвинь ползунок. Каждый ползунок действует с этого кадра до следующей правки того же ползунка. «Сохранить видео» запускает выходы графа без повторной генерации. Новый запуск или перезапуск сервера сбрасывает ролик. Цвет по фото корректирует каждый блок перед продолжением. Мимика обновляет анализ движения и при наличии YuNet выделяет глаза и рот донора.
 • МОДЕЛИ: официальные файлы Comfy-Org/Wan-Animate-2 на Hugging Face (кнопка «📥 Модели»). Лицензия — на странице авторов модели.`;
 
 const HELP_EN = `🎬 Neron Animate — photo animation with Wan Animate 2 (ComfyUI 0.49+ kernel).
@@ -494,7 +494,7 @@ const HELP_EN = `🎬 Neron Animate — photo animation with Wan Animate 2 (Comf
   1) LoadImage → photo: character photo. Match the framing of the driving video (full body → full body, chest-up → chest-up).
   2) LoadVideo → video: driving video with motion. Any length — a piece for the clip length is taken from the start (or from "start at second" in ⚙ Expert).
   3) prompt: EMPTY — scene, background, light and outfit stay as in the photo (tested: best result). Non-empty text overrides the scene/look with your description: two lines, Character Description (who is in the frame) and Background description (background and light), best in English. pose_prompt: what happens (dance, steps, gestures, camera).
-  4) Length 1–30 s: up to 3.4 s (81 frames at 24 fps) — one pass; longer — chunks of 81 frames continuing the motion (same as the official template). ▶ Run → Studio → Apply & send → SaveVideo.
+  4) Length 1–30 s: up to 3.4 s (81 frames at 24 fps) — one pass; longer — chunks of 81 frames continuing the motion (same as the official template). ▶ Run → Studio → Save video → SaveVideo.
 • 👁 DESCRIBE PHOTO — button under the prompt field: a local vision model Qwen3.5-9B (GGUF + mmproj in models/LLM, llama-server from Neron H3 Full Pipeline / ComfyUI-LLM-text-processor) looks at the LoadImage → photo and fills prompt with two lines (only what is visible: who is in the frame and the background, no pose, no guessing). The field is filled — you can edit it. Usually ≈ 7–10 s; the same photo again — instantly from cache. While describing, ComfyUI models are unloaded from VRAM, so the next run starts cold (~+10–15 s). No model/server — the button tells you what is missing; you can describe the photo by hand.
 • OUTPUTS: video (VIDEO — after approval into Save Video), frames (IMAGE), fps (same as the donor).
 • MODES. 🎯 Standard — Wan Animate 2 base (int8) + lightx2v LoRA: 6 steps, cfg 1.0, lcm sampler, ≈ 2:24 per 81 frames at 480×848 (RTX 5070 Ti 16 GB). ⚡ Distill — one distilled model: 10 steps, no LoRA, ≈ 3:30–3:45. Quality is on par in tests; standard is faster with slightly crisper details. The modes use different files — «📥 Models» downloads only what is needed (model 15.5 GB + shared files ≈ 8 GB; plus LoRA 0.7 for standard).
@@ -502,7 +502,7 @@ const HELP_EN = `🎬 Neron Animate — photo animation with Wan Animate 2 (Comf
 • ⚙ EXPERT: seed and 🎲; steps (0 = auto: 6 / 10); cfg; shift; pose strength; pose window pose_start / pose_end (share of steps); reference strength; "start at second" of the donor; mux the donor audio; negative prompt; pose cache.
 • POSE CACHE is the motion branch memory: at 480×848 / 81 frames it is ≈ 12.5 GB in bf16, int8 halves it (≈ 6 GB). cpu + int8 is safe for 16 GB VRAM (tested). gpu is faster if it fits.
 • GOTCHAS: different framing of photo and donor — the character drifts; moving camera in the donor — prefer static; with an empty prompt the background and outfit come from the photo (small colour/detail drift is normal); describe the background in words, not "like the photo"; chunk seams may show slight detail changes; more pixels or chunks — slower and risk of running out of memory.
-• ✨ STUDIO — preview the entire Before / After clip with audio. Wheel or ± to zoom, 1:1 for native size, drag to pan, Space for original, Esc to go back. Each card applies from its frame. Apply & send runs downstream nodes without re-rendering. A new run or restart drops the clip. Reference colour corrects each block. Expression refreshes motion guidance and enhances eyes and mouth with local YuNet when available.
+• ✨ STUDIO — preview the entire Before / After clip with audio. Wheel or ± to zoom, 1:1 for native size, drag to pan, Space for original, Esc to go back. Move a slider to edit from this frame until the next change to that same slider. Save video runs downstream nodes without re-rendering. A new run or restart drops the clip. Reference colour corrects each block. Expression refreshes motion guidance and enhances eyes and mouth with local YuNet when available.
 • MODELS: official Comfy-Org/Wan-Animate-2 files on Hugging Face (the «📥 Models» button). License — on the model authors' page.`;
 
 function showHelp() { ensureCss(); modalEl(getLang() === "en" ? HELP_EN : HELP_RU, true); }
@@ -550,6 +550,10 @@ function mountPanel(node, specs) {
             node.__naTime = 0;
             node.__naDraft();
         }
+        if (meta?.token && meta.token === node.__naLastRender?.token && node.__naLastRender.sampleCache && !meta.sampleCache) {
+            meta.sampleCache = node.__naLastRender.sampleCache;
+            meta.thumbs = node.__naLastRender.thumbs;
+        }
         node.__naLastRender = meta || null;
         stripRow.innerHTML = "";
         const thumbs = (meta && meta.thumbs) || [];
@@ -570,7 +574,7 @@ function mountPanel(node, specs) {
     panel.insertBefore(strip, statusEl);
     const savedEl = mkEl("div", "na-saved"); savedEl.style.display = "none";
     node.__naDraft = () => {
-        setT(stripTitle, ["Исходные кадры · черновик, выход закрыт", "Original frames · draft, output on hold"]);
+        setT(stripTitle, ["Исходные кадры · черновик", "Original frames · draft, output on hold"]);
         savedEl.style.display = "none";
         const graph = node.graph;
         for (const link of node.outputs?.[0]?.links || []) {
@@ -589,7 +593,7 @@ function mountPanel(node, specs) {
     };
     panel.insertBefore(savedEl, statusEl);
     node.__naSaved = (r) => {
-        setT(stripTitle, ["Исходные кадры · правки переданы в граф ✓", "Original frames · edits sent to graph ✓"]);
+        setT(stripTitle, ["Исходные кадры · обработка завершена ✓", "Original frames · edits sent to graph ✓"]);
         if (!r?.file) return;
         const a = mkEl("a", "na-st-link"); a.href = r.url; a.target = "_blank"; a.rel = "noopener";
         a.textContent = `💾 ${tr(["Сохранено графом", "Saved by graph"])}: output/${r.file}` +
@@ -642,8 +646,8 @@ function mountPanel(node, specs) {
 
     // ===== ГЛАВНОЕ =====
     box.append(uiSection(["ГЛАВНОЕ / MAIN", "ГЛАВНОЕ / MAIN"], "#2d6a4f"));
-    box.append(uiNote(["Запустить → черновик в Студии. Проверь кадры и нажми «Применить и передать». Видео сохранит подключённая нода Save Video. Новый запуск заменит черновик.",
-                       "Run → Studio draft. Review frames and click Apply & send. Connect Save Video to save the result. A new run replaces the draft."], "blue"));
+    box.append(uiNote(["Запустить → черновик в Студии. Проверь кадры и нажми «Сохранить видео». Видео сохранит подключённая нода Save Video. Новый запуск заменит черновик.",
+                       "Run → Studio draft. Review frames and click Save video. Connect Save Video to save the result. A new run replaces the draft."], "blue"));
     const PROMPT_PH = ["Пусто — сцена, фон, свет и одежда как на фото (так лучше всего). Или опиши фон и образ, чтобы их изменить: Character Description … / Background description …",
                        "Empty — scene, background, light and outfit stay as in the photo (best result). Or describe the background and look to change them: Character Description … / Background description …"];
     const promptArea = uiArea(node, "prompt", ["Кто в кадре и фон — пусто = как на фото (Character / Background description)",
@@ -1004,6 +1008,11 @@ function ensureStudioCss() {
 .na-st-px{flex:none;width:24px;height:24px;border-radius:6px;border:1px solid #4a3a34;background:#231b19;color:#d99;cursor:pointer;font-size:11px;padding:0}
 .na-st-px:hover{background:#4a2420;border-color:#c96a55;color:#fff}
 .na-st-prow{display:flex;gap:6px;align-items:center}
+.na-st-jump{display:flex;gap:8px;align-items:center;font-size:13px}
+.na-st-jump input.na-st-inp{flex:0 0 70px;width:70px;font-size:14px}
+.na-st-jump input:focus{border-color:#ed9c34}
+.na-st-srow button.na-st-revert{background:transparent;color:#ffd693;border:0;cursor:pointer;font-size:16px;padding:0 2px}
+.na-st-srow button.na-st-revert:disabled{opacity:.25;cursor:default}
 .na-st-inp{flex:1;min-width:0;width:100%;background:#12151b;color:#e8f1ff;border:1px solid #3a4a5e;border-radius:7px;padding:5px 8px;font:12px sans-serif;outline:none}
 .na-st-inp:focus{border-color:#f0a030}
 .na-st-chk{display:flex;align-items:flex-start;gap:7px;color:#dbd2c4;font-size:12px;cursor:pointer;line-height:1.35;user-select:none}
@@ -1064,7 +1073,7 @@ function ensureStudioCss() {
 
 // ==================== ✨ СТУДИЯ ====================
 // Оверлей поверх окна ComfyUI: «стена» (сцена / кадры + пресеты + глобальные настройки) и «экран кадра»
-// (до/после со шторкой, карточки настроек с кадра N, «Применить и передать» без перегенерации Wan).
+// (до/после со шторкой, карточки настроек с кадра N, «Сохранить видео» без перегенерации Wan).
 // Кадры последнего рендера держит сервер (studio.py); здесь только состояние, запросы и UI.
 const ST_LS_PRESETS = "neron_animate_studio_presets_v1";
 const ST_NEUTRAL = { brightness: 1.0, saturation: 1.0, highlights: 0.0, skin: 0.0, sharpen: 0.0, contrast: 0.0, details: 0.0, edge: 0.0 };
@@ -1081,10 +1090,10 @@ const ST_PKEYS = [
 const ST_SHORT = { brightness: ["ярк", "bri"], saturation: ["нас", "sat"], highlights: ["света", "hi"], skin: ["кожа", "skin"],
                    sharpen: ["резк", "sharp"], contrast: ["контр", "contr"], details: ["дет", "det"], edge: ["огр", "edge"] };
 const ST_DEFG = { stabilize: true, stab_strength: 0.35, deflicker: true, deflick_strength: 0.5, skin_protect: 0.7,
-                  judge: true, smooth: false, preview_count: 9 };
+                  judge: true, smooth: false };
 const ST = {
     overlay: null, node: null, state: null, srv: null, render: null, clarity: true, tab: "scene", mode: "wall",
-    frame: 0, split: 50, showBefore: false, preview: null, frameData: null, selCard: 0,
+    frame: 0, split: 50, showBefore: false, preview: null, frameData: null,
     busyPv: false, busyFr: false, busyApply: false, pvErr: "", frErr: "", applyErr: "", result: null,
     presets: {}, refs: {}, hooked: false, nodes: new Set(),
     pvTimer: 0, frTimer: 0, pvSeq: 0, frSeq: 0, applyTimer: 0, applyT0: 0, saveTimer: 0, applySeq: 0,
@@ -1106,7 +1115,7 @@ function stCardsNorm(cards) {
         out.push({ f, p });
     }
     out.sort((a, b) => a.f - b.f);
-    if (!out.length) out.push({ f: 0, p: {} });
+    if (!out.length || out[0].f > 0) out.unshift({ f: 0, p: {} });
     return out;
 }
 // те же правила, что в ядре Clarity: карточка меняет только указанные параметры, действуя «с кадра N и дальше»
@@ -1115,11 +1124,39 @@ function stRows(cards) {
     for (const c of stCardsNorm(cards)) { Object.assign(cur, c.p); rows.push([c.f, { ...cur }]); }
     return rows;
 }
-function stGov(i) {
-    const rows = stRows(ST.state?.cards || []);
+function stGov(i, rows) {
     let k = -1;
     for (let j = 0; j < rows.length; j++) if (rows[j][0] <= i) k = j;
     return k;
+}
+// Older versions saved all eight sliders together. Keep only the values that changed.
+function stIndependentCards(cards, params, n) {
+    if (!params.smooth && cards.every(c => Object.keys(c.p).length < ST_PKEYS.length)) return stDeep(cards);
+    const rows = stRows(cards);
+    const out = [];
+    let previous = ST_NEUTRAL;
+    function add(f, values) {
+        const p = {};
+        for (const key of Object.keys(values)) {
+            if (values[key] !== previous[key]) p[key] = values[key];
+        }
+        if (!f || Object.keys(p).length) out.push({ f, p });
+        previous = values;
+    }
+    rows.forEach(([f, values], i) => {
+        add(f, values);
+        const next = rows[i + 1];
+        if (!params.smooth || !next) return;
+        // Preserve an existing smooth grade when switching to independent, forward-only edits.
+        for (let j = f + 1; j < Math.min(next[0], Math.max(n, 1800)); j++) {
+            const t = (j - f) / (next[0] - f);
+            const mixed = {};
+            for (const key of Object.keys(values)) mixed[key] = values[key] + (next[1][key] - values[key]) * t;
+            add(j, mixed);
+        }
+    });
+    params.smooth = false;
+    return out;
 }
 function stFps() { return +(ST.render?.fps || 24); }
 function stLookText(eff) {
@@ -1170,8 +1207,7 @@ function stEnsureState(node, srv) {
         if (typeof ST_DEFG[k] === "boolean") out[k] = !!g[k];
         else out[k] = Number.isFinite(+g[k]) ? +g[k] : ST_DEFG[k];
     }
-    out.preview_count = Math.max(2, Math.min(24, Math.round(out.preview_count || 9)));
-    ST.state = { cards, params: out };
+    ST.state = { cards: stIndependentCards(cards, out, srv?.render?.n ?? 0), params: out };
     ST.clarity = !!srv?.clarity;
     ST.srv = srv || null;
 }
@@ -1195,7 +1231,10 @@ async function stPost(url, body) {
 function stPvStat() {
     const el = ST.refs?.pvStat; if (!el) return;
     if (ST.busyPv) { el.className = "na-st-stat busy"; el.textContent = tr(["обновляю превью…", "updating preview…"]); }
-    else if (ST.preview) { el.className = "na-st-stat"; el.textContent = tr([`превью: ${ST.preview.items.length} · ${ST.preview.ms} мс`, `previews: ${ST.preview.items.length} · ${ST.preview.ms} ms`]); }
+    else if (ST.preview && ST.render) {
+        el.className = "na-st-stat";
+        el.textContent = tr([`Шаг 20 · показано ${ST.preview.items.length} из ${ST.render.n} кадров`, `Every 20 frames · showing ${ST.preview.items.length} of ${ST.render.n}`]);
+    }
     else { el.className = "na-st-stat"; el.textContent = ""; }
 }
 function stSchedulePreview(delay = 240) {
@@ -1203,6 +1242,48 @@ function stSchedulePreview(delay = 240) {
     ST.pvDirty = true;
     if (ST.mode !== "wall") return;
     ST.pvTimer = setTimeout(() => { ST.pvTimer = 0; stRefreshPreview(); }, delay);
+}
+// A running server still holds the user's clip in RAM. Until it restarts,
+// use its single-frame API and keep the JPEGs before the next request removes them.
+async function stReadPreviewImage(url) {
+    const response = await api.fetchApi(url);
+    if (!response.ok) throw Error(`HTTP ${response.status}`);
+    const blob = await response.blob();
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+    });
+}
+async function stPreviewCurrentSession(request, seq) {
+    const render = ST.render;
+    const cache = render.sampleCache ??= new Map();
+    const rows = stRows(request.cards);
+    const items = [];
+    const indices = [];
+    for (let i = 0; i < render.n; i += 20) indices.push(i);
+    if (indices.at(-1) !== render.n - 1) indices.push(render.n - 1);
+    const active = () => seq === ST.pvSeq && ST.mode === "wall" && !ST.pvDirty;
+    for (const i of indices) {
+        if (!active()) return null;
+        const key = JSON.stringify([request.params, rows[stGov(i, rows)][1]]);
+        if (cache.get(i)?.key !== key) {
+            const r = await stPost("/neron_animate/studio/frame", {...request, i, fast:false});
+            if (!active()) return null;
+            const [before, after] = await Promise.all([r.before, r.after].map(stReadPreviewImage));
+            cache.set(i, {key, item:{index:i, seconds:r.seconds, before, after}});
+        }
+        items.push(cache.get(i).item);
+        if (active() && ST.refs.pvStat) ST.refs.pvStat.textContent = `${items.length} / ${indices.length}`;
+    }
+    if (!active()) return null;
+    if (render.thumbs?.length !== items.length || render.thumbs.some((t,i) => t.index !== items[i].index)) {
+        render.thumbs = items.map(({index, seconds, before}) => ({index, seconds, url:before}));
+        ST.node.__naRender?.(render);
+        if (ST.tab === "frames") stRenderTabBody();
+    }
+    return {items};
 }
 async function stRefreshPreview() {
     if (!ST.render || !ST.overlay) return;
@@ -1216,9 +1297,12 @@ async function stRefreshPreview() {
     if (ST.mode === "wall" && ST.tab === "scene") stRenderTabBody();
     let ok = false;
     try {
-        const r = await stPost("/neron_animate/studio/preview", { token: ST.render.token, cards: ST.state.cards, params: ST.state.params });
+        const request = { token: ST.render.token, cards: ST.state.cards, params: ST.state.params };
+        const r = ST.render.preview_step ? await stPost("/neron_animate/studio/preview", request) :
+            await stPreviewCurrentSession(request, seq);
         if (seq !== ST.pvSeq) return;
         ok = true;
+        if (!r) ST.pvDirty = true;
         if (!ST.pvDirty) ST.preview = r;
     } catch (e) {
         if (seq !== ST.pvSeq) return;
@@ -1237,12 +1321,23 @@ function stRetryRow(pair, fn) {
     row.append(b); return row;
 }
 
-// ---------- стена: сцена (9 превью «до/после» со своей шторкой) ----------
+// ---------- стена: сцена (каждый 20-й кадр и последний) ----------
 function stRenderScene(el) {
     if (!ST.preview) {
         if (ST.busyPv) {
-            const l = mkEl("div", "na-st-load"); l.append(mkEl("i", "na-st-spin"), setT(mkEl("span"), ["Считаю превью по всей ленте…", "Computing previews across the clip…"]));
+            const l = mkEl("div", "na-st-note"); l.append(mkEl("i", "na-st-spin"), setT(mkEl("span"), ["Готовлю превью через каждые 20 кадров…", "Preparing previews every 20 frames…"]));
             el.append(l);
+            const placeholders = mkEl("div", "na-st-grid");
+            for (const t of ST.render.thumbs || []) {
+                const cell = mkEl("div", "na-st-pv");
+                cell.style.aspectRatio = `${ST.render.w}/${ST.render.h}`;
+                const img = mkEl("img", "na-st-after");
+                img.loading = "lazy"; img.src = t.url; img.style.opacity = ".5";
+                cell.append(img, mkEl("span", "na-st-badge", `#${t.index + 1}`));
+                cell.onclick = () => stOpenFrame(t.index);
+                placeholders.append(cell);
+            }
+            el.append(placeholders);
         } else if (ST.pvErr) {
             el.append(mkEl("div", "na-st-err", ST.pvErr)); el.append(stRetryRow(["↻ Повторить", "↻ Retry"], () => stRefreshPreview()));
         } else {
@@ -1251,10 +1346,14 @@ function stRenderScene(el) {
         return;
     }
     const grid = mkEl("div", "na-st-grid");
+    el.append(setT(mkEl("div", "na-st-note"), [
+        "Кадры через каждые 20 и последний. Нажми на миниатюру и листай по одному кадру стрелками ← →.",
+        "Every 20 frames plus the last frame. Click a thumbnail, then use ← → to step one frame at a time."]));
     for (const it of ST.preview.items) {
         const card = mkEl("div", "na-st-pv"); card.style.setProperty("--p", "50%");
-        const after = new Image(); after.src = it.after; after.draggable = false; after.className = "na-st-after"; after.alt = "";
-        const before = new Image(); before.src = it.before; before.draggable = false; before.className = "na-st-before"; before.alt = "";
+        card.style.aspectRatio = `${ST.render.w}/${ST.render.h}`;
+        const after = new Image(); after.loading = "lazy"; after.src = it.after; after.draggable = false; after.className = "na-st-after"; after.alt = "";
+        const before = new Image(); before.loading = "lazy"; before.src = it.before; before.draggable = false; before.className = "na-st-before"; before.alt = "";
         const line = mkEl("div", "na-st-line");
         const badge = mkEl("span", "na-st-badge", `#${it.index + 1} · ${(+it.seconds).toFixed(2)} с`);
         const hint = setT(mkEl("span", "na-st-badge r"), ["⇆ шторка · клик — открыть кадр", "⇆ curtain · click to open"]);
@@ -1277,9 +1376,10 @@ function stRenderFrames(el) {
     if (ST.clarity && ST.state) {
         const rows = stRows(ST.state.cards);
         const sum = mkEl("div", "na-st-cardsum");
-        sum.append(setT(mkEl("div", "na-st-h"), ["Карточки кадров · # — кадр, с которого действует (клик — открыть)", "Frame cards · # — starting frame (click to open)"]));
+        sum.append(setT(mkEl("div", "na-st-h"), ["Кадры с правками · нажми номер для перехода", "Edited frames · click a number to jump"]));
         rows.forEach((r, k) => {
             const f = r[0];
+            if (f >= R.n) return;
             const b = mkEl("button", "na-st-crow"); b.type = "button";
             const tag = setT(mkEl("span", "na-st-ctag"), [`#${f + 1} · ${stSec(f, stFps())} с`, `#${f + 1} · ${stSec(f, stFps())} s`]);
             b.append(tag, mkEl("span", "na-st-cvals", stLookText(r[1])));
@@ -1288,7 +1388,7 @@ function stRenderFrames(el) {
         });
         el.append(sum);
     }
-    const h = setT(mkEl("div", "na-st-h"), [`Кадры ролика · ${R.n} — клик по кадру → экран кадра`, `Clip frames · ${R.n} — click a frame → frame screen`]);
+    const h = setT(mkEl("div", "na-st-h"), [`Каждые 20 кадров и последний · всего кадров: ${R.n}`, `Every 20 frames plus the last · ${R.n} frames total`]);
     h.style.marginBottom = "8px"; el.append(h);
     const grid = mkEl("div", "na-st-grid th");
     for (const t of (R.thumbs || [])) {
@@ -1303,21 +1403,21 @@ function stRenderFrames(el) {
     el.append(grid);
 }
 
-// ---------- результат «Применить и передать» ----------
+// ---------- результат «Сохранить видео» ----------
 function stRenderResult() {
     const R = ST.refs || {};
     if (R.applyBtn) {
         R.applyBtn.disabled = ST.busyApply || ST.node?.__naSending || !ST.render;
-        const pair = ST.clarity ? ["✓ Применить и передать", "✓ Apply & send"] : ["✓ Передать оригинал", "✓ Send original"];
+        const pair = ST.clarity ? ["💾 Сохранить видео", "💾 Save video"] : ["Сохранить оригинал", "Save original video"];
         R.applyBtn.dataset.t = JSON.stringify(pair); R.applyBtn.textContent = tr(pair);
     }
     if (R.applyStat) {
-        if (ST.busyApply || ST.node?.__naSending) { R.applyStat.className = "na-st-stat busy"; R.applyStat.textContent = tr(["Передача в граф…","Sending to graph…"]); }
+        if (ST.busyApply || ST.node?.__naSending) { R.applyStat.className = "na-st-stat busy"; R.applyStat.textContent = tr(["Сохраняю видео…","Saving video…"]); }
         else if (ST.applyErr && !ST.result) { R.applyStat.className = "na-st-stat err"; R.applyStat.textContent = ST.applyErr; }
         else if (ST.result) {
             R.applyStat.className = "na-st-stat";
-            R.applyStat.textContent = tr(["✓ Передано в граф", "✓ Sent to graph"]);
-        } else { R.applyStat.className = "na-st-stat"; R.applyStat.textContent = tr(["Черновик · выход закрыт", "Draft · output on hold"]); }
+            R.applyStat.textContent = ST.result.file ? tr(["✓ Видео сохранено", "✓ Video saved"]) : tr(["Файл не найден. Проверь выход Save Video.", "File not reported. Check Save Video."]);
+        } else { R.applyStat.className = "na-st-stat"; R.applyStat.textContent = tr(["Черновик · видео ещё не сохранено", "Draft · output on hold"]); }
     }
     if (R.resultBox) {
         R.resultBox.innerHTML = "";
@@ -1345,7 +1445,19 @@ function stRenderResult() {
                 cp.textContent = okCopy ? tr(["✓ Путь скопирован", "✓ Path copied"]) : tr(["Путь: " + txt, "Path: " + txt]);
                 setTimeout(() => { try { cp.textContent = tr(["📋 Скопировать путь", "📋 Copy path"]); } catch (_) {} }, 1600);
             };
-            row.append(a, cp);
+            const tail = setT(mkEl("button", "na-st-btn"), ["▶ Конец сохранённого файла", "▶ Review saved ending"]);
+            tail.type = "button";
+            tail.onclick = () => {
+                R.movie?.querySelector("video")?.pause();
+                const play = () => {
+                    v.loop = false;
+                    v.currentTime = Math.max(0, v.duration - 4);
+                    v.play().catch(() => {});
+                };
+                if (v.readyState >= 1) play();
+                else v.addEventListener("loadedmetadata", play, {once:true});
+            };
+            row.append(tail, a, cp);
             if (r.file) {
                 const rev = setT(mkEl("button", "na-st-btn"), ["📂 Показать в проводнике", "📂 Show in folder"]); rev.type = "button"; rev.onclick = () => stReveal(r);
                 row.append(rev);
@@ -1367,12 +1479,11 @@ async function stReveal(r) {
 }
 // ---------- пресеты и сайдбар стены ----------
 function stApplyPreset(p) {
-    ST.state.cards = stCardsNorm(stDeep(p.cards));
     const pr = { ...ST_DEFG, ...(stDeep(p.params) || {}) };
     const out = {};
     for (const k of Object.keys(ST_DEFG)) out[k] = typeof ST_DEFG[k] === "boolean" ? !!pr[k] : (Number.isFinite(+pr[k]) ? +pr[k] : ST_DEFG[k]);
+    ST.state.cards = stIndependentCards(p.cards, out, ST.render.n);
     ST.state.params = out;
-    ST.selCard = Math.max(0, stGov(ST.frame));
     stAfterChange(true);
 }
 function stRenderPresets() {
@@ -1416,13 +1527,13 @@ function stBuildSide() {
     const side = mkEl("div", "na-st-side");
     // 1) сохранение
     const sbox = mkEl("div", "na-st-box");
-    sbox.append(setT(mkEl("div", "na-st-h"), ["Выход в граф", "Graph output"]));
+    sbox.append(setT(mkEl("div", "na-st-h"), ["Готовый ролик", "Final video"]));
     const applyBtn = mkEl("button", "na-st-btn go"); applyBtn.type = "button";
     applyBtn.style.padding = "9px 12px"; applyBtn.onclick = stApplyAndSend;
     const stat = mkEl("div", "na-st-stat"); stat.style.marginLeft = "0"; stat.style.whiteSpace = "normal";
     const res = mkEl("div", "na-st-res");
     ST.refs.applyBtn = applyBtn; ST.refs.applyStat = stat; ST.refs.resultBox = res;
-    sbox.append(stat, applyBtn, setT(mkEl("div","na-st-note"), ["Закрытие оставляет правки в Студии. Передача обрабатывает весь ролик из памяти. Путь задаётся в Save Video.", "Closing keeps edits in Studio. Send processes the cached clip. Set the path in Save Video."]), res);
+    sbox.append(stat, applyBtn, setT(mkEl("div","na-st-note"), ["Проверь «Весь ролик · после». Кнопка сохранит весь ролик через Save Video в папку output. Закрытие окна оставит черновик.", "Review Full clip · after. Save video writes the entire clip to output via Save Video. Closing keeps the draft."]), res);
     side.append(sbox);
     stRenderResult();
     // 2) пресеты
@@ -1431,7 +1542,7 @@ function stBuildSide() {
     const plist = mkEl("div", "na-st-plist"); ST.refs.plist = plist; pbox.append(plist);
     const prow = mkEl("div", "na-st-prow");
     const pInp = mkEl("input", "na-st-inp"); pInp.dataset.ph = JSON.stringify(["название пресета…", "preset name…"]); pInp.placeholder = tr(JSON.parse(pInp.dataset.ph));
-    const pSave = setT(mkEl("button", "na-st-btn"), ["Сохранить пресет", "Save preset"]); pSave.type = "button";
+    const pSave = setT(mkEl("button", "na-st-btn"), ["Запомнить настройки", "Remember settings"]); pSave.type = "button";
     pSave.onclick = () => {
         const n = Object.keys(ST.presets).length + 1;
         const name = (pInp.value || "").trim() || tr([`Пресет ${n}`, `Preset ${n}`]);
@@ -1439,7 +1550,7 @@ function stBuildSide() {
         stSavePresets(); ST.basePreset = "u:" + name; pInp.value = ""; stRenderPresets();
     };
     prow.append(pInp, pSave); pbox.append(prow);
-    pbox.append(setT(mkEl("div", "na-st-note"), ["Пресет хранит карточки кадров и глобальные настройки (в этом браузере).", "A preset stores frame cards and global settings (in this browser)."]));
+    pbox.append(setT(mkEl("div", "na-st-note"), ["Для других роликов: запомнить настройки в этом браузере. Видеофайл не создаётся.", "Reuse these settings in this browser. No video file is created."]));
     side.append(pbox);
     stRenderPresets();
     // 3) глобальные настройки Clarity
@@ -1453,8 +1564,6 @@ function stBuildSide() {
     gbox.append(stChk(["Судья по движению (RAFT)", "Motion judge (RAFT)"], "judge",
                       ["Умная стабилизация с оценкой движения — точнее на движении, но медленнее.", "Motion-aware stabilisation — better on motion, a bit slower."]));
     gbox.append(stSld(["Защита кожи", "Skin protection"], "skin_protect", 0, 1, 0.01));
-    gbox.append(stChk(["Плавный переход настроек", "Smooth card transitions"], "smooth",
-                      ["Вкл — настройки плавно перетекают от карточки к карточке; выкл — держатся до следующей.", "On — settings blend from card to card; off — held until the next card."]));
     side.append(gbox);
     // 4) выгрузка кадров из RAM
     const rbox = mkEl("div", "na-st-box"); rbox.style.padding = "8px 12px";
@@ -1473,7 +1582,7 @@ function stRequest() {
     return {token: ST.render.token, cards: ST.state.cards, params: ST.state.params, clarity: ST.clarity};
 }
 
-async function stWatchMovie(original) {
+async function stWatchMovie(original, ending = false) {
     const node = ST.node, request = stRequest(), key = JSON.stringify(request);
     const box = ST.refs.movie;
     const old = box.querySelector("video"), time = old?.currentTime ?? node.__naTime ?? 0;
@@ -1493,11 +1602,14 @@ async function stWatchMovie(original) {
         if (!original && key !== JSON.stringify(stRequest())) return;
         if (!original) node.__naStale = false;
         movies[kind] = {url:r.url,key};
-        buttons.forEach((b,i) => b.setAttribute("aria-pressed",String(original === (i===0))));
+        buttons.forEach((b,i) => b.setAttribute("aria-pressed",String(i === (ending ? 2 : original ? 0 : 1))));
         const video = mkEl("video", "na-st-video");
         video.style.maxHeight = "65dvh";
-        video.controls = true; video.loop = true; video.playsInline = true;
-        video.onloadedmetadata = () => { if (time < video.duration) video.currentTime = time; };
+        video.controls = true; video.loop = !ending; video.playsInline = true;
+        video.onloadedmetadata = () => {
+            if (ending) video.currentTime = Math.max(0, video.duration - 4);
+            else if (time < video.duration) video.currentTime = time;
+        };
         video.ontimeupdate = () => { if (video.isConnected) node.__naTime = video.currentTime; };
         video.onerror = () => {
             if (!video.isConnected) return;
@@ -1509,9 +1621,10 @@ async function stWatchMovie(original) {
         edit.type = "button";
         edit.onclick = () => {
             video.pause(); node.__naTime = video.currentTime;
-            stOpenFrame(Math.floor(video.currentTime * ST.render.fps));
+            stOpenFrame(Math.min(ST.render.n - 1, Math.floor(video.currentTime * ST.render.fps)));
         };
-        box.replaceChildren(setT(mkEl("strong"), original ? ["До · оригинал рендера", "Before · raw render"] :
+        box.replaceChildren(setT(mkEl("strong"), ending ? ["Концовка с правками · останови на первом кадре, где меняется цвет", "Edited ending · pause where the color starts to change"] :
+            original ? ["До · оригинал рендера", "Before · raw render"] :
             ["После · черновик со всеми правками", "After · draft with all edits"]), video, edit);
         video.play().catch(() => {});
     } catch (e) { if (seq === ST.movieSeq) box.textContent = e.message; }
@@ -1581,7 +1694,7 @@ async function stApplyAndSend() {
     clearInterval(ST.applyTimer);
     const tick = () => {
         const el = ST.refs?.applyStat;
-        if (el && ST.busyApply) el.textContent = tr(["⏳ Передача в граф…", "⏳ Sending to graph…"]) + " " + ((Date.now() - ST.applyT0) / 1000).toFixed(1) + tr([" с", " s"]);
+        if (el && ST.busyApply) el.textContent = tr(["⏳ Сохраняю видео…", "⏳ Saving video…"]) + " " + ((Date.now() - ST.applyT0) / 1000).toFixed(1) + tr([" с", " s"]);
     };
     ST.applyTimer = setInterval(tick, 200);
     stRenderResult(); tick();
@@ -1636,9 +1749,9 @@ function stTopBar(titleEl, metaEl, backPair) {
     if (backPair) { const b = setT(mkEl("button", "na-st-btn"), backPair); b.type = "button"; b.onclick = stBackToWall; top.append(b); }
     top.append(titleEl);
     if (metaEl) top.append(metaEl);
-    const x = setT(mkEl("button", "na-st-btn"), ["К графу ✕", "Back to graph ✕"]);
+    const x = setT(mkEl("button", "na-st-btn"), ["Закрыть ✕", "Close ✕"]);
     x.type = "button"; x.style.marginLeft = "auto";
-    x.title = tr(["Закрыть без передачи в граф (Esc)", "Close without sending (Esc)"]); x.onclick = closeStudio;
+    x.title = tr(["Закрыть и оставить черновик", "Close without sending (Esc)"]); x.onclick = closeStudio;
     top.append(x);
     return top;
 }
@@ -1661,9 +1774,10 @@ function stBuildWall() {
     const tools = mkEl("div", "na-st-tools");
     const movie = mkEl("div", "na-st-note"); ST.refs.movie = movie;
     if (ST.node.__naStale) movie.textContent = tr(["Есть правки. Обнови просмотр «После».","Edits pending. Refresh After."]);
-    ST.refs.movieButtons = [["▶ Весь ролик · до", "▶ Full clip · before"], ["▶ Весь ролик · после", "▶ Full clip · after"]].map((pair,i) => {
+    ST.refs.movieButtons = [["▶ Весь ролик · до", "▶ Full clip · before"], ["▶ Весь ролик · после", "▶ Full clip · after"], ["▶ Проверить концовку", "▶ Review ending"]].map((pair,i) => {
         const b = setT(mkEl("button","na-st-btn"), pair); b.type = "button";
-        b.onclick = () => stWatchMovie(i === 0); tools.append(b); return b;
+        if (i === 2) b.title = tr(["Последние 4 секунды с правками. Видео остановится на последнем кадре.", "Watch the last 4 edited seconds and stop on the final frame."]);
+        b.onclick = () => stWatchMovie(i === 0, i === 2); tools.append(b); return b;
     });
     tools.append(setT(mkEl("span","na-st-note"), ["Просмотр без сохранения", "Preview only"]));
     main.append(tools, movie, tabs, tabBody);
@@ -1694,7 +1808,8 @@ function stRebuild() {
 }
 function stAfterChange(struct) {
     ST.result = null; ST.applyErr = "";
-    ST.node.__naApproved = null; ST.node.__naDraft?.();
+    if (ST.node.__naApproved || !ST.node.__naStale) ST.node.__naDraft?.();
+    ST.node.__naApproved = null;
     ST.node.__naStale = true;
     if (ST.refs.movie) ST.refs.movie.textContent = tr(["Правки изменились. Обнови просмотр «После».", "Edits changed. Refresh After."]);
     ST.refs.movieButtons?.forEach(b => b.setAttribute("aria-pressed","false"));
@@ -1703,7 +1818,8 @@ function stAfterChange(struct) {
     ST.pvDirty = true;
     if (ST.mode === "frame") {
         if (struct && ST.overlay) stRenderCardPanel();
-        stScheduleFrame(struct ? 60 : 110, true);
+        stLiveColor();
+        stScheduleFrame();
     } else if (ST.mode === "wall") {
         if (ST.tab === "frames" && ST.overlay) stRenderTabBody();
         stSchedulePreview(struct ? 60 : 240);
@@ -1752,7 +1868,6 @@ async function openStudio(node, frameIndex) {
     try { ov.focus({ preventScroll: true }); } catch (_) {}
     if (frameIndex != null && ST.render) {
         ST.mode = "frame"; ST.frame = Math.max(0, Math.min(ST.render.n - 1, +frameIndex || 0));
-        ST.selCard = Math.max(0, stGov(ST.frame));
     }
     stRebuild();
     if (ST.render && ST.mode === "wall") stRefreshPreview();
@@ -1789,7 +1904,6 @@ function stOpenFrame(i) {
     clearTimeout(ST.frFullTimer); ST.frFullTimer = 0; ST.frAgain = "";
     ST.mode = "frame"; ST.frame = Math.max(0, Math.min(ST.render.n - 1, i | 0));
     ST.showBefore = false; ST.split = 50; ST.frameData = null; ST.frErr = ""; ST.busyFr = false;
-    ST.selCard = Math.max(0, stGov(ST.frame));
     stRebuild();
     stRefreshFrame();
 }
@@ -1810,7 +1924,7 @@ function stApplySplit() {
     cmp.style.setProperty("--p", (ST.showBefore ? 100 : ST.split).toFixed(1) + "%");
     const mode = ST.showBefore ? 0 : ST.split === 0 ? 2 : 1;
     ST.refs.compare?.forEach((b,i) => b.setAttribute("aria-pressed", String(i === mode)));
-    if (ST.refs.badge) ST.refs.badge.textContent = tr([["ДО", "ДО / ПОСЛЕ", "ПОСЛЕ"][mode], ["BEFORE","BEFORE / AFTER","AFTER"][mode]]);
+    if (ST.refs.badge) ST.refs.badge.textContent = tr([["ОРИГИНАЛ", "ДО / ПОСЛЕ", "РЕЗУЛЬТАТ"][mode], ["ORIGINAL","BEFORE / AFTER","RESULT"][mode]]);
 }
 function stFrameHeader() {
     const R = ST.render; if (!R) return;
@@ -1822,8 +1936,9 @@ function stFrameHeader() {
 }
 function stBindCmp(cmp, viewer, main) {
     const tools = mkEl("div","na-st-tools");
-    const button = (pair, fn) => {
+    const button = (pair, fn, hint) => {
         const b = setT(mkEl("button","na-st-btn"),pair);
+        b.title = tr(hint);
         b.type = "button"; b.onclick = fn; tools.append(b); return b;
     };
     let zoom = 1, x = 0, y = 0, drag = null;
@@ -1844,16 +1959,23 @@ function stBindCmp(cmp, viewer, main) {
         x = px + (x-px)*next/zoom; y = py + (y-py)*next/zoom;
         zoom = next; draw();
     }
-    button(["−","−"],()=>magnify(zoom/1.25)); tools.append(pct);
-    button(["+","+"],()=>magnify(zoom*1.25));
-    button(["Вписать","Fit"],()=>{x=y=0; magnify(1);});
-    button(["1:1","1:1"],()=>magnify(1/fit()));
-    ST.refs.compare = [["До","Before"],["Шторка","Split"],["После","After"]].map((pair,i) =>
-        button(pair,()=>{ ST.showBefore=i===0; ST.split=i===2 ? 0 : 50; stApplySplit(); }));
-    button(["⛶ Экран","⛶ Fullscreen"],async()=>{
+    button(["−","−"],()=>magnify(zoom/1.25),["Отдалить кадр","Zoom out"]); tools.append(pct);
+    button(["+","+"],()=>magnify(zoom*1.25),["Приблизить кадр","Zoom in"]);
+    button(["Показать целиком","Show full frame"],()=>{x=y=0; magnify(1);},
+        ["Вернуть весь кадр в центр окна. Размер видео не изменится.","Center the entire frame without resizing the video."]);
+    button(["Исходный размер","Actual size"],()=>magnify(1/fit()),
+        ["Масштаб 100%. Если видна только часть кадра, перетащи его мышью.","View at 100%. Drag to see other parts of the frame."]);
+    const hints = [
+        ["Кадр до цветокоррекции. Правки сохранятся.","Show the unedited render without losing edits."],
+        ["Перетащи линию: слева оригинал, справа результат.","Drag the line: original on the left, result on the right."],
+        ["Показать весь кадр с правками.","Show the edited frame."]
+    ];
+    ST.refs.compare = [["Оригинал","Original"],["Сравнить до и после","Compare before and after"],["Результат","Result"]].map((pair,i) =>
+        button(pair,()=>{ ST.showBefore=i===0; ST.split=i===2 ? 0 : 50; stApplySplit(); }, hints[i]));
+    button(["⛶ На весь экран","⛶ Full screen"],async()=>{
         if (document.fullscreenElement === main) await document.exitFullscreen();
         else await main.requestFullscreen();
-    });
+    },["Развернуть просмотр. Esc — выйти из полноэкранного режима.","Expand the viewer. Press Esc to exit full screen."]);
     main.append(tools);
     const ro = new ResizeObserver(draw); ro.observe(viewer); ST.refs.resize = ro;
     viewer.addEventListener("wheel",e=>{
@@ -1890,7 +2012,7 @@ function stBuildFrame() {
     const inner = mkEl("div", "na-st-in");
     const title = mkEl("div", "na-st-title"); ST.refs.title = title;
     const meta = mkEl("div", "na-st-meta"); ST.refs.fmeta = meta;
-    inner.append(stTopBar(title, meta, ["← К студии", "← To studio"]));
+    inner.append(stTopBar(title, meta, ["← К обзору", "← Overview"]));
     const body = mkEl("div", "na-st-body");
     const main = mkEl("div", "na-st-main");
     const viewer = mkEl("div", "na-st-view");
@@ -1904,26 +2026,21 @@ function stBuildFrame() {
     ST.refs.cmp = cmp; ST.refs.before = before; ST.refs.after = after; ST.refs.badge = badge;
     stBindCmp(cmp,viewer,main);
     const scrubRow = mkEl("div", "na-st-scrub");
-    const prev = mkEl("button", "na-st-btn sq", "◀"); prev.type = "button"; prev.title = "←"; prev.onclick = () => stStepFrame(-1);
-    const next = mkEl("button", "na-st-btn sq", "▶"); next.type = "button"; next.title = "→"; next.onclick = () => stStepFrame(1);
+    const prev = mkEl("button", "na-st-btn sq", "◀"); prev.type = "button"; prev.title = tr(["Предыдущий кадр (←)", "Previous frame (←)"]); prev.onclick = () => stStepFrame(-1);
+    const next = mkEl("button", "na-st-btn sq", "▶"); next.type = "button"; next.title = tr(["Следующий кадр (→)", "Next frame (→)"]); next.onclick = () => stStepFrame(1);
     const scrub = mkEl("input", "na-st-range"); scrub.type = "range"; scrub.min = 0; scrub.max = Math.max(0, ST.render.n - 1); scrub.step = 1; scrub.value = String(ST.frame);
     scrub.title = tr(["Перетащи, чтобы перелистнуть кадры", "Drag to scrub frames"]);
     const lab = mkEl("span", "na-st-meta"); lab.style.cssText = "flex:none;white-space:nowrap;min-width:118px;text-align:right;font-variant-numeric:tabular-nums";
     ST.refs.scrubLab = lab; ST.refs.scrub = scrub;
-    let scrT = 0;
     scrub.oninput = () => {
         if (!ST.render) return;
         ST.frame = Math.max(0, Math.min(ST.render.n - 1, +scrub.value || 0));
+        ST.frSeq++;
         ST.frameData = null;
         stFrameHeader();
+        stRenderCardPanel();
         if (ST.refs.cmp) ST.refs.cmp.classList.add("busy");
-        clearTimeout(scrT);
-        scrT = setTimeout(() => {
-            scrT = 0; if (!ST.render || ST.mode !== "frame") return;
-            ST.selCard = Math.max(0, stGov(ST.frame));
-            stRenderCardPanel();
-            stRefreshFrame(true);
-        }, 90);
+        stScheduleFrame();
     };
     scrubRow.append(prev, scrub, next, lab);
     const stat = mkEl("div", "na-st-stat"); stat.style.marginLeft = "0"; stat.style.minHeight = "14px"; ST.refs.stat = stat;
@@ -1936,51 +2053,75 @@ function stBuildFrame() {
     if (ST.frameData) stApplyFrameData(); else { cmp.classList.toggle("busy", !!ST.busyFr); stApplySplit(); }
     return inner;
 }
+// Estimate only the change since the displayed image. The decoded server image
+// replaces this temporary filter, including when a slider returns to neutral.
+function stLiveColor() {
+    const { after, look } = ST.refs;
+    const base = ST.frameData?.look;
+    if (!after) return;
+    let filter = "";
+    if (base && look && ST.frameData.index === ST.frame) {
+        if (look.brightness !== base.brightness) filter = `brightness(${look.brightness / base.brightness})`;
+        if (look.saturation !== base.saturation && base.saturation > 0) {
+            filter += ` saturate(${Math.min(4, look.saturation / base.saturation)})`;
+        }
+    }
+    after.style.filter = filter;
+}
 async function stRefreshFrame(fast = false) {
     if (!ST.render || ST.mode !== "frame" || !ST.overlay) return;
     if (ST.frBusy) {
-        // один запрос кадра за раз; новые правки запомним и пересчитаем после ответа (full важнее fast)
-        if (!fast || ST.frAgain === "full") ST.frAgain = "full";
-        else if (!ST.frAgain) ST.frAgain = "fast";
-        ST.busyFr = true;
-        if (ST.refs.cmp) ST.refs.cmp.classList.add("busy");
+        ST.frAgain = fast ? "fast" : "full";
         return;
     }
     clearTimeout(ST.frFullTimer); ST.frFullTimer = 0;
     const seq = ++ST.frSeq;
+    ST.refs.lastFrameStart = performance.now();
     ST.frBusy = true; ST.busyFr = true; ST.frErr = "";
-    if (ST.refs.cmp) ST.refs.cmp.classList.add("busy");
+    if (!ST.frameData) ST.refs.cmp?.classList.add("busy");
     const want = ST.frame;
+    const look = { ...ST.refs.look };
+    const polish = ST.state.params.stabilize || ST.state.params.deflicker;
     let r = null, err = "";
     try {
         r = await stPost("/neron_animate/studio/frame", { token: ST.render.token, i: want, cards: ST.state.cards, params: ST.state.params, fast: !!fast });
-    } catch (e) { err = e.message || String(e); }
+        if (seq === ST.frSeq && r.index === ST.frame) {
+            // The server removes the previous JPEGs on the next request.
+            await Promise.all([r.before, r.after].map(src => {
+                const image = new Image();
+                image.src = src;
+                return image.decode();
+            }));
+            r.look = look;
+            r.fast = !!r.fast && polish;
+        }
+    } catch (e) { r = null; err = e.message || String(e); }
     ST.frBusy = false;
     const alive = seq === ST.frSeq && ST.mode === "frame" && !!ST.overlay;
     if (alive) {
-        if (err) {
-            ST.busyFr = false; ST.frAgain = "";
+        if (err && !ST.frAgain && !ST.frTimer) {
+            ST.busyFr = false;
+            if (ST.refs.after) ST.refs.after.style.filter = "";
             if (ST.refs.cmp) ST.refs.cmp.classList.remove("busy");
             if (ST.refs.stat) { ST.refs.stat.className = "na-st-stat err"; ST.refs.stat.textContent = err; }
             return;
         }
-        if (r && r.index === ST.frame) {
+        if (r && r.index === ST.frame && (fast || (!ST.frAgain && !ST.frTimer))) {
             ST.frameData = r;
             stApplyFrameData();
         }
     }
     const again = ST.frAgain; ST.frAgain = "";
     if (again && ST.render && ST.mode === "frame" && ST.overlay) {
-        ST.busyFr = true;
-        if (ST.refs.cmp) ST.refs.cmp.classList.add("busy");
-        stRefreshFrame(again !== "full");
+        if (again === "fast") stScheduleFrame();
+        else stRefreshFrame(false);
         return;
     }
     if (alive) {
         ST.busyFr = false;
         if (ST.refs.cmp) ST.refs.cmp.classList.remove("busy");
         // быстрый кадр показан сразу; через мгновение досчитаем полное качество (stabilize/deflicker/RAFT)
-        if (fast && r && r.fast) stScheduleFrameFull(450);
+        if (fast && r?.fast && !ST.frTimer) stScheduleFrameFull(260);
     } else if (!ST.overlay || ST.mode !== "frame") {
         ST.busyFr = false;
     }
@@ -1990,6 +2131,7 @@ function stApplyFrameData() {
     if (!r || ST.mode !== "frame") return;
     if (R.before && r.before && R.before.getAttribute("src") !== r.before) R.before.src = r.before;
     if (R.after && r.after && R.after.getAttribute("src") !== r.after) R.after.src = r.after;
+    stLiveColor();
     stApplySplit(); stFrameHeader();
     if (R.stat) {
         R.stat.className = "na-st-stat";
@@ -1999,11 +2141,16 @@ function stApplyFrameData() {
     }
     if (R.cmp) R.cmp.classList.remove("busy");
 }
-function stScheduleFrame(delay = 120, fast = false) {
-    clearTimeout(ST.frTimer); clearTimeout(ST.frFullTimer); ST.frFullTimer = 0;
-    ST.frTimer = setTimeout(() => { ST.frTimer = 0; if (ST.mode === "frame" && ST.render) stRefreshFrame(fast); }, delay);
+function stScheduleFrame() {
+    clearTimeout(ST.frFullTimer); ST.frFullTimer = 0;
+    if (ST.frBusy) { ST.frAgain = "fast"; return; }
+    if (ST.frTimer) return;
+    // Limit request starts without postponing the next update on every input.
+    const delay = 32 - (performance.now() - (ST.refs.lastFrameStart ?? -Infinity));
+    if (delay <= 0) stRefreshFrame(true);
+    else ST.frTimer = setTimeout(() => { ST.frTimer = 0; stRefreshFrame(true); }, delay);
 }
-function stScheduleFrameFull(delay = 450) {
+function stScheduleFrameFull(delay) {
     clearTimeout(ST.frFullTimer);
     ST.frFullTimer = setTimeout(() => { ST.frFullTimer = 0; if (ST.mode === "frame" && ST.render) stRefreshFrame(false); }, delay);
 }
@@ -2014,7 +2161,6 @@ function stFrameMove(i) {
     ST.frameData = null; ST.frErr = ""; ST.busyFr = false;
     ST.frSeq++; ST.frAgain = ""; clearTimeout(ST.frTimer); ST.frTimer = 0;
     clearTimeout(ST.frFullTimer); ST.frFullTimer = 0;
-    ST.selCard = Math.max(0, stGov(ST.frame));
     if (ST.refs.scrub) ST.refs.scrub.value = String(ST.frame);
     stFrameHeader();
     stRenderCardPanel();
@@ -2041,99 +2187,105 @@ function stRenderCardPanel() {
         return;
     }
     const cards = ST.state.cards;
-    const fps = stFps();
-    const gov = stGov(ST.frame);
-    const sel = Math.max(0, Math.min(cards.length - 1, ST.selCard | 0));
-    ST.selCard = sel;
+    const frame = ST.frame;
     const rows = stRows(cards);
-    box.append(setT(mkEl("div", "na-st-h"), ["🎴 Карточки кадров", "🎴 Frame cards"]));
-    const chips = mkEl("div", "na-st-chips");
-    cards.forEach((cc, k) => {
-        const ch = mkEl("button", "na-st-chip" + (k === sel ? " on" : "") + (k === gov ? " gov" : ""), `#${cc.f + 1}`);
-        ch.type = "button";
-        ch.title = tr([`Карточка с кадра ${cc.f + 1} (${stSec(cc.f, fps)} с)`, `Card from frame ${cc.f + 1} (${stSec(cc.f, fps)} s)`]);
-        ch.onclick = () => stFrameMove(cc.f);
-        chips.append(ch);
-    });
-    box.append(chips);
-    const c = cards[sel];
-    const eff = (rows[sel] && rows[sel][1]) || { ...ST_NEUTRAL };
-    const prevEff = sel > 0 && rows[sel - 1] ? rows[sel - 1][1] : ST_NEUTRAL;
-    const nextC = cards[sel + 1];
-    const meta = mkEl("div", "na-st-cmeta");
-    const end = Math.min(nextC?.f ?? R.n, R.n);
-    const span = setT(mkEl("div", "na-st-note"), ST.state.params.smooth ?
-        ["Плавная смена: значения интерполируются между карточками.", "Smooth: values blend between cards."] :
-        [`Диапазон карточки: ${c.f + 1}–${end} из ${R.n}.`, `Card range: ${c.f + 1}–${end} of ${R.n}.`]);
-    span.style.color = "#ffd693";
-    box.append(span);
-    meta.append(setT(mkEl("b"), [`Карточка с кадра ${c.f + 1}`, `Card from frame ${c.f + 1}`]),
-        ` (${stSec(c.f, fps)} ${tr(["с", "s"])}) → `,
-        nextC ? tr([`до карточки с кадра ${nextC.f + 1}`, `until the card at frame ${nextC.f + 1}`]) : tr(["до конца ролика", "to the end of the clip"]), ". ");
-    if (sel === gov) {
-        const g = setT(mkEl("b"), ["действует на этом кадре", "active on this frame"]); g.style.color = "#8fe0a8"; meta.append(g);
-    } else if (gov >= 0) {
-        meta.append(setT(mkEl("span"), [`· на кадре ${ST.frame + 1} действует карточка с кадра ${cards[gov].f + 1}`, `· frame ${ST.frame + 1} is governed by the card at frame ${cards[gov].f + 1}`]));
-    }
-    box.append(meta);
-    const hasHere = cards.some((cc) => cc.f === ST.frame);
-    const add = setT(mkEl("button", "na-st-btn" + (hasHere ? "" : " go")),
-        hasHere ? ["✓ Карточка на этом кадре уже есть", "✓ A card already starts here"] : [`✚ Карточка здесь (кадр ${ST.frame + 1})`, `✚ Card here (frame ${ST.frame + 1})`]);
-    add.type = "button"; add.disabled = hasHere;
-    add.onclick = () => {
-        const g = stGov(ST.frame);
-        const base = g >= 0 ? { ...stRows(ST.state.cards)[g][1] } : { ...ST_NEUTRAL };
-        ST.state.cards.push({ f: ST.frame, p: base });
-        ST.state.cards = stCardsNorm(ST.state.cards);
-        ST.selCard = Math.max(0, ST.state.cards.findIndex((cc) => cc.f === ST.frame));
-        stAfterChange(true);
+    const gov = stGov(frame, rows);
+    let card = cards[gov]?.f === frame ? cards[gov] : null;
+    const eff = rows[gov][1];
+    ST.refs.look = eff;
+    const jump = mkEl("label", "na-st-jump");
+    const number = mkEl("input", "na-st-inp");
+    number.type = "number"; number.min = 1; number.max = R.n; number.step = 1;
+    number.value = String(frame + 1);
+    number.title = tr(["Введи номер кадра и нажми Enter", "Enter a frame number and press Enter"]);
+    number.onchange = () => {
+        const target = +number.value;
+        if (!Number.isInteger(target) || target < 1 || target > R.n) number.value = String(frame + 1);
+        else if (target !== frame + 1) stFrameMove(target - 1);
     };
-    box.append(add);
+    number.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); number.blur(); } };
+    jump.append(tr(["Кадр", "Frame"]), number, tr([`из ${R.n}`, `of ${R.n}`]));
+    box.append(jump, setT(mkEl("div", "na-st-note"), [
+        "Выбери кадр и двигай ползунок. Значение действует с этого кадра и дальше, пока ты снова не изменишь этот же ползунок.",
+        "Pick a frame and move a slider. Its value applies from this frame forward until the next change to that slider."]));
+    const chips = mkEl("div", "na-st-chips");
+    chips.style.maxHeight = "78px"; chips.style.overflowY = "auto";
+    const status = mkEl("div", "na-st-note"); status.style.color = "#ffd693";
+    const clear = setT(mkEl("button", "na-st-btn"), ["Убрать правки этого кадра", "Remove edits made here"]);
+    clear.type = "button";
+    clear.title = tr(["Вернуть значения с предыдущего кадра. Более поздние правки останутся.", "Restore previous values and keep later edits."]);
+    box.append(chips, status);
+    function point(c) {
+        const b = mkEl("button", "na-st-chip" + (c === card ? " on gov" : ""), `#${c.f + 1}`);
+        b.type = "button";
+        b.onclick = () => stFrameMove(c.f);
+        b.onmouseenter = () => {
+            b.title = ST_PKEYS.filter(([key]) => key in c.p).map(([key, pair]) => `${tr(pair)}: ${c.p[key].toFixed(2)}`).join(" · ") || tr(["Начало видео", "Start of video"]);
+        };
+        return b;
+    }
+    function revert(key) {
+        if (!card || frame !== ST.frame || cards !== ST.state.cards) return;
+        if (key) delete card.p[key]; else card.p = {};
+        if (frame && !Object.keys(card.p).length) cards.splice(cards.indexOf(card), 1);
+        stAfterChange(true);
+    }
+    clear.onclick = () => revert();
+    for (const c of cards) if (c.f < R.n) chips.append(point(c));
+    clear.disabled = !card || !Object.keys(card.p).length;
+    const lastFrame = frame === R.n - 1;
+    const singleFrame = tr([`Только кадр ${frame + 1} (${Math.round(1000 / R.fps)} мс). Чтобы изменить концовку, перейди назад к началу изменения цвета.`,
+        `Only frame ${frame + 1} (${Math.round(1000 / R.fps)} ms). Step back to where the color shift starts to edit the ending.`]);
+    status.textContent = lastFrame ? singleFrame : tr([`Правки с кадра ${frame + 1}. Предыдущие кадры сохранят свой вид.`, `Editing from frame ${frame + 1}. Earlier frames stay unchanged.`]);
+    const tips = {
+        brightness: ["Осветлить или затемнить кадр.", "Lighten or darken the frame."],
+        saturation: ["Изменить насыщенность цвета. На нуле кадр чёрно-белый.", "Adjust color intensity. Zero gives a monochrome frame."],
+        highlights: ["Изменить самые светлые участки кадра.", "Adjust the brightest areas."],
+        skin: ["Смягчить текстуру кожи.", "Soften skin texture."],
+        sharpen: ["Сделать изображение чётче.", "Sharpen the image."],
+        contrast: ["Усилить разницу между светлыми и тёмными участками.", "Increase the difference between lights and shadows."],
+        details: ["Подчеркнуть мелкие детали и текстуру.", "Emphasize fine textures."],
+        edge: ["Выделить контуры предметов.", "Enhance outlines."]
+    };
     for (const [key, pair, min, max, step] of ST_PKEYS) {
         const row = mkEl("div", "na-st-srow");
-        const lab = setT(mkEl("label"), pair); lab.title = tr(pair);
+        const lab = setT(mkEl("label"), pair); lab.title = tr(tips[key]);
         const inp = mkEl("input"); inp.type = "range"; inp.min = min; inp.max = max; inp.step = step;
-        const cur = eff[key] != null ? +eff[key] : ST_NEUTRAL[key];
-        inp.value = String(Math.min(max, Math.max(min, cur)));
-        const v = mkEl("span", "na-st-sv", cur.toFixed(2));
+        inp.value = String(eff[key]); inp.setAttribute("aria-label", tr(pair));
+        const v = mkEl("span", "na-st-sv", eff[key].toFixed(2));
+        const undo = mkEl("button", "na-st-revert", "↶");
+        undo.type = "button"; undo.disabled = card?.p[key] == null;
+        undo.title = tr([`Убрать «${pair[0]}» на этом кадре и вернуть предыдущее значение`, `Remove ${pair[1]} here and resume the previous value`]);
+        undo.setAttribute("aria-label", undo.title);
+        undo.onclick = () => revert(key);
+        const next = cards.find(c => c.f > frame && c.p[key] != null);
+        const last = Math.min(next?.f ?? R.n, R.n);
+        const scope = lastFrame ? singleFrame : tr([`${pair[0]}: с кадра ${frame + 1} по ${last} (${stSec(last - frame, R.fps)} с)`, `${pair[1]}: frames ${frame + 1} through ${last} (${stSec(last - frame, R.fps)} s)`]);
+        inp.title = `${lab.title} ${scope}`;
         inp.oninput = () => {
-            const nv = +inp.value;
-            v.textContent = nv.toFixed(2);
-            const inh = prevEff[key] != null ? +prevEff[key] : ST_NEUTRAL[key];
-            if (Math.abs(nv - inh) < 0.005) delete c.p[key]; else c.p[key] = nv;
-            ST.selCard = sel;
+            if (frame !== ST.frame || cards !== ST.state.cards) return;
+            if (!card) {
+                card = { f: frame, p: {} };
+                cards.splice(gov + 1, 0, card);
+                chips.insertBefore(point(card), chips.children[gov + 1] || null);
+            }
+            card.p[key] = +inp.value;
+            eff[key] = card.p[key];
+            v.textContent = card.p[key].toFixed(2);
+            undo.disabled = false;
+            status.textContent = scope;
+            clear.disabled = false;
+            if (ST.showBefore || ST.split === 100) {
+                ST.showBefore = false; ST.split = 0; stApplySplit();
+            }
             stAfterChange(false);
         };
-        inp.ondblclick = () => {
-            const inh = prevEff[key] != null ? +prevEff[key] : ST_NEUTRAL[key];
-            delete c.p[key]; inp.value = String(inh); v.textContent = inh.toFixed(2);
-            stAfterChange(false);
-        };
-        inp.title = tr(["Двойной клик — как на предыдущей карточке (наследовать)", "Double-click — same as the previous card (inherit)"]);
-        row.append(lab, inp, v);
+        row.append(lab, inp, v, undo);
         box.append(row);
     }
-    const btns = mkEl("div", "na-st-cbtns");
-    const rst = setT(mkEl("button", "na-st-btn"), sel === 0 ? ["↺ Нейтрально", "↺ Neutral"] : ["↺ Как на предыдущей", "↺ Same as previous"]);
-    rst.type = "button";
-    rst.title = sel === 0 ? tr(["Все параметры по нулям (яркость/насыщенность = 1.0)", "All parameters neutral (brightness/saturation = 1.0)"])
-                          : tr(["Убрать свои правки — карточка повторяет предыдущую", "Drop own overrides — repeat the previous card"]);
-    rst.onclick = () => { c.p = {}; stAfterChange(true); };
-    const del = setT(mkEl("button", "na-st-btn danger"), ["🗑 Удалить", "🗑 Delete"]);
-    del.type = "button"; del.disabled = cards.length <= 1;
-    del.title = tr(["Первую карточку удалить нельзя — она задаёт старт", "The first card cannot be deleted — it sets the start"]);
-    del.onclick = () => {
-        if (ST.state.cards.length <= 1) return;
-        ST.state.cards.splice(sel, 1);
-        ST.state.cards = stCardsNorm(ST.state.cards);
-        ST.selCard = Math.max(0, Math.min(ST.state.cards.length - 1, sel - 1));
-        stAfterChange(true);
-    };
-    btns.append(rst, del);
-    box.append(btns);
-    box.append(setT(mkEl("div", "na-st-note"), [
-        "Карточка с кадра N действует на все следующие кадры, пока её не сменит следующая. Ползунки меняют только выбранную карточку; двойной клик по ползунку — вернуть наследование.",
-        "A card at frame N applies to every following frame until the next card. Sliders edit only the selected card; double-click a slider to inherit again."]));
+    box.append(clear, setT(mkEl("div", "na-st-note"), [
+        "Например, яркость с кадра 1 останется на всём видео. Добавь резкость на кадре 6 — она появится с шестого. ↶ убирает правку одного ползунка. «К обзору» → «Сохранить видео».",
+        "Brightness set on frame 1 stays throughout. Sharpen on frame 6 to add sharpness from there. ↶ removes one slider edit. Overview → Save video."]));
 }
 // ---------- пустое состояние / запуск рендера из студии ----------
 function stBuildEmpty() {
@@ -2143,8 +2295,8 @@ function stBuildEmpty() {
     const box = mkEl("div", "na-st-empty");
     box.append(setT(mkEl("div", "na-st-empty-h"), ["В памяти пока нет готового ролика", "No finished clip in memory yet"]));
     box.append(setT(mkEl("div", "na-st-note"), [
-        "Студия работает с последним рендером этой ноды. Сгенерируй ролик — кадры останутся в RAM, и здесь появятся превью «до/после», карточки кадров и «Применить и передать» без повторного запуска Wan Animate 2. Кадры живут до перезапуска ComfyUI или следующего рендера.",
-        "The studio works with this node's latest render. Generate a clip — its frames stay in RAM and you'll get before/after previews, frame cards and Apply & send without re-running Wan Animate 2. Frames live until ComfyUI restarts or the next render."]));
+        "Студия работает с последним рендером этой ноды. Сгенерируй ролик — кадры останутся в RAM, и здесь появятся превью «до/после», карточки кадров и «Сохранить видео» без повторного запуска Wan Animate 2. Кадры живут до перезапуска ComfyUI или следующего рендера.",
+        "The studio works with this node's latest render. Generate a clip — its frames stay in RAM and you'll get before/after previews, frame cards and Save video without re-running Wan Animate 2. Frames live until ComfyUI restarts or the next render."]));
     if (ST.waitRender === true) {
         const w = mkEl("div", "na-st-wait");
         w.append(mkEl("i", "na-st-spin"), setT(mkEl("span"), [
@@ -2186,7 +2338,6 @@ function studioOnRender(meta) {
     ST.preview = null; ST.pvDirty = true; ST.frameData = null; ST.result = null; ST.applyErr = ""; ST.pvErr = ""; ST.frErr = "";
     ST.wallScroll = 0; ST.busyPv = false; ST.busyFr = false; ST.pvSeq++; ST.frSeq++;
     if (ST.frame >= meta.n) ST.frame = 0;
-    ST.selCard = Math.max(0, stGov(ST.frame));
     ST.mode = "wall"; ST.tab = "scene";
     stRebuild();
     stRefreshPreview();
@@ -2226,7 +2377,7 @@ function stGlobalKey(e) {
         if (ST.mode === "frame") stBackToWall(); else closeStudio();
         return;
     }
-    if (textField) return;
+    if (textField || t?.matches?.("input[type=range]")) return;
     if (!ST.render || ST.mode !== "frame") return;
     if (k === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); stStepFrame(-1); }
     else if (k === "ArrowRight") { e.preventDefault(); e.stopPropagation(); stStepFrame(1); }

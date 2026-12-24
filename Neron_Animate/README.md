@@ -10,7 +10,7 @@ English version: [English](#english).
 движения. Кнопка «👁 Опиши фото» заполняет `prompt` по фото локальной vision-моделью Qwen3.5-9B (необязательно).
 Кнопка **«✨ Студия»** в шапке ноды открывает правку готового ролика **без перегенерации**: кадры последнего рендера
 остаются в RAM, показываются превью «до/после» со шторкой, карточки кадров и полировка Clarity (стабилизация,
-антимерцание, судья по движению RAFT, грейдинг) → полный просмотр со звуком → «Применить и передать» → Save Video.
+антимерцание, судья по движению RAFT, грейдинг) → полный просмотр со звуком → «Сохранить видео» → Save Video.
 
 **Изменение в 0.4.0:** обычный запуск создаёт черновик. Все три выхода ждут подтверждения в Студии.
 Это касается и старых графов, и вызовов через API. Повторный запуск заменяет ролик в памяти.
@@ -74,7 +74,7 @@ English version: [English](#english).
   «↺ Сброс» (вернуть значения по умолчанию), «❓ Справка».
 - **Статус:** этапы движка (донор → текст → модель → движение → куски: генерация → декод → сборка) и прогресс
   сэмплинга; для длинного ролика — «Кусок 2/3 · Генерация» и шаги 0–6/10.
-- **Лента кадров:** после рендера в панели появляется полоса из 12 миниатюр ролика — клик по миниатюре сразу открывает
+- **Лента кадров:** миниатюры идут с шагом 20 кадров (1, 21, 41, …), последний кадр виден всегда. Клик по миниатюре открывает
   студию на этом кадре. Лента и студия работают с последним рендером этой ноды в памяти сервера.
 
 ## ✨ Студия — правка готового ролика без перегенерации
@@ -82,26 +82,23 @@ English version: [English](#english).
 Кнопка **«✨ Студия»** в шапке ноды (или клик по миниатюре/ленте) открывает полноэкранную мастерскую. После генерации
 `NeronAnimate` отдаёт кадры (float32 CPU) и звук в кэш студии — **Wan Animate 2 заново не запускается**.
 
-- **🎬 Сцена** — превью «до/после» по всей ленте (9 кадров по умолчанию): у каждого своя шторка-слайдер, клик по
+- **🎬 Сцена** — превью «до/после» через каждые 20 кадров и на последнем кадре. Для 30 секунд при 30 к/с это 46 превью. Клик по
   превью открывает этот кадр на весь экран.
-- **🎞 Кадры** — сводка карточек (с какого кадра, какие значения) и все 12 миниатюр: клик по кадру/карточке открывает его.
-- **Экран кадра** — колесо или ± меняют масштаб; перетаскивание перемещает увеличенный кадр. Кнопки «До», «Шторка», «После», «1:1», «Вписать» и «Экран»; двойной клик или **Пробел** — показать оригинал рендера;
-  **← / →** — перелистывать кадры; **Esc** — назад к студии), полоса прокрутки по кадрам с временем и панель **карточек
-  кадров Clarity**: яркость, насыщенность, света, кожа, резкость, контраст, детали, огранка. Карточка с кадра N
-  действует на все следующие кадры, пока её не сменит следующая; «✚ Карточка здесь» создаёт карточку с текущими
-  значениями; ползунок меняет только выбранную карточку, двойной клик — вернуть наследование от предыдущей;
-  «↺ Нейтрально / ↺ Как на предыдущей» сбрасывает свою карточку; «🗑 Удалить» (первую карточку удалить нельзя).
-- **Сайдбар стены:** «Применить и передать» обрабатывает кадры из памяти и запускает подключённые выходы.
+- **🎞 Кадры** — список правок и та же лента миниатюр. Нажми на номер или миниатюру, чтобы открыть кадр.
+- **Экран кадра** — «Показать целиком» возвращает весь кадр в окно. «Исходный размер» показывает его при 100%. В режиме «Сравнить до и после» потяни линию: слева оригинал, справа результат.
+  Введи номер кадра и нажми Enter или листай кадры стрелками. Каждый ползунок действует с выбранного кадра до следующего изменения этого же параметра. Яркость с кадра 1 сохранится, если на кадре 6 добавить резкость. ↶ убирает одну правку, «Убрать правки этого кадра» — все изменения, сделанные на этом кадре.
+  **Esc** → «Весь ролик · после» → «Сохранить видео». «Запомнить настройки» сохраняет только настройки в браузере.
+- **Проверить концовку** — последние четыре секунды с правками. Если цвет меняется, останови видео там, где это начинается, и нажми «Править этот кадр». Правка последнего кадра влияет только на него.
+- **Сайдбар стены:** «Сохранить видео» обрабатывает кадры из памяти и запускает подключённые выходы.
   Имя файла задаёт Save Video. «🎛 Пресеты» — встроенные
   **look H3** и **Нейтрально (без полировки)** плюс свои (хранятся в этом браузере); **глобальная полировка Clarity**:
-  стабилизация кадра и сила, антимерцание и сила, судья по движению (RAFT), защита кожи, плавный переход настроек от
-  карточки к карточке; «🧹 Выгрузить кадры из памяти».
+  стабилизация кадра и сила, антимерцание и сила, судья по движению (RAFT), защита кожи; «🧹 Выгрузить кадры из памяти».
 - **Настройки** студии (карточки, глобальные параметры) хранятся в `properties.neron_animate_studio` ноды и
   переживают сохранение workflow; после перезагрузки страницы лента и студия подхватывают последний рендер сервера.
 
 **Зависимости.** Ядро полировки — `neron_clarity_studio` из соседнего пакета **Neron H3 Full Pipeline**
 (`processing`, `cards`, `relay`, `studio2`), если он установлен; без него студия всё равно листает кадры и умеет
-«Передать оригинал» (Clarity ✓/— видно в шапке студии). В новой Студии стартовые настройки нейтральные.
+«Сохранить оригинал» (Clarity ✓/— видно в шапке студии). В новой Студии стартовые настройки нейтральные.
 Чтобы перейти из плеера к нужной карточке, останови видео и нажми «Править этот кадр».
 
 **Замеры версии 0.3 (3 с, 72 кадра, 480×848, RTX 5070 Ti 16 ГБ, ComfyUI 0.49.3):** рендер Wan Animate 2 — 147 с; превью по ленте
@@ -146,7 +143,7 @@ Background description: <фон, поверхности, предметы, св�
    происходит. `seconds` — длительность (до 30 с), `size` — 480×848 по умолчанию.
 4. Запусти граф, открой Студию. «Весь ролик · до» показывает рендер, «Весь ролик · после» — обработанный
    черновик. Просмотр использует временный MP4. После правок обнови просмотр.
-5. «Применить и передать» → `SaveVideo` (папка `output/video/...`). Закрытие окна оставляет правки в черновике.
+5. «Сохранить видео» → `SaveVideo` (папка `output/video/...`). Закрытие окна оставляет правки в черновике.
 
 Готовый workflow: `workflows/Neron_Animate.json` (LoadImage + LoadVideo + Neron Animate + SaveVideo + памятка).
 
@@ -242,7 +239,7 @@ Non-empty text overrides the scene/look with your description. Long clips (up to
 81 frames continuing the motion. The «👁 Describe photo» button fills `prompt` from the photo with a local vision model
 Qwen3.5-9B (optional). The **«✨ Studio»** button in the node header edits the rendered clip **without re-rendering**:
 the latest render's frames stay in RAM, with before/after previews and a curtain, Clarity frame cards and polish
-(stabilisation, anti-flicker, RAFT motion judge, grading) → watch the full draft → Apply & send → Save Video.
+(stabilisation, anti-flicker, RAFT motion judge, grading) → watch the full draft → Save video → Save Video.
 
 **0.4.0:** Run creates a draft and holds all outputs until Studio approval, including older graphs and API runs.
 Reference colour (default 0.85; 0 disables it) corrects every block against the photo before passing the last
@@ -288,7 +285,7 @@ appear right under it, 128–1280 multiple of 16; `quality`), **⚙ Expert** (`s
 `shift`, `pose_strength`, `pose_start`, `pose_end`, `ref_strength`, `skip_sec`,
 `keep_audio`, `negative`, `cache_device`, `cache_dtype`), run clock ⏱, 🌐 RU/EN switch, buttons «📥 Models» (both modes,
 progress, resume, token if ever needed), Reset, Help, stage status and sampling progress (per chunk for long clips).
-After a render a strip of 12 thumbnails appears in the panel — clicking a thumbnail opens the studio at that frame.
+The strip shows frames 1, 21, 41, … and always includes the final frame. Click a thumbnail to open that frame.
 The strip and the studio work with the latest render of this node kept in server memory.
 
 ### ✨ Studio — edit the rendered clip without re-rendering
@@ -296,19 +293,17 @@ The strip and the studio work with the latest render of this node kept in server
 After generation `NeronAnimate` hands the frames (float32 CPU) and audio to the studio cache — **Wan Animate 2 is not
 run again**.
 
-- **🎬 Scene** — before/after previews across the clip (9 frames by default), each with its own curtain slider; click a
+- **🎬 Scene** — before/after previews every 20 frames plus the last frame (46 previews for 30 seconds at 30 fps). Click a
   preview to open that frame full screen.
-- **🎞 Frames** — card summary (start frame, values) and all 12 thumbnails; click a frame/card to open it.
-- **Frame screen** — large «BEFORE / AFTER» curtain (drag with the mouse; 👁 button, double-click or **Space** shows the
-  raw render; **← / →** step frames; **Esc** back to the studio), a scrub bar with time, and the **Clarity frame cards**
-  panel: brightness, saturation, highlights, skin, sharpen, contrast, details, edge. A card at frame N applies to every
-  following frame until the next card; «✚ Card here» creates a card with the current values; a slider edits only the
-  selected card, double-click resets it to inherit from the previous card; «↺ Neutral / ↺ Same as previous» resets the
-  card; «🗑 Delete» (the first card cannot be deleted).
-- **Wall sidebar** — Apply & send processes the cached frames and runs downstream nodes.
+- **🎞 Frames** — edit summary and the same thumbnail strip. Click a frame number or thumbnail to open it.
+- **Frame screen** — Show full frame centers the image, Actual size shows 100%. Drag the divider to compare the original and the result.
+  Enter a frame number or step with the arrow keys. Each slider applies forward until its next change. Brightness set on frame 1 remains when you sharpen from frame 6. ↶ removes one slider edit.
+  **Esc** → Full clip · after → Save video. Remember settings stores a browser preset only.
+- **Review ending** plays the final four seconds with edits. Pause where the color starts to shift and click Edit this frame. Editing the last frame affects only that frame.
+- **Wall sidebar** — Save video processes the cached frames and runs downstream nodes.
   Save Video sets the filename. «🎛 Presets» — built-in **look H3** and **Neutral (no
   polish)** plus your own (kept in this browser); **Clarity global polish** — frame stabilisation and strength,
-  anti-flicker and strength, RAFT motion judge, skin protection, smooth card transitions; «🧹 Drop frames from RAM».
+  anti-flicker and strength, RAFT motion judge, skin protection; «🧹 Drop frames from RAM».
 - **Settings** (cards and globals) are stored in `properties.neron_animate_studio` and survive saving the workflow;
   after a page reload the strip/studio pick up the server's latest render.
 
@@ -358,7 +353,7 @@ you can describe the photo by hand.
    `pose_prompt`: what happens (dance, steps, gestures). `seconds`: clip length (up to 30 s); `size`: 480×848 default.
 4. Run → Studio. Compare full Before and After clips with audio in temporary MP4 previews. Use the wheel or
    ± to zoom, drag to pan, or switch to fullscreen. Refresh After whenever edits change.
-5. Apply & send → `SaveVideo`. Closing Studio keeps the draft. Workflow: `workflows/Neron_Animate.json`.
+5. Save video → `SaveVideo`. Closing Studio keeps the draft. Workflow: `workflows/Neron_Animate.json`.
 
 ### Models (Comfy-Org/Wan-Animate-2 on Hugging Face, not gated)
 

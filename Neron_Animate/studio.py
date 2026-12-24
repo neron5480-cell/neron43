@@ -25,6 +25,7 @@ import torch
 log = logging.getLogger("Neron.Animate")
 TAG = "[Neron Animate]"
 STUDIO_PREFIX = "video/Neron_Studio"
+PREVIEW_STEP = 20
 
 _LOCK = threading.RLock()
 _CACHE = {}            # token -> entry (держим только последний рендер, чтобы не копить RAM)
@@ -33,7 +34,7 @@ _CLARITY = {"mod": None, "tried": False, "error": ""}
 
 # настройки Clarity по умолчанию — те же, что в блоке Neron Clarity (look H3)
 GLOBALS = {"stabilize": True, "stab_strength": 0.35, "deflicker": True, "deflick_strength": 0.5,
-           "skin_protect": 0.7, "judge": True, "smooth": False, "preview_count": 9}
+           "skin_protect": 0.7, "judge": True, "smooth": False}
 BOX = (20.0, 5.0, 60.0, 90.0)
 SWATCH = (15, 17, 22)
 
@@ -136,11 +137,14 @@ def _read_params(data):
          "judge": _b(g.get("judge", GLOBALS["judge"])),
          "area": area_all}
     smooth = _b(g.get("smooth", GLOBALS["smooth"]))
-    try:
-        k = int(max(2, min(24, int(g.get("preview_count", GLOBALS["preview_count"])))))
-    except Exception:
-        k = int(GLOBALS["preview_count"])
-    return p, smooth, k
+    return p, smooth
+
+
+def _preview_indices(n):
+    indices = list(range(0, n, PREVIEW_STEP))
+    if indices and indices[-1] != n - 1:
+        indices.append(n - 1)
+    return indices
 
 
 # ---------------- файлы и метаданные ----------------
@@ -156,6 +160,12 @@ def _del_files(paths):
             os.remove(p)
         except OSError:
             pass
+
+
+def _clear_clip_files(entry):
+    for pair in entry["pv_cache"].values():
+        _del_files([pair["before"][0], pair["after"][0]])
+    _del_files(entry["fr_files"] + entry["thumbs_tmp"] + list(entry["movies"].values()))
 
 
 def _save_jpg(frame, name, max_w, quality=93):
@@ -187,7 +197,7 @@ def _meta(entry):
             "has_audio": e.get("audio") is not None,
             "audio_seconds": _audio_seconds(e.get("audio")) if e.get("audio") is not None else 0.0,
             "clarity": _clarity() is not None,
-            "default_cards": e["default_cards"], "thumbs": e["thumbs"]}
+            "default_cards": e["default_cards"], "thumbs": e["thumbs"], "preview_step": PREVIEW_STEP}
 
 
 def _get(token=None):
@@ -233,18 +243,15 @@ def put(node_id, frames, fps, audio=None):
     token = uuid.uuid4().hex[:10]
     entry = {"token": token, "node": str(node_id if node_id is not None else ""), "frames": f, "n": n,
              "fps": float(fps) or 24.0, "w": w, "h": h, "audio": audio, "when": time.time(), "rev": 0,
-             "pv_files": [], "fr_files": [], "thumbs": [], "default_cards": _default_state(cl),
+              "pv_cache": {}, "fr_files": [], "thumbs": [], "default_cards": _default_state(cl),
             "thumbs_tmp": [], "movies": {}}
-    # лента для панели ноды: 12 миниатюр, равномерно по ролику
-    k = max(1, min(12, n))
-    idxs = sorted({int(round(j * (n - 1) / (k - 1))) for j in range(k)}) if n > 1 else [0]
-    for i in idxs:
+    for i in _preview_indices(n):
         path, url = _save_jpg(f[i], f"{token}_t{i}", 260, quality=86)
         entry["thumbs_tmp"].append(path)
         entry["thumbs"].append({"index": i, "seconds": round(i / entry["fps"], 2), "url": url})
     with _LOCK:
         for old in list(_CACHE.values()):
-            _del_files(old["pv_files"] + old["fr_files"] + old["thumbs_tmp"] + list(old["movies"].values()))
+            _clear_clip_files(old)
         _CACHE.clear()
         _CACHE[token] = entry
         _CUR[0] = token
@@ -276,23 +283,25 @@ def preview(data):
         e = _get(data.get("token"))
         if cl is not None:
             st, rows = _read_cards(cl, data)
-        p, smooth, k = _read_params(data)
+        p, smooth = _read_params(data)
         frames, n = e["frames"], e["n"]
         rev = e["rev"] + 1
         e["rev"] = rev
-        k = max(2, min(k, n)) if n > 1 else 1
-        idxs = sorted({int(round(j * (n - 1) / (k - 1))) for j in range(k)}) if n > 1 else [0]
-        _del_files(e["pv_files"])
-        e["pv_files"] = []
         t0 = time.time()
         items = []
-        for i in idxs:
-            # без Clarity полировки нет — «после» совпадает с оригиналом
-            out = cl["studio2"]._process(frames, i, i + 1, p, rows, smooth, None, BOX)[0] if cl is not None \
-                else frames[i]
-            fb, ub = _save_jpg(frames[i], f"{e['token']}_r{rev}_p{i}b", 720)
-            fa, ua = _save_jpg(out, f"{e['token']}_r{rev}_p{i}a", 720)
-            e["pv_files"] += [fb, fa]
+        for i in _preview_indices(n):
+            # Reuse each preview until a slider affecting this frame changes.
+            key = (p, cl["cards"].params_at(i, rows, smooth)) if cl is not None else None
+            cached = e["pv_cache"].get(i)
+            if not cached or cached["key"] != key or not os.path.isfile(cached["after"][0]):
+                out = cl["studio2"]._process(frames, i, i + 1, p, rows, smooth, None, BOX)[0] if cl else frames[i]
+                after = _save_jpg(out, f"{e['token']}_r{rev}_p{i}a", 720)
+                if cached:
+                    _del_files([cached["after"][0]])
+                cached = e["pv_cache"][i] = {"key": key, "before": cached["before"] if cached else ("", ""), "after": after}
+            if not os.path.isfile(cached["before"][0]):
+                cached["before"] = _save_jpg(frames[i], f"{e['token']}_p{i}b", 720)
+            ub, ua = cached["before"][1], cached["after"][1]
             items.append({"index": i, "pct": round(100.0 * i / max(1, n - 1), 1),
                           "seconds": round(i / e["fps"], 2), "before": ub, "after": ua})
         _free_vram()
@@ -312,7 +321,7 @@ def frame(data):
         i = max(0, min(n - 1, i))
         if cl is not None:
             st, rows = _read_cards(cl, data)
-        p, smooth, _k = _read_params(data)
+        p, smooth = _read_params(data)
         fast = _b(data.get("fast"))
         rev = e["rev"] + 1
         e["rev"] = rev
@@ -414,7 +423,7 @@ def for_graph(node_id, data):
         if data.get("clarity") and cl is None:
             raise StudioError("Clarity недоступен / Clarity unavailable")
         rows = _read_cards(cl, data)[1] if cl else None
-        p, smooth, _ = _read_params(data)
+        p, smooth = _read_params(data)
         try:
             return _grade(e, cl, rows, p, smooth), float(e["fps"]), e.get("audio")
         finally:
@@ -428,7 +437,7 @@ def apply(data):
         n = e["n"]
         if cl is not None:
             st, rows = _read_cards(cl, data)
-        p, smooth, _k = _read_params(data)
+            p, smooth = _read_params(data)
         prefix = str(data.get("filename_prefix") or STUDIO_PREFIX).strip()[:200] or STUDIO_PREFIX
         bad = next((ch for ch in '<>:"|?*' if ch in prefix), "")
         if bad or any(ord(ch) < 32 for ch in prefix):
@@ -503,7 +512,7 @@ def release(data):
             if _CUR[0] == t:
                 _CUR[0] = None
         if e is not None:
-            _del_files(e["pv_files"] + e["fr_files"] + e["thumbs_tmp"] + list(e["movies"].values()))
+            _clear_clip_files(e)
             e["frames"] = None
             _reset_relay(_clarity())
         return {"ok": True, "released": e is not None, "render": _meta(_CACHE[_CUR[0]]) if _CUR[0] in _CACHE else None}
