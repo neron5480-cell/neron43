@@ -184,6 +184,7 @@ Background description: <фон, поверхности, предметы, св�
 
 ## Изменения и лицензия
 
+- **v0.4.1:** «✨ Студия»: независимые правки кадров с плавным переходом между ними (ползунки вживую, ◇ — закрепить значение), превью через каждые 20 кадров и на последнем кадре, кнопка «Проверить концовку», «Сохранить видео» вместо «Применить и передать».
 - **v0.4.0:** сверка цвета блоков с фото, режим мимики, черновик, масштаб кадра и просмотр полного ролика перед передачей в граф.
 - **v0.3.4:** «🎞 Кадры»: ползунки стали отзывчивее — сначала картинка обновляется быстрым грейдингом (без
   stabilize/deflicker/RAFT), затем через ~0.45 с досчитывается полное качество; запросы кадра идут по одному и не
@@ -380,8 +381,8 @@ Wan Animate 2 nodes; no extra Python dependencies). The photo caption button add
 Qwen3.5-9B + mmproj (see above); everything else works without them. Studio polish additionally needs the **Neron H3
 Full Pipeline** package (`neron_clarity_studio`) in `custom_nodes`; without it the studio browses frames and sends the original.
 
+- **v0.4.1:** «✨ Studio»: independent frame edits blended smoothly between edited frames (live sliders, ◇ pins a value), before/after previews every 20 frames plus the last frame, «Check the ending» button, «Save video» instead of «Apply & send».
 - **v0.4.0:** reference colour correction per chunk, experimental expression guidance, drafts, frame zoom and full clip previews before graph approval.
-
 - **v0.3.4:** «🎞 Frames»: sliders are much more responsive — the frame first updates with fast grading (no
   stabilise/deflicker/RAFT), then full quality is recomputed in ~0.45 s; frame requests run one at a time and never
   pile up. «💾 Apply & save»: the result now clearly shows the path `output/video/Neron_Studio_….mp4` and size, with
