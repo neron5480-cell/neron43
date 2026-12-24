@@ -1,6 +1,6 @@
 {
   "id": "6f2c0a4e-2b1d-4a5e-9a10-7c0a4e0a1e01",
-  "revision": 0,
+  "revision": 1,
   "last_node_id": 5,
   "last_link_id": 3,
   "nodes": [
@@ -22,14 +22,14 @@
       "inputs": [],
       "outputs": [],
       "widgets_values": [
-        "🎬 Neron Animate — оживление фото (Wan Animate 2)\n\n1. Load Image → photo: фото персонажа. План должен совпадать с донором (полный рост → полный рост).\n2. Load Video → video: видео-донор с движением. Любой длины — берётся кусок под длительность (с «начать с секунды» в эксперте).\n3. prompt: ПУСТО — сцена, фон, свет и одежда как на фото (так лучше всего). Непустой текст переписывает сцену/образ по описанию (Character Description / Background description), pose_prompt — что происходит (танец, шаги, жесты). Кнопка «👁 Опиши фото» заполнит prompt по фото (Qwen3.5-9B).\n4. seconds 1–30 с: до 3.4 с (81 кадр) — один проход; длиннее — кусками по 81 кадру с продолжением движения (5 с ≈ 2 куска ≈ 4 мин, 10 с ≈ 3 куска ≈ 7–8 мин, стандарт 480×848).\n5. Модели качает сама по кнопке «📥 Модели» в панели ноды (≈ 24 ГБ на режим, общие файлы не качаются дважды).\n6. ▶ Запуск → видео уходит в Save Video (output/video/Neron_Animate).\n\nТонкое — под «⚙ Эксперт»: сид, свой размер, шаги/cfg/shift, сила движения, окно движения, «начать с секунды» донора, звук донора, негатив, кэш поз. Кэш поз cpu + int8 — безопасно для 16 ГБ VRAM.\nЯзык панели — «🌐 RU/EN», справка — «❓ Справка».\n\n7. ✨ Студия — кнопка в шапке панели (или миниатюры ленты после запуска): кадры готового ролика остаются в RAM — превью «до/после» со шторкой, экран кадра (←/→, Пробел — «ДО», Esc — назад), карточки кадров Clarity (с кадра N и дальше: яркость/насыщенность/резкость/контраст/детали/огранка…), глобальная полировка (стабилизация, антимерцание, RAFT-судья, кожа), пресеты и «💾 Применить и сохранить» → output/video/Neron_Studio без перегенерации. Без пакета Neron H3 Full Pipeline — просмотр и сохранение как есть.\nEN: ✨ Studio (button in the panel header): the rendered clip's frames stay in RAM — before/after previews, frame screen (←/→, Space — BEFORE, Esc — back), Clarity frame cards from frame N onward, global polish, presets and Apply & save to output/video/Neron_Studio without re-rendering."
+        "NERON ANIMATE 0.4.0 · СТУДИЯ\n\n1. Подключи фото и видео-донор. Выбери длительность. Цвет по фото — 0,85; мимика включена.\n2. Запустить → черновик. Открой «Студию» в шапке ноды.\n3. «Весь ролик · до» → останови видео → «Править этот кадр».\n4. Масштаб: − / + или колесо. 1:1 — исходный размер. «Вписать» — вернуть кадр целиком. «Экран» — полный экран. Перемещение — потяни увеличенный кадр.\n5. «До / Шторка / После» — сравнение. Карточка задаёт правки с выбранного кадра. Esc — к обзору.\n6. «Весь ролик · после» → «Применить и передать» → Save Video. Закрытие Студии оставляет черновик.\n\nНовый запуск или перезапуск сервера заменит или очистит ролик в памяти.\nЕсли кнопок масштаба нет, сохрани текущую работу и полностью перезапусти ComfyUI Desktop.\n\nEN: Run → Studio → Full clip → Edit this frame. Zoom with ± or the wheel. Review After → Apply & send → Save Video."
       ],
       "widgets_values_named": {
-        "text": "🎬 Neron Animate — оживление фото (Wan Animate 2)\n\n1. Load Image → photo: фото персонажа. План должен совпадать с донором (полный рост → полный рост).\n2. Load Video → video: видео-донор с движением. Любой длины — берётся кусок под длительность (с «начать с секунды» в эксперте).\n3. prompt: ПУСТО — сцена, фон, свет и одежда как на фото (так лучше всего). Непустой текст переписывает сцену/образ по описанию (Character Description / Background description), pose_prompt — что происходит (танец, шаги, жесты). Кнопка «👁 Опиши фото» заполнит prompt по фото (Qwen3.5-9B).\n4. seconds 1–30 с: до 3.4 с (81 кадр) — один проход; длиннее — кусками по 81 кадру с продолжением движения (5 с ≈ 2 куска ≈ 4 мин, 10 с ≈ 3 куска ≈ 7–8 мин, стандарт 480×848).\n5. Модели качает сама по кнопке «📥 Модели» в панели ноды (≈ 24 ГБ на режим, общие файлы не качаются дважды).\n6. ▶ Запуск → видео уходит в Save Video (output/video/Neron_Animate).\n\nТонкое — под «⚙ Эксперт»: сид, свой размер, шаги/cfg/shift, сила движения, окно движения, «начать с секунды» донора, звук донора, негатив, кэш поз. Кэш поз cpu + int8 — безопасно для 16 ГБ VRAM.\nЯзык панели — «🌐 RU/EN», справка — «❓ Справка».\n\n7. ✨ Студия — кнопка в шапке панели (или миниатюры ленты после запуска): кадры готового ролика остаются в RAM — превью «до/после» со шторкой, экран кадра (←/→, Пробел — «ДО», Esc — назад), карточки кадров Clarity (с кадра N и дальше: яркость/насыщенность/резкость/контраст/детали/огранка…), глобальная полировка (стабилизация, антимерцание, RAFT-судья, кожа), пресеты и «💾 Применить и сохранить» → output/video/Neron_Studio без перегенерации. Без пакета Neron H3 Full Pipeline — просмотр и сохранение как есть.\nEN: ✨ Studio (button in the panel header): the rendered clip's frames stay in RAM — before/after previews, frame screen (←/→, Space — BEFORE, Esc — back), Clarity frame cards from frame N onward, global polish, presets and Apply & save to output/video/Neron_Studio without re-rendering."
+        "text": "NERON ANIMATE 0.4.0 · СТУДИЯ\n\n1. Подключи фото и видео-донор. Выбери длительность. Цвет по фото — 0,85; мимика включена.\n2. Запустить → черновик. Открой «Студию» в шапке ноды.\n3. «Весь ролик · до» → останови видео → «Править этот кадр».\n4. Масштаб: − / + или колесо. 1:1 — исходный размер. «Вписать» — вернуть кадр целиком. «Экран» — полный экран. Перемещение — потяни увеличенный кадр.\n5. «До / Шторка / После» — сравнение. Карточка задаёт правки с выбранного кадра. Esc — к обзору.\n6. «Весь ролик · после» → «Применить и передать» → Save Video. Закрытие Студии оставляет черновик.\n\nНовый запуск или перезапуск сервера заменит или очистит ролик в памяти.\nЕсли кнопок масштаба нет, сохрани текущую работу и полностью перезапусти ComfyUI Desktop.\n\nEN: Run → Studio → Full clip → Edit this frame. Zoom with ± or the wheel. Review After → Apply & send → Save Video."
       },
       "color": "#432",
       "bgcolor": "#653",
-      "title": "📝 Как пользоваться / How to use"
+      "title": "Neron Animate 0.4.0 · Как работать"
     },
     {
       "id": 2,
@@ -137,6 +137,30 @@
           "type": "VIDEO",
           "link": 2,
           "localized_name": "video"
+        },
+        {
+          "name": "color_lock",
+          "type": "FLOAT",
+          "widget": {
+            "name": "color_lock"
+          },
+          "link": null
+        },
+        {
+          "name": "expression",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "expression"
+          },
+          "link": null
+        },
+        {
+          "name": "studio_request",
+          "type": "STRING",
+          "widget": {
+            "name": "studio_request"
+          },
+          "link": null
         }
       ],
       "outputs": [
@@ -163,7 +187,7 @@
       ],
       "widgets_values": [
         "",
-        "A girl doing energetic street dance with rhythmic steps and dynamic arm gestures, background stationary",
+        "Follow the driving video: body motion, head turns, gaze, blinking and lip movements.",
         5.0,
         "📱 480×848 · портрет 9:16 / 📱 480×848 · portrait 9:16",
         "🎯 Стандарт — 6 шагов + LoRA / 🎯 Standard — 6 steps + LoRA",
@@ -181,11 +205,14 @@
         true,
         "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走",
         "cpu",
-        "int8"
+        "int8",
+        0.85,
+        true,
+        ""
       ],
       "widgets_values_named": {
         "prompt": "",
-        "pose_prompt": "A girl doing energetic street dance with rhythmic steps and dynamic arm gestures, background stationary",
+        "pose_prompt": "Follow the driving video: body motion, head turns, gaze, blinking and lip movements.",
         "seconds": 5.0,
         "size": "📱 480×848 · портрет 9:16 / 📱 480×848 · portrait 9:16",
         "quality": "🎯 Стандарт — 6 шагов + LoRA / 🎯 Standard — 6 steps + LoRA",
@@ -203,9 +230,12 @@
         "keep_audio": true,
         "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走",
         "cache_device": "cpu",
-        "cache_dtype": "int8"
+        "cache_dtype": "int8",
+        "color_lock": 0.85,
+        "expression": true,
+        "studio_request": ""
       },
-      "title": "🎬 Neron Animate"
+      "title": "🎬 Neron Animate 0.4.0 · Студия"
     },
     {
       "id": 5,
@@ -250,7 +280,7 @@
         "format": "auto",
         "codec": "auto"
       },
-      "title": "💾 Save Video"
+      "title": "💾 Save Video · после подтверждения"
     }
   ],
   "links": [

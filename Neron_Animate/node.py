@@ -9,7 +9,10 @@
 После генерации кадры остаются в RAM для «✨ Студии» (studio.py + роуты /neron_animate/studio/*): превью «до/после»,
 карточки кадров и полировка Clarity (из neron-h3-full-pipeline, если стоит) + сохранение mp4 без перегенерации.
 """
+import json
 import logging
+
+from comfy_execution.graph import ExecutionBlocker
 
 from . import animate_engine as E
 from . import studio
@@ -22,7 +25,7 @@ class NeronAnimate:
     FUNCTION = "generate"
     RETURN_TYPES = ("VIDEO", "IMAGE", "FLOAT")
     RETURN_NAMES = ("video", "frames", "fps")
-    OUTPUT_TOOLTIPS = ("Готовое видео: можно сразу в 💾 Save Video (или в свой монтаж). EN: ready video — wire to Save Video.",
+    OUTPUT_TOOLTIPS = ("Видео после подтверждения в Студии → Save Video. EN: Studio-approved video → Save Video.",
                        "Кадры картинками (IMAGE) для превью/обработки. EN: output frames as IMAGE.",
                        "Частота кадров ролика (как у видео-донора). EN: frame rate of the output clip.")
     DESCRIPTION = ("Оживление фото: фото персонажа + видео-донор → персонаж с фото повторяет движение из видео "
@@ -146,27 +149,37 @@ class NeronAnimate:
                                      "считается кусками по 81 кадр с продолжением движения).\n\nEN: driving video "
                                      "with the motion (LoadVideo → video). Any length — a piece for the clip length "
                                      "is taken from skip_sec (long clips are generated in continuing chunks)."}),
+                "color_lock": ("FLOAT", {"default": .85, "min": 0., "max": 1., "step": .05}),
+                "expression": ("BOOLEAN", {"default": True}),
+                "studio_request": ("STRING", {"default": ""}),
             },
             "hidden": {"unique_id": "UNIQUE_ID"},
         }
 
     def generate(self, prompt, pose_prompt, seconds, size, quality, seed, width, height, steps, cfg, shift,
                  pose_strength, pose_start, pose_end, ref_strength, skip_sec, keep_audio, negative,
-                 cache_device, cache_dtype, photo=None, video=None, unique_id=None):
-        vid, frames, fps, report, audio = E.generate(
+                 cache_device, cache_dtype, photo=None, video=None, unique_id=None, color_lock=.85,
+                 expression=True, studio_request=""):
+        if studio_request:
+            frames, fps, audio = studio.for_graph(unique_id, json.loads(studio_request))
+            result = E._node("CreateVideo", images=frames, fps=fps, audio=audio)[0]
+            return (result, frames, fps)
+        _, frames, fps, report, audio = E.generate(
             photo=photo, video=video, prompt=prompt, pose_prompt=pose_prompt, seconds=seconds, size=size,
             quality=quality, seed=seed, width=width, height=height, steps=steps, cfg=cfg, shift=shift,
             pose_strength=pose_strength, pose_start=pose_start, pose_end=pose_end, ref_strength=ref_strength,
             skip_sec=skip_sec, keep_audio=keep_audio, negative=negative, cache_device=cache_device,
-            cache_dtype=cache_dtype)
+            cache_dtype=cache_dtype, color_lock=color_lock, expression=expression)
         for line in report:
             log.info("%s %s", E.TAG, line)
-        # ✨ студия: кадры рендера остаются в памяти для правки и «Применить и сохранить» без перегенерации
-        try:
-            studio.put(unique_id, frames, fps, audio)
-        except Exception as e:
-            log.warning("%s студия: не удалось положить кадры в память: %s", E.TAG, e)
-        return {"ui": {"text": ["\n".join(report)]}, "result": (vid, frames, float(fps))}
+        # Выходы графа открываются только после подтверждения в Студии.
+        studio.put(unique_id, frames, fps, audio)
+        return {"ui": {"text": ["\n".join(report)]}, "result": (ExecutionBlocker(None),) * 3}
+
+    @classmethod
+    def IS_CHANGED(cls, **kwargs):
+        # A cached blocker would leave Studio empty after the user drops the clip.
+        return float("nan")
 
 
 NODE_CLASS_MAPPINGS = {"NeronAnimate": NeronAnimate}

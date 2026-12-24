@@ -476,15 +476,15 @@ const HELP_RU = `🎬 Neron Animate — оживление фото на Wan Ani
   1) LoadImage → photo: фото персонажа. План должен совпадать с донором (полный рост → полный рост, по грудь → по грудь).
   2) LoadVideo → video: видео-донор с движением. Любой длины — берётся кусок под длительность (с «начать с секунды» в ⚙ Эксперте).
   3) prompt: ПУСТО — сцена, фон, свет и одежда остаются как на фото (проверено: лучший результат). Непустой текст перезаписывает сцену/образ по описанию: две строки Character Description (кто в кадре) и Background description (фон и свет), по-английски. pose_prompt: что происходит (танец, шаги, жесты, камера).
-  4) Длительность 1–30 с: до 3.4 с (81 кадр при 24 к/с) — один проход, длиннее — кусками по 81 кадр с продолжением движения (как в официальном шаблоне). ▶ Запустить → video → SaveVideo.
+  4) Длительность 1–30 с: до 3.4 с (81 кадр при 24 к/с) — один проход, длиннее — кусками по 81 кадр с продолжением движения (как в официальном шаблоне). ▶ Запустить → Студия → Применить и передать → SaveVideo.
 • 👁 ОПИШИ ФОТО — кнопка под полем prompt: локальная vision-модель Qwen3.5-9B (GGUF + mmproj в models/LLM, llama-server из пакета Neron H3 Full Pipeline / ComfyUI-LLM-text-processor) смотрит фото из LoadImage → photo и заполняет prompt двумя строками (только видимое: кто в кадре и фон, без позы и домыслов). Поле заполняется — можно поправить. Обычно ≈ 7–10 с; повтор того же фото — мгновенно из кэша. На время описания модели ComfyUI выгружаются из VRAM, поэтому следующая генерация стартует холодной (~+10–15 с). Нет модели/сервера — кнопка подскажет; можно описать фото вручную.
-• ВЫХОДЫ: video (VIDEO — сразу в Save Video), frames (IMAGE), fps (как у донора).
+• ВЫХОДЫ: video (VIDEO — после подтверждения в Save Video), frames (IMAGE), fps (как у донора).
 • РЕЖИМЫ. 🎯 Стандарт — база Wan Animate 2 (int8) + LoRA lightx2v: 6 шагов, cfg 1.0, sampler lcm, ≈ 2:24 на 81 кадр 480×848 (RTX 5070 Ti 16 ГБ). ⚡ Дистилл — одна дистиллированная модель: 10 шагов, без LoRA, ≈ 3:30–3:45. По качеству на тесте одинаково, стандарт быстрее и детали чуть чётче. Файлы у режимов разные — «📥 Модели» качает только нужные (модель 15.5 ГБ + общие файлы ≈ 8 ГБ: энкодер текста 6.3, CLIP vision 1.2, VAE 0.25; у стандарта ещё LoRA 0.7).
 • ДЛИННЫЕ РОЛИКИ. Каждый следующий кусок продолжает прошлый (continue_motion — последний кадр, сдвиг по донору, выкидывается 1 кадр перекрытия), в конце склейка и точное число кадров; звук донора — на всю длину; сид кусков = seed + номер куска. Замеры на 480×848, стандарт: 5 с (121 кадр) = 2 куска ≈ 4 мин, 10 с (241) = 3 куска ≈ 7–8 мин, 15 с (362) = 5 кусков ≈ 11–12 мин, 20 с ≈ 15 мин; дистилл ≈ в 1.4–1.5 раза дольше. VRAM не растёт. Донор короче — берётся вся его длина после «начать с секунды».
 • ⚙ ЭКСПЕРТ: сид и 🎲; шаги (0 = авто: 6 / 10); cfg; shift; сила движения; окно движения pose_start / pose_end (доля шагов); сила привязки к фото; «начать с секунды» донора; звук донора в результат; негатив; кэш поз.
 • КЭШ ПОЗ — это память ветки движения: на 480×848/81 кадр в bf16 ≈ 12.5 ГБ, int8 вдвое меньше (≈ 6 ГБ). cpu + int8 — безопасно для 16 ГБ VRAM (проверено). gpu — быстрее, если влезает в видеопамять.
 • ГРАБЛИ: разный план фото и донора — персонаж «плывёт»; активная камера в доноре — лучше статичная; с пустым prompt фон и одежда берутся с фото (цвет/фасон деталей может чуть отличаться — это нормально); в тексте описывай фон словами, а не «как на фото»; на стыках кусков возможны мелкие различия мимики/деталей; больше пикселей или кусков — дольше и риск нехватки памяти.
-• ✨ СТУДИЯ — кнопка «✨ Студия» в шапке панели (лента кадров там же): после запуска кадры ролика остаются в памяти сервера, и студию можно править без перегенерации. «🎬 Сцена» — превью «до/после» по всей ленте со шторкой (клик по превью — открыть кадр); «🎞 Кадры» — сводка карточек и миниатюры. На экране кадра: большая шторка «до/после» (тяни мышкой, Пробел — показать «ДО», ←/→ — перелистывать), карточки Clarity по кадрам (карточка с кадра N действует на все следующие: яркость, насыщенность, света, кожа, резкость, контраст, детали, огранка; «✚ Карточка здесь» добавляет карточку с этого кадра, двойной клик по ползунку — наследовать с предыдущей). Справа: глобальная полировка (стабилизация, антимерцание, защита кожи, судья по движению RAFT, плавный переход), пресеты (встроенные look H3 и «Нейтрально», свои — в этом браузере), «💾 Применить и сохранить» — пересчитывает всю ленту и пишет mp4 со звуком в output/video/Neron_Studio (3 с ролик ≈ 2.5 с; для длинных роликов через стыки кусков) и «🧹 Выгрузить кадры из памяти». Ядро полировки берётся из пакета Neron H3 Full Pipeline (neron_clarity_studio), если он установлен; без него студия показывает кадры и сохраняет ролик как есть. Кадры живут в RAM (~335 МБ на 3 с 480×848) до перезапуска ComfyUI или следующего рендера. Настройки студии хранятся в properties ноды и переживают сохранение workflow.
+• ✨ СТУДИЯ — весь ролик до/после со звуком во временном просмотре. Колесо или ± — масштаб, 1:1 — исходный размер, перетаскивание — перемещение, Пробел — оригинал, Esc — назад. Карточка действует с выбранного кадра. «Применить и передать» запускает выходы графа без повторной генерации. Новый запуск или перезапуск сервера сбрасывает ролик. Цвет по фото корректирует каждый блок перед продолжением. Мимика обновляет анализ движения и при наличии YuNet выделяет глаза и рот донора.
 • МОДЕЛИ: официальные файлы Comfy-Org/Wan-Animate-2 на Hugging Face (кнопка «📥 Модели»). Лицензия — на странице авторов модели.`;
 
 const HELP_EN = `🎬 Neron Animate — photo animation with Wan Animate 2 (ComfyUI 0.49+ kernel).
@@ -494,15 +494,15 @@ const HELP_EN = `🎬 Neron Animate — photo animation with Wan Animate 2 (Comf
   1) LoadImage → photo: character photo. Match the framing of the driving video (full body → full body, chest-up → chest-up).
   2) LoadVideo → video: driving video with motion. Any length — a piece for the clip length is taken from the start (or from "start at second" in ⚙ Expert).
   3) prompt: EMPTY — scene, background, light and outfit stay as in the photo (tested: best result). Non-empty text overrides the scene/look with your description: two lines, Character Description (who is in the frame) and Background description (background and light), best in English. pose_prompt: what happens (dance, steps, gestures, camera).
-  4) Length 1–30 s: up to 3.4 s (81 frames at 24 fps) — one pass; longer — chunks of 81 frames continuing the motion (same as the official template). ▶ Run → video → SaveVideo.
+  4) Length 1–30 s: up to 3.4 s (81 frames at 24 fps) — one pass; longer — chunks of 81 frames continuing the motion (same as the official template). ▶ Run → Studio → Apply & send → SaveVideo.
 • 👁 DESCRIBE PHOTO — button under the prompt field: a local vision model Qwen3.5-9B (GGUF + mmproj in models/LLM, llama-server from Neron H3 Full Pipeline / ComfyUI-LLM-text-processor) looks at the LoadImage → photo and fills prompt with two lines (only what is visible: who is in the frame and the background, no pose, no guessing). The field is filled — you can edit it. Usually ≈ 7–10 s; the same photo again — instantly from cache. While describing, ComfyUI models are unloaded from VRAM, so the next run starts cold (~+10–15 s). No model/server — the button tells you what is missing; you can describe the photo by hand.
-• OUTPUTS: video (VIDEO — straight into Save Video), frames (IMAGE), fps (same as the donor).
+• OUTPUTS: video (VIDEO — after approval into Save Video), frames (IMAGE), fps (same as the donor).
 • MODES. 🎯 Standard — Wan Animate 2 base (int8) + lightx2v LoRA: 6 steps, cfg 1.0, lcm sampler, ≈ 2:24 per 81 frames at 480×848 (RTX 5070 Ti 16 GB). ⚡ Distill — one distilled model: 10 steps, no LoRA, ≈ 3:30–3:45. Quality is on par in tests; standard is faster with slightly crisper details. The modes use different files — «📥 Models» downloads only what is needed (model 15.5 GB + shared files ≈ 8 GB; plus LoRA 0.7 for standard).
 • LONG CLIPS. Every next chunk continues the previous one (continue_motion — its last frame, donor offset, one overlap frame dropped), then frames are stitched to the exact count; donor audio spans the whole clip; chunk seeds = seed + chunk index. Measured at 480×848, standard: 5 s (121 frames) = 2 chunks ≈ 4 min, 10 s (241) = 3 chunks ≈ 7–8 min, 15 s (362) = 5 chunks ≈ 11–12 min, 20 s ≈ 15 min; distill is ≈ 1.4–1.5× slower. VRAM does not grow. A shorter donor is used up to its full length after "start at second".
 • ⚙ EXPERT: seed and 🎲; steps (0 = auto: 6 / 10); cfg; shift; pose strength; pose window pose_start / pose_end (share of steps); reference strength; "start at second" of the donor; mux the donor audio; negative prompt; pose cache.
 • POSE CACHE is the motion branch memory: at 480×848 / 81 frames it is ≈ 12.5 GB in bf16, int8 halves it (≈ 6 GB). cpu + int8 is safe for 16 GB VRAM (tested). gpu is faster if it fits.
 • GOTCHAS: different framing of photo and donor — the character drifts; moving camera in the donor — prefer static; with an empty prompt the background and outfit come from the photo (small colour/detail drift is normal); describe the background in words, not "like the photo"; chunk seams may show slight detail changes; more pixels or chunks — slower and risk of running out of memory.
-• ✨ STUDIO — the «✨ Studio» button in the panel header (the frame strip is there too): after a run the clip's frames stay in server RAM, so you can edit and save without re-rendering. «🎬 Scene» — before/after previews across the clip with a curtain (click a preview to open the frame); «🎞 Frames» — card summary and thumbnails. Frame screen: a large before/after curtain (drag it, Space — show BEFORE, ←/→ — step frames) and Clarity frame cards (a card at frame N applies to every following frame: brightness, saturation, highlights, skin, sharpen, contrast, details, edge; «✚ Card here» adds a card at this frame, double-click a slider to inherit from the previous card). Sidebar: global polish (stabilisation, anti-flicker, skin protection, RAFT motion judge, smooth transitions), presets (built-in look H3 and Neutral, your own in this browser), «💾 Apply & save» — re-polishes the whole clip and writes an mp4 with audio to output/video/Neron_Studio (≈ 2.5 s for a 3 s clip; long clips across chunk seams) and «🧹 Drop frames from RAM». The polish core is taken from the Neron H3 Full Pipeline package (neron_clarity_studio) if installed; without it the studio still browses frames and saves the clip as is. Frames live in RAM (≈ 335 MB for 3 s at 480×848) until ComfyUI restarts or the next render. Studio settings are stored in the node properties and survive saving the workflow.
+• ✨ STUDIO — preview the entire Before / After clip with audio. Wheel or ± to zoom, 1:1 for native size, drag to pan, Space for original, Esc to go back. Each card applies from its frame. Apply & send runs downstream nodes without re-rendering. A new run or restart drops the clip. Reference colour corrects each block. Expression refreshes motion guidance and enhances eyes and mouth with local YuNet when available.
 • MODELS: official Comfy-Org/Wan-Animate-2 files on Hugging Face (the «📥 Models» button). License — on the model authors' page.`;
 
 function showHelp() { ensureCss(); modalEl(getLang() === "en" ? HELP_EN : HELP_RU, true); }
@@ -543,6 +543,13 @@ function mountPanel(node, specs) {
     const stripRow = mkEl("div", "na-strip-row");
     strip.append(stripH, stripRow);
     node.__naRender = (meta) => {
+        if (meta?.token !== node.__naLastRender?.token) {
+            node.__naApproved = null;
+            node.__naStale = false;
+            node.__naMovies = {};
+            node.__naTime = 0;
+            node.__naDraft();
+        }
         node.__naLastRender = meta || null;
         stripRow.innerHTML = "";
         const thumbs = (meta && meta.thumbs) || [];
@@ -562,11 +569,30 @@ function mountPanel(node, specs) {
     const statusEl = mkEl("div", "na-status"); panel.appendChild(statusEl);
     panel.insertBefore(strip, statusEl);
     const savedEl = mkEl("div", "na-saved"); savedEl.style.display = "none";
+    node.__naDraft = () => {
+        setT(stripTitle, ["Исходные кадры · черновик, выход закрыт", "Original frames · draft, output on hold"]);
+        savedEl.style.display = "none";
+        const graph = node.graph;
+        for (const link of node.outputs?.[0]?.links || []) {
+            const target = graph?.getNodeById(graph.links[link]?.target_id);
+            if (target?.type !== "SaveVideo") continue;
+            const player = target.widgets?.find(w => w.name === "video-preview")?.element?.querySelector("video");
+            if (player?.getAttribute("src")) {
+                player.pause(); player.removeAttribute("src"); player.load();
+            }
+            if (!app.nodeOutputs?.[target.id]) continue;
+            const outputs = {...app.nodeOutputs};
+            delete outputs[target.id];
+            app.nodeOutputs = outputs;
+            target.setDirtyCanvas(true, true);
+        }
+    };
     panel.insertBefore(savedEl, statusEl);
     node.__naSaved = (r) => {
-        if (!r || !r.file) return;
+        setT(stripTitle, ["Исходные кадры · правки переданы в граф ✓", "Original frames · edits sent to graph ✓"]);
+        if (!r?.file) return;
         const a = mkEl("a", "na-st-link"); a.href = r.url; a.target = "_blank"; a.rel = "noopener";
-        a.textContent = `💾 ${tr(["Сохранено из студии", "Saved from studio"])}: output/${r.file}` +
+        a.textContent = `💾 ${tr(["Сохранено графом", "Saved by graph"])}: output/${r.file}` +
             (r.size_mb != null ? ` (${r.size_mb} ${tr(["МБ", "MB"])})` : "");
         savedEl.innerHTML = ""; savedEl.append(a); savedEl.style.display = "";
         try { fit(true); } catch (_) {}
@@ -598,7 +624,10 @@ function mountPanel(node, specs) {
         setStatus(asPair(CLOCK.stage || S.gen), "busy", max ? ` · ${value}/${max}` : "");
     };
     node.__naDone = (r) => {
-        if (r === "ok") { barFill.style.width = "100%"; setStatus(S.ok, "ok"); }
+        if (r === "ok") {
+            barFill.style.width = "100%";
+            setStatus(node.__naSending ? S.ok : ["Черновик готов · открой Студию", "Draft ready · open Studio"], "ok");
+        }
         else if (r === "error") setStatus(S.err, "err");
         else setStatus(S.stop, "");
     };
@@ -613,8 +642,8 @@ function mountPanel(node, specs) {
 
     // ===== ГЛАВНОЕ =====
     box.append(uiSection(["ГЛАВНОЕ / MAIN", "ГЛАВНОЕ / MAIN"], "#2d6a4f"));
-    box.append(uiNote(["Входы слева: photo — фото персонажа, video — видео-донор. Выход video — сразу в 💾 Save Video. Пустой prompt — сцена, фон и одежда как на фото. Длинный ролик (больше 3.4 с) считается кусками по 81 кадру — просто увеличь длительность.",
-                       "Inputs (left): photo — character photo, video — driving video. Output video goes straight into 💾 Save Video. Empty prompt keeps the photo's scene, background and outfit. Longer clips (over 3.4 s) are generated in chunks of 81 frames — just raise the length."], "blue"));
+    box.append(uiNote(["Запустить → черновик в Студии. Проверь кадры и нажми «Применить и передать». Видео сохранит подключённая нода Save Video. Новый запуск заменит черновик.",
+                       "Run → Studio draft. Review frames and click Apply & send. Connect Save Video to save the result. A new run replaces the draft."], "blue"));
     const PROMPT_PH = ["Пусто — сцена, фон, свет и одежда как на фото (так лучше всего). Или опиши фон и образ, чтобы их изменить: Character Description … / Background description …",
                        "Empty — scene, background, light and outfit stay as in the photo (best result). Or describe the background and look to change them: Character Description … / Background description …"];
     const promptArea = uiArea(node, "prompt", ["Кто в кадре и фон — пусто = как на фото (Character / Background description)",
@@ -663,6 +692,9 @@ function mountPanel(node, specs) {
 
     const poseArea = uiArea(node, "pose_prompt", ["Что происходит: движение донора (pose prompt)", "What happens: the driving motion (pose prompt)"], 2);
     box.append(poseArea.row);
+    const colour = uiSlider(node, "color_lock", ["Цвет по фото · 0 = выкл", "Reference colour · 0 = off"], 0, 1, .05);
+    const expression = uiToggle(node, "expression", ["Мимика · эксперимент", "Expression · experimental"]);
+    box.append(colour.row, expression.row);
     const secSl = uiSlider(node, "seconds", ["Длительность, с", "Length, s"], 1, 30, 0.1, () => sync());
     box.append(secSl.row);
     const secNote = uiNote(["", ""], "blue");
@@ -803,6 +835,7 @@ function mountPanel(node, specs) {
         const g = (n, d) => { const w = wget(node, n); return w ? w.value : d; };
         promptArea.set(g("prompt", ""));
         poseArea.set(g("pose_prompt", ""));
+        colour.set(g("color_lock", .85)); expression.set(g("expression", true));
         secSl.set(Number(g("seconds", 5)));
         sizeSel.set(g("size", specs.size?.options?.[0]));
         qSel.set(g("quality", specs.quality?.options?.[0]));
@@ -909,13 +942,23 @@ function ensureStudioCss() {
 .na-st-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:34px}
 .na-st-title{font:800 18px sans-serif;letter-spacing:.4px;background:linear-gradient(90deg,#ffe2b8,#f0a030 58%,#ff8a5c);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
 .na-st-meta{color:#97a5b6;font-size:12px;flex:1 1 180px;min-width:0}
-.na-st-x{margin-left:auto;flex:none;width:32px;height:32px;border-radius:50%;border:1px solid #4a4a55;background:#1c1e24;color:#cfc8bc;font:700 14px sans-serif;cursor:pointer}
-.na-st-x:hover{background:#4a2420;border-color:#c96a55;color:#fff}
 .na-st-banner{border:1px solid #7a5a24;background:#2a2112;color:#f0c680;border-radius:9px;padding:8px 12px;font-size:12px}
 .na-st-body{display:flex;gap:14px;align-items:flex-start;flex:1;min-height:0}
 .na-st-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
 .na-st-side{flex:0 0 324px;display:flex;flex-direction:column;gap:10px}
-@media (max-width:1020px){.na-st-body{flex-direction:column}.na-st-side{flex:none;width:100%}}
+@media (max-width:1020px){.na-st-body{flex-direction:column}.na-st-main,.na-st-side{flex:none;width:100%}}
+.na-st-tools{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.na-st-tools .na-st-btn[aria-pressed=true]{color:#ffd693;border-color:#ed9c34;background:#48331d}
+.na-st-tools output{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+.na-st-main .na-st-view{height:clamp(175px,calc(100dvh - 245px),1000px);min-height:0;padding:0;flex:none}
+.na-st-view .na-st-cmp{flex:none;transform-origin:center}
+.na-st-view .na-st-cmp img.na-st-fafter{width:100%;height:100%;max-height:none}
+.na-st-main:fullscreen{background:#101116;padding:10px;overflow:auto}
+.na-st-main:fullscreen .na-st-view{flex:1;min-height:140px}
+@media(min-width:1021px){.na-st-main:not(:fullscreen) .na-st-view{resize:vertical;min-height:160px;max-height:95dvh}}
+@media(max-width:620px){.na-st{padding:6px}.na-st-title{font-size:15px;white-space:normal}.na-st-tools .na-st-btn{padding:5px 7px}.na-st-main .na-st-stat{white-space:normal}.na-st-top{gap:4px}}
+@media(max-width:1020px){.na-st-main .na-st-view{height:45dvh}.na-st-body:has(.na-st-view) .na-st-main{position:sticky;top:0;z-index:8;background:#101116}.na-st-main:has(.na-st-view) .na-st-foot{display:none}}
+@media(max-height:540px){.na-st-body:has(.na-st-view) .na-st-main{position:static}}
 .na-st-box{background:linear-gradient(180deg,rgba(34,32,30,.92),rgba(20,20,24,.92));border:1px solid #3d3a38;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;box-shadow:0 8px 24px rgba(0,0,0,.28)}
 .na-st-h{font:700 11px sans-serif;letter-spacing:.8px;text-transform:uppercase;color:#f0b46a}
 .na-st-note{color:#93a2b4;font-size:11px;line-height:1.45}
@@ -998,8 +1041,6 @@ function ensureStudioCss() {
 .na-st-cmp.before .na-st-line{display:none}
 .na-st-cmp.busy::after{content:"";position:absolute;right:10px;top:10px;width:18px;height:18px;border:2px solid rgba(255,210,150,.25);border-top-color:#f0a030;border-radius:50%;animation:na-st-spin .8s linear infinite;z-index:6}
 .na-st-vbadge{position:absolute;left:10px;top:10px;z-index:5;background:rgba(8,10,14,.72);border:1px solid rgba(240,160,48,.4);color:#ffe0b0;border-radius:999px;padding:2px 10px;font:700 11px ui-monospace,Consolas,monospace;pointer-events:none}
-.na-st-eye{position:absolute;right:14px;bottom:14px;z-index:6;border:1px solid #4a4a58;background:rgba(16,18,24,.82);color:#dfe7f0;border-radius:999px;padding:4px 10px;font:600 11px sans-serif;cursor:pointer;backdrop-filter:blur(4px)}
-.na-st-eye:hover{border-color:#f0a030;color:#ffe0b0}
 .na-st-scrub{display:flex;align-items:center;gap:8px}
 .na-st-range{flex:1;min-width:0;accent-color:#f0a030;height:18px}
 .na-st-foot{color:#8794a4;font-size:11px}
@@ -1023,7 +1064,7 @@ function ensureStudioCss() {
 
 // ==================== ✨ СТУДИЯ ====================
 // Оверлей поверх окна ComfyUI: «стена» (сцена / кадры + пресеты + глобальные настройки) и «экран кадра»
-// (до/после со шторкой, карточки настроек с кадра N, «Применить и сохранить» без перегенерации Wan).
+// (до/после со шторкой, карточки настроек с кадра N, «Применить и передать» без перегенерации Wan).
 // Кадры последнего рендера держит сервер (studio.py); здесь только состояние, запросы и UI.
 const ST_LS_PRESETS = "neron_animate_studio_presets_v1";
 const ST_NEUTRAL = { brightness: 1.0, saturation: 1.0, highlights: 0.0, skin: 0.0, sharpen: 0.0, contrast: 0.0, details: 0.0, edge: 0.0 };
@@ -1045,7 +1086,7 @@ const ST = {
     overlay: null, node: null, state: null, srv: null, render: null, clarity: true, tab: "scene", mode: "wall",
     frame: 0, split: 50, showBefore: false, preview: null, frameData: null, selCard: 0,
     busyPv: false, busyFr: false, busyApply: false, pvErr: "", frErr: "", applyErr: "", result: null,
-    prefix: "video/Neron_Studio", presets: {}, refs: {}, hooked: false, nodes: new Set(),
+    presets: {}, refs: {}, hooked: false, nodes: new Set(),
     pvTimer: 0, frTimer: 0, pvSeq: 0, frSeq: 0, applyTimer: 0, applyT0: 0, saveTimer: 0, applySeq: 0,
     frBusy: false, frAgain: "", frFullTimer: 0,
     pvDirty: true, wallScroll: 0, waitRender: false, bound: false, basePreset: "",
@@ -1117,17 +1158,13 @@ function stPresetName(b) { return b.name || tr(b.pair); }
 // ---------- состояние ноды (node.properties) ----------
 function stEnsureState(node, srv) {
     const saved = node?.properties?.neron_animate_studio;
-    let cards = null, params = null, prefix = "";
+    let cards = null, params = null;
     if (saved && typeof saved === "object") {
         if (Array.isArray(saved.cards)) cards = stCardsNorm(saved.cards);
         if (saved.params && typeof saved.params === "object") params = saved.params;
-        if (typeof saved.prefix === "string" && saved.prefix.trim()) prefix = saved.prefix.trim();
     }
-    if (!cards) {
-        const d = srv?.default_cards;
-        cards = stCardsNorm(d && Array.isArray(d.cards) ? d.cards : [{ f: 0, p: { brightness: 1.1, sharpen: 0.7, contrast: 0.05, details: 0.3, edge: 0.4 } }]);
-    }
-    const g = { ...ST_DEFG, ...(srv?.globals || {}), ...(params || {}) };
+    if (!cards) cards = stCardsNorm([{f:0,p:{}}]);
+    const g = { ...ST_DEFG, ...(srv?.globals || {}), ...(params || {stabilize:false, deflicker:false, judge:false}) };
     const out = {};
     for (const k of Object.keys(ST_DEFG)) {
         if (typeof ST_DEFG[k] === "boolean") out[k] = !!g[k];
@@ -1135,7 +1172,6 @@ function stEnsureState(node, srv) {
     }
     out.preview_count = Math.max(2, Math.min(24, Math.round(out.preview_count || 9)));
     ST.state = { cards, params: out };
-    ST.prefix = prefix || "video/Neron_Studio";
     ST.clarity = !!srv?.clarity;
     ST.srv = srv || null;
 }
@@ -1143,7 +1179,7 @@ function stSaveNodeStateNow() {
     clearTimeout(ST.saveTimer); ST.saveTimer = 0;
     const node = ST.node; if (!node || !ST.state) return;
     node.properties = node.properties || {};
-    node.properties.neron_animate_studio = { cards: stDeep(ST.state.cards), params: { ...ST.state.params }, prefix: ST.prefix };
+    node.properties.neron_animate_studio = { cards: stDeep(ST.state.cards), params: { ...ST.state.params } };
     try { app.graph?.setDirtyCanvas?.(true, true); } catch (_) {}
 }
 function stSaveNodeStateSoon() { clearTimeout(ST.saveTimer); ST.saveTimer = setTimeout(stSaveNodeStateNow, 350); }
@@ -1267,39 +1303,36 @@ function stRenderFrames(el) {
     el.append(grid);
 }
 
-// ---------- результат «Применить и сохранить» ----------
+// ---------- результат «Применить и передать» ----------
 function stRenderResult() {
     const R = ST.refs || {};
     if (R.applyBtn) {
-        R.applyBtn.disabled = ST.busyApply || !ST.render;
-        const pair = ST.clarity ? ["💾 Применить и сохранить", "💾 Apply & save"] : ["💾 Сохранить ролик как есть", "💾 Save clip as is"];
+        R.applyBtn.disabled = ST.busyApply || ST.node?.__naSending || !ST.render;
+        const pair = ST.clarity ? ["✓ Применить и передать", "✓ Apply & send"] : ["✓ Передать оригинал", "✓ Send original"];
         R.applyBtn.dataset.t = JSON.stringify(pair); R.applyBtn.textContent = tr(pair);
     }
     if (R.applyStat) {
-        if (ST.busyApply) { R.applyStat.className = "na-st-stat busy"; }
+        if (ST.busyApply || ST.node?.__naSending) { R.applyStat.className = "na-st-stat busy"; R.applyStat.textContent = tr(["Передача в граф…","Sending to graph…"]); }
         else if (ST.applyErr && !ST.result) { R.applyStat.className = "na-st-stat err"; R.applyStat.textContent = ST.applyErr; }
         else if (ST.result) {
-            const r = ST.result;
             R.applyStat.className = "na-st-stat";
-            const ru = `${r.n} кадр. · ${r.seconds} с · ` + (r.clarity ? `полировка ${r.clarity_s} с · ` : "") + `всего ${r.total_s} с` + (r.has_audio ? " · звук ✓" : " · без звука");
-            const en = `${r.n} frames · ${r.seconds} s · ` + (r.clarity ? `polish ${r.clarity_s} s · ` : "") + `total ${r.total_s} s` + (r.has_audio ? " · audio ✓" : " · no audio");
-            R.applyStat.textContent = tr([ru, en]);
-        } else { R.applyStat.className = "na-st-stat"; R.applyStat.textContent = ""; }
+            R.applyStat.textContent = tr(["✓ Передано в граф", "✓ Sent to graph"]);
+        } else { R.applyStat.className = "na-st-stat"; R.applyStat.textContent = tr(["Черновик · выход закрыт", "Draft · output on hold"]); }
     }
     if (R.resultBox) {
         R.resultBox.innerHTML = "";
         if (ST.busyApply) {
             const d = mkEl("div", "na-st-wait");
-            d.append(mkEl("i", "na-st-spin"), setT(mkEl("span"), ["Полирую все кадры и собираю mp4… (≈ 5–15 с на 10-секундный ролик)", "Polishing all frames and muxing mp4… (≈ 5–15 s for a 10-second clip)"]));
+            d.append(mkEl("i", "na-st-spin"), setT(mkEl("span"), ["Жду завершения графа…", "Waiting for graph…"]));
             R.resultBox.append(d);
         } else if (ST.applyErr && !ST.result) {
             R.resultBox.append(mkEl("div", "na-st-err", ST.applyErr));
-        } else if (ST.result) {
+        } else if (ST.result?.file) {
             const r = ST.result;
             const rel = "output/" + r.file;
             const size = r.size_mb != null ? ` (${r.size_mb} ${tr(["МБ", "MB"])})` : "";
             const ok = setT(mkEl("div", "na-st-ok"), [`✅ Сохранено: ${rel}${size}`, `✅ Saved: ${rel}${size}`]);
-            const v = mkEl("video", "na-st-video"); v.controls = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.src = r.url;
+            const v = mkEl("video", "na-st-video"); v.controls = true; v.loop = true; v.playsInline = true; v.src = r.url;
             const row = mkEl("div", "na-st-resbtns");
             const a = setT(mkEl("a", "na-st-btn"), ["▶ Открыть видео ↗", "▶ Open video ↗"]); a.href = r.url; a.target = "_blank"; a.rel = "noopener";
             a.style.cssText = "text-decoration:none;display:inline-block";
@@ -1313,15 +1346,11 @@ function stRenderResult() {
                 setTimeout(() => { try { cp.textContent = tr(["📋 Скопировать путь", "📋 Copy path"]); } catch (_) {} }, 1600);
             };
             row.append(a, cp);
-            if (r.size_mb != null) {   // новая версия сервера: умеет открыть проводник
+            if (r.file) {
                 const rev = setT(mkEl("button", "na-st-btn"), ["📂 Показать в проводнике", "📂 Show in folder"]); rev.type = "button"; rev.onclick = () => stReveal(r);
                 row.append(rev);
             }
-            const note = setT(mkEl("div", "na-st-note"), [
-                "Готовый ролик лежит отдельным файлом в output — исходное видео в ComfyUI (Save Video) не меняется.",
-                "The finished clip is a separate file in output — the original ComfyUI video (Save Video) stays unchanged."]);
-            R.resultBox.append(ok, v, row, note);
-            try { const p = v.play(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+            R.resultBox.append(ok, v, row);
         }
     }
 }
@@ -1387,17 +1416,13 @@ function stBuildSide() {
     const side = mkEl("div", "na-st-side");
     // 1) сохранение
     const sbox = mkEl("div", "na-st-box");
-    sbox.append(setT(mkEl("div", "na-st-h"), ["💾 Сохранить без перегенерации", "💾 Save without re-rendering"]));
-    const pre = mkEl("input", "na-st-inp"); pre.value = ST.prefix;
-    pre.dataset.ph = JSON.stringify(["video/Neron_Studio", "video/Neron_Studio"]); pre.placeholder = tr(JSON.parse(pre.dataset.ph));
-    pre.title = tr(["Папка и префикс имени файла в output (без .mp4)", "Folder and file-name prefix in output (without .mp4)"]);
-    pre.oninput = () => { ST.prefix = pre.value; stSaveNodeStateSoon(); };
-    const applyBtn = setT(mkEl("button", "na-st-btn go"), ["💾 Применить и сохранить", "💾 Apply & save"]); applyBtn.type = "button";
-    applyBtn.style.padding = "9px 12px"; applyBtn.onclick = stApplyAndSave;
+    sbox.append(setT(mkEl("div", "na-st-h"), ["Выход в граф", "Graph output"]));
+    const applyBtn = mkEl("button", "na-st-btn go"); applyBtn.type = "button";
+    applyBtn.style.padding = "9px 12px"; applyBtn.onclick = stApplyAndSend;
     const stat = mkEl("div", "na-st-stat"); stat.style.marginLeft = "0"; stat.style.whiteSpace = "normal";
     const res = mkEl("div", "na-st-res");
     ST.refs.applyBtn = applyBtn; ST.refs.applyStat = stat; ST.refs.resultBox = res;
-    sbox.append(pre, applyBtn, stat, res);
+    sbox.append(stat, applyBtn, setT(mkEl("div","na-st-note"), ["Закрытие оставляет правки в Студии. Передача обрабатывает весь ролик из памяти. Путь задаётся в Save Video.", "Closing keeps edits in Studio. Send processes the cached clip. Set the path in Save Video."]), res);
     side.append(sbox);
     stRenderResult();
     // 2) пресеты
@@ -1406,7 +1431,7 @@ function stBuildSide() {
     const plist = mkEl("div", "na-st-plist"); ST.refs.plist = plist; pbox.append(plist);
     const prow = mkEl("div", "na-st-prow");
     const pInp = mkEl("input", "na-st-inp"); pInp.dataset.ph = JSON.stringify(["название пресета…", "preset name…"]); pInp.placeholder = tr(JSON.parse(pInp.dataset.ph));
-    const pSave = setT(mkEl("button", "na-st-btn"), ["💾 Сохранить", "💾 Save"]); pSave.type = "button";
+    const pSave = setT(mkEl("button", "na-st-btn"), ["Сохранить пресет", "Save preset"]); pSave.type = "button";
     pSave.onclick = () => {
         const n = Object.keys(ST.presets).length + 1;
         const name = (pInp.value || "").trim() || tr([`Пресет ${n}`, `Preset ${n}`]);
@@ -1444,26 +1469,146 @@ function stBuildSide() {
     side.append(rbox);
     return side;
 }
-async function stApplyAndSave() {
-    if (ST.busyApply || !ST.render || !ST.state) return;
-    const seq = ++ST.applySeq;
+function stRequest() {
+    return {token: ST.render.token, cards: ST.state.cards, params: ST.state.params, clarity: ST.clarity};
+}
+
+async function stWatchMovie(original) {
+    const node = ST.node, request = stRequest(), key = JSON.stringify(request);
+    const box = ST.refs.movie;
+    const old = box.querySelector("video"), time = old?.currentTime ?? node.__naTime ?? 0;
+    old?.pause();
+    ST.refs.resultBox?.querySelector("video")?.pause();
+    const movies = node.__naMovies ??= {};
+    const kind = original ? "original" : "edited";
+    box.textContent = tr(["Готовлю временный просмотр со звуком…", "Preparing temporary preview with audio…"]);
+    const seq = ST.movieSeq = (ST.movieSeq || 0) + 1;
+    const buttons = ST.refs.movieButtons;
+    buttons.forEach(b => b.disabled = true);
+    try {
+        const cached = movies[kind];
+        const r = cached && (original || cached.key === key) ? cached :
+            await stPost("/neron_animate/studio/movie", {...request, original});
+        if (seq !== ST.movieSeq || ST.node !== node || !box.isConnected) return;
+        if (!original && key !== JSON.stringify(stRequest())) return;
+        if (!original) node.__naStale = false;
+        movies[kind] = {url:r.url,key};
+        buttons.forEach((b,i) => b.setAttribute("aria-pressed",String(original === (i===0))));
+        const video = mkEl("video", "na-st-video");
+        video.style.maxHeight = "65dvh";
+        video.controls = true; video.loop = true; video.playsInline = true;
+        video.onloadedmetadata = () => { if (time < video.duration) video.currentTime = time; };
+        video.ontimeupdate = () => { if (video.isConnected) node.__naTime = video.currentTime; };
+        video.onerror = () => {
+            if (!video.isConnected) return;
+            delete movies[kind];
+            box.textContent = tr(["Просмотр недоступен. Нажми ещё раз.", "Preview unavailable. Try again."]);
+        };
+        video.src = api.apiURL(r.url);
+        const edit = setT(mkEl("button","na-st-btn"), ["Править этот кадр", "Edit this frame"]);
+        edit.type = "button";
+        edit.onclick = () => {
+            video.pause(); node.__naTime = video.currentTime;
+            stOpenFrame(Math.floor(video.currentTime * ST.render.fps));
+        };
+        box.replaceChildren(setT(mkEl("strong"), original ? ["До · оригинал рендера", "Before · raw render"] :
+            ["После · черновик со всеми правками", "After · draft with all edits"]), video, edit);
+        video.play().catch(() => {});
+    } catch (e) { if (seq === ST.movieSeq) box.textContent = e.message; }
+    finally { buttons.forEach(b => b.disabled = false); }
+}
+
+async function stSendGraph(node, request) {
+    const id = String(node.id);
+    const {output, workflow} = await app.graphToPrompt();
+    const me = output[id];
+    if (me?.class_type !== "NeronAnimate") throw Error(tr(["Проверь ноду в графе", "Check the node in the graph"]));
+    delete me.inputs.photo;
+    delete me.inputs.video;
+    me.inputs.studio_request = request;
+    const down = new Set([id]);
+    for (const source of down) {
+        for (const [nid, n] of Object.entries(output)) {
+            if (Object.values(n.inputs).some(v => Array.isArray(v) && String(v[0]) === source)) down.add(nid);
+        }
+    }
+    down.delete(id);
+    if (!down.size) throw Error(tr(["Подключи выход к Save Video", "Connect output to Save Video"]));
+    const pid = crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+    const body = {prompt_id: pid, client_id: api.clientId ?? api.initialClientId, prompt: output,
+        partial_execution_targets: [...down], extra_data: {extra_pnginfo: {workflow}}};
+    return new Promise((resolve, reject) => {
+        const result = {};
+        const events = ["executed", "execution_success", "execution_error", "execution_interrupted"];
+        const finish = err => {
+            clearTimeout(timer);
+            events.forEach(k => api.removeEventListener(k, listen));
+            if (err) reject(err); else resolve(result);
+        };
+        const listen = e => {
+            const d = e.detail;
+            if (d?.prompt_id !== pid) return;
+            if (e.type === "execution_success") return finish();
+            if (e.type !== "executed") return finish(Error(d.exception_message || e.type));
+            if (!down.has(String(d.node)) || !d.output) return;
+            const item = d.output.images?.find(f => f.type === "output" && /\.(mp4|webm|mkv|mov)$/i.test(f.filename));
+            if (item) {
+                result.filename = item.filename;
+                result.subfolder = item.subfolder || "";
+                result.file = [item.subfolder, item.filename].filter(Boolean).join("/");
+                result.url = api.apiURL("/view?" + new URLSearchParams({filename:item.filename, subfolder:item.subfolder || "", type:"output"}));
+            }
+            if (app.graph === node.graph) {
+                app.nodeOutputs = {...app.nodeOutputs, [d.node]:d.output};
+                app.graph.getNodeById(d.node)?.onExecuted?.(d.output);
+            }
+        };
+        const timer = setTimeout(() => finish(Error(tr(["Проверь очередь ComfyUI: нет ответа", "Check ComfyUI queue: no response"]))), 900000);
+        events.forEach(k => api.addEventListener(k, listen));
+        api.fetchApi("/prompt", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)})
+            .then(async res => {
+                const j = await res.json();
+                if (!res.ok) finish(Error(j.error?.message || JSON.stringify(j.error)));
+            }).catch(finish);
+    });
+}
+async function stApplyAndSend() {
+    if (ST.busyApply || !ST.render || !ST.state || ST.node.__naSending) return;
+    const seq = ++ST.applySeq, node = ST.node, request = JSON.stringify(stRequest());
+    ST.refs.movie?.querySelector("video")?.pause();
+    stSaveNodeStateNow();
     ST.busyApply = true; ST.applyErr = ""; ST.result = null; ST.applyT0 = Date.now();
     clearInterval(ST.applyTimer);
     const tick = () => {
         const el = ST.refs?.applyStat;
-        if (el && ST.busyApply) el.textContent = tr(["⏳ Полирую и сохраняю…", "⏳ Polishing and saving…"]) + " " + ((Date.now() - ST.applyT0) / 1000).toFixed(1) + tr([" с", " s"]);
+        if (el && ST.busyApply) el.textContent = tr(["⏳ Передача в граф…", "⏳ Sending to graph…"]) + " " + ((Date.now() - ST.applyT0) / 1000).toFixed(1) + tr([" с", " s"]);
     };
     ST.applyTimer = setInterval(tick, 200);
     stRenderResult(); tick();
     let r = null, err = "";
+    node.__naSending = true;
     try {
-        r = await stPost("/neron_animate/studio/apply", { token: ST.render.token, cards: ST.state.cards, params: ST.state.params, filename_prefix: ST.prefix });
+        r = await stSendGraph(node, request);
     } catch (e) { err = e.message || String(e); }
-    if (seq !== ST.applySeq) return;
+    finally { node.__naSending = false; }
+    if (seq !== ST.applySeq) {
+        const saved = node.properties?.neron_animate_studio;
+        const sent = JSON.parse(request);
+        if (node.__naLastRender?.token !== sent.token || JSON.stringify([saved?.cards,saved?.params]) !== JSON.stringify([sent.cards,sent.params])) return;
+        if (r) { node.__naApproved = {request,result:r}; node.__naSaved?.(r); }
+        else node.__naDraft?.();
+        if (node === ST.node && ST.render && JSON.stringify(stRequest()) === request) {
+            ST.result = r; ST.applyErr = err; stRenderResult();
+        }
+        return;
+    }
+    if (!ST.render || request !== JSON.stringify(stRequest())) {
+        r = null; err = tr(["Передана предыдущая версия. Новые правки в черновике.", "Previous version sent. New edits are a draft."]);
+    }
     ST.result = r; ST.applyErr = err;
     ST.busyApply = false; clearInterval(ST.applyTimer); ST.applyTimer = 0;
     stRenderResult(); stSaveNodeStateSoon();
-    if (ST.result) ST.node?.__naSaved?.(ST.result);
+    if (ST.result) { node.__naApproved = {request, result:r}; node.__naSaved?.(r); }
     if (ST.mode !== "wall") stRebuild();
 }
 async function stRelease() {
@@ -1491,7 +1636,9 @@ function stTopBar(titleEl, metaEl, backPair) {
     if (backPair) { const b = setT(mkEl("button", "na-st-btn"), backPair); b.type = "button"; b.onclick = stBackToWall; top.append(b); }
     top.append(titleEl);
     if (metaEl) top.append(metaEl);
-    const x = mkEl("button", "na-st-x", "✕"); x.type = "button"; x.title = tr(["Закрыть (Esc)", "Close (Esc)"]); x.onclick = closeStudio;
+    const x = setT(mkEl("button", "na-st-btn"), ["К графу ✕", "Back to graph ✕"]);
+    x.type = "button"; x.style.marginLeft = "auto";
+    x.title = tr(["Закрыть без передачи в граф (Esc)", "Close without sending (Esc)"]); x.onclick = closeStudio;
     top.append(x);
     return top;
 }
@@ -1511,7 +1658,15 @@ function stBuildWall() {
     ST.refs.tScene = tScene; ST.refs.tFrames = tFrames;
     tabs.append(tScene, tFrames, pvStat);
     const tabBody = mkEl("div", "na-st-tabbody"); ST.refs.tabBody = tabBody;
-    main.append(tabs, tabBody);
+    const tools = mkEl("div", "na-st-tools");
+    const movie = mkEl("div", "na-st-note"); ST.refs.movie = movie;
+    if (ST.node.__naStale) movie.textContent = tr(["Есть правки. Обнови просмотр «После».","Edits pending. Refresh After."]);
+    ST.refs.movieButtons = [["▶ Весь ролик · до", "▶ Full clip · before"], ["▶ Весь ролик · после", "▶ Full clip · after"]].map((pair,i) => {
+        const b = setT(mkEl("button","na-st-btn"), pair); b.type = "button";
+        b.onclick = () => stWatchMovie(i === 0); tools.append(b); return b;
+    });
+    tools.append(setT(mkEl("span","na-st-note"), ["Просмотр без сохранения", "Preview only"]));
+    main.append(tools, movie, tabs, tabBody);
     body.append(main, stBuildSide());
     inner.append(body);
     stSyncTabs();
@@ -1529,6 +1684,7 @@ function stRenderTabBody() {
     if (ST.tab === "frames") stRenderFrames(el); else stRenderScene(el);
 }
 function stRebuild() {
+    ST.refs.resize?.disconnect();
     const ov = ST.overlay; if (!ov) return;
     const sc = ov.scrollTop;
     ov.innerHTML = ""; ST.refs = {};
@@ -1537,6 +1693,12 @@ function stRebuild() {
     else { ov.append(stBuildWall()); ov.scrollTop = ST.wallScroll || 0; }
 }
 function stAfterChange(struct) {
+    ST.result = null; ST.applyErr = "";
+    ST.node.__naApproved = null; ST.node.__naDraft?.();
+    ST.node.__naStale = true;
+    if (ST.refs.movie) ST.refs.movie.textContent = tr(["Правки изменились. Обнови просмотр «После».", "Edits changed. Refresh After."]);
+    ST.refs.movieButtons?.forEach(b => b.setAttribute("aria-pressed","false"));
+    stRenderResult();
     stSaveNodeStateSoon();
     ST.pvDirty = true;
     if (ST.mode === "frame") {
@@ -1585,6 +1747,7 @@ async function openStudio(node, frameIndex) {
     const sr = srv.render;
     const mine = sr && String(sr.node) === String(node.id) ? sr : null;
     ST.render = mine;
+    if (mine && node.__naApproved?.request === JSON.stringify(stRequest())) ST.result = node.__naApproved.result;
     if (node.__naRender) node.__naRender(mine || { thumbs: [] });
     try { ov.focus({ preventScroll: true }); } catch (_) {}
     if (frameIndex != null && ST.render) {
@@ -1597,6 +1760,7 @@ async function openStudio(node, frameIndex) {
     if (!ST.render) setTimeout(() => { if (ST.overlay === ov && !ST.render) studioRestore(node, false); }, 0);
 }
 function closeStudio() {
+    ST.refs.resize?.disconnect();
     const ov = ST.overlay;
     clearTimeout(ST.pvTimer); clearTimeout(ST.frTimer); clearTimeout(ST.frFullTimer); clearInterval(ST.applyTimer);
     ST.pvTimer = 0; ST.frTimer = 0; ST.frFullTimer = 0; ST.frAgain = ""; ST.applyTimer = 0;
@@ -1608,6 +1772,7 @@ function closeStudio() {
 }
 function stBackToWall() {
     if (!ST.overlay || ST.mode !== "frame") return;
+    if (ST.render) ST.node.__naTime = ST.frame / ST.render.fps;
     ST.mode = "wall"; ST.tab = "scene"; ST.showBefore = false;
     ST.frSeq++; ST.busyFr = false; ST.frAgain = ""; clearTimeout(ST.frTimer); ST.frTimer = 0;
     clearTimeout(ST.frFullTimer); ST.frFullTimer = 0;
@@ -1641,9 +1806,11 @@ function stToggleBefore() {
 // ---------- экран кадра: большой просмотр «до/после» со шторкой ----------
 function stApplySplit() {
     const cmp = ST.refs?.cmp; if (!cmp) return;
-    cmp.classList.toggle("before", !!ST.showBefore);
+    cmp.classList.toggle("before", !!ST.showBefore || ST.split === 0);
     cmp.style.setProperty("--p", (ST.showBefore ? 100 : ST.split).toFixed(1) + "%");
-    if (ST.refs.badge) ST.refs.badge.textContent = ST.showBefore ? tr(["ДО (оригинал рендера)", "BEFORE (raw render)"]) : tr(["ДО / ПОСЛЕ · тяни ⇆", "BEFORE / AFTER · drag ⇆"]);
+    const mode = ST.showBefore ? 0 : ST.split === 0 ? 2 : 1;
+    ST.refs.compare?.forEach((b,i) => b.setAttribute("aria-pressed", String(i === mode)));
+    if (ST.refs.badge) ST.refs.badge.textContent = tr([["ДО", "ДО / ПОСЛЕ", "ПОСЛЕ"][mode], ["BEFORE","BEFORE / AFTER","AFTER"][mode]]);
 }
 function stFrameHeader() {
     const R = ST.render; if (!R) return;
@@ -1653,20 +1820,68 @@ function stFrameHeader() {
     if (rf.fmeta) rf.fmeta.textContent = tr([`${sec} с · ${fpsT} fps · ${R.w}×${R.h}`, `${sec} s · ${fpsT} fps · ${R.w}×${R.h}`]);
     if (rf.scrubLab) rf.scrubLab.textContent = `${ST.frame + 1} / ${R.n} · ${sec} ${tr(["с", "s"])}`;
 }
-function stBindCmp(cmp) {
-    let drag = false;
+function stBindCmp(cmp, viewer, main) {
+    const tools = mkEl("div","na-st-tools");
+    const button = (pair, fn) => {
+        const b = setT(mkEl("button","na-st-btn"),pair);
+        b.type = "button"; b.onclick = fn; tools.append(b); return b;
+    };
+    let zoom = 1, x = 0, y = 0, drag = null;
+    const pct = mkEl("output");
+    const {w,h} = ST.render;
+    const fit = () => Math.min(viewer.clientWidth / w, viewer.clientHeight / h);
+    const draw = () => {
+        const scale = fit() * zoom;
+        const dx = Math.max(0,(w * scale - viewer.clientWidth)/2);
+        const dy = Math.max(0,(h * scale - viewer.clientHeight)/2);
+        x = Math.max(-dx,Math.min(dx,x)); y = Math.max(-dy,Math.min(dy,y));
+        Object.assign(cmp.style,{width:`${w*scale}px`,height:`${h*scale}px`,maxWidth:"none",
+            transform:`translate(${x}px,${y}px)`,cursor:zoom > 1 ? "grab" : "ew-resize"});
+        pct.textContent = Math.round(scale*100) + "%";
+    };
+    function magnify(to, px=0, py=0) {
+        const next = Math.max(Math.min(.25,1/fit()),Math.min(Math.max(12,1/fit()),to));
+        x = px + (x-px)*next/zoom; y = py + (y-py)*next/zoom;
+        zoom = next; draw();
+    }
+    button(["−","−"],()=>magnify(zoom/1.25)); tools.append(pct);
+    button(["+","+"],()=>magnify(zoom*1.25));
+    button(["Вписать","Fit"],()=>{x=y=0; magnify(1);});
+    button(["1:1","1:1"],()=>magnify(1/fit()));
+    ST.refs.compare = [["До","Before"],["Шторка","Split"],["После","After"]].map((pair,i) =>
+        button(pair,()=>{ ST.showBefore=i===0; ST.split=i===2 ? 0 : 50; stApplySplit(); }));
+    button(["⛶ Экран","⛶ Fullscreen"],async()=>{
+        if (document.fullscreenElement === main) await document.exitFullscreen();
+        else await main.requestFullscreen();
+    });
+    main.append(tools);
+    const ro = new ResizeObserver(draw); ro.observe(viewer); ST.refs.resize = ro;
+    viewer.addEventListener("wheel",e=>{
+        e.preventDefault(); e.stopPropagation();
+        const r=viewer.getBoundingClientRect();
+        magnify(zoom*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+    },{passive:false});
     const setP = (x) => {
         const r = cmp.getBoundingClientRect(); if (!r.width) return;
         ST.split = Math.max(0, Math.min(100, ((x - r.left) / r.width) * 100));
-        if (ST.showBefore) { ST.showBefore = false; stApplySplit(); }
-        cmp.style.setProperty("--p", ST.split.toFixed(1) + "%");
+        ST.showBefore = false; stApplySplit();
     };
     cmp.addEventListener("pointerdown", (e) => {
         if (e.button != null && e.button !== 0) return;
-        drag = true; try { cmp.setPointerCapture(e.pointerId); } catch (_) {}
-        setP(e.clientX); e.preventDefault();
+        const r = cmp.getBoundingClientRect();
+        const divider = !ST.showBefore && ST.split > 0 && ST.split < 100;
+        const pan = zoom > 1 && (!divider || Math.abs(e.clientX-r.left-r.width*ST.split/100)>20);
+        if (!pan && !divider) return;
+        drag = {pan, dx:e.clientX-x,dy:e.clientY-y};
+        cmp.setPointerCapture(e.pointerId);
+        if (!pan) setP(e.clientX);
+        e.preventDefault();
     });
-    cmp.addEventListener("pointermove", (e) => { if (drag) setP(e.clientX); });
+    cmp.addEventListener("pointermove", (e) => {
+        if (!drag) return;
+        if (drag.pan) {x=e.clientX-drag.dx;y=e.clientY-drag.dy;draw();}
+        else setP(e.clientX);
+    });
     const up = (e) => { if (!drag) return; drag = false; try { cmp.releasePointerCapture(e.pointerId); } catch (_) {} };
     cmp.addEventListener("pointerup", up); cmp.addEventListener("pointercancel", up);
     cmp.ondblclick = () => stToggleBefore();
@@ -1685,11 +1900,9 @@ function stBuildFrame() {
     const line = mkEl("div", "na-st-line");
     const badge = mkEl("span", "na-st-vbadge");
     cmp.append(after, before, line, badge);
-    const eye = setT(mkEl("button", "na-st-eye"), ["👁 До / После · Пробел", "👁 Before / After · Space"]); eye.type = "button";
-    eye.onclick = (e) => { e.stopPropagation(); stToggleBefore(); };
-    viewer.append(cmp, eye);
+    viewer.append(cmp);
     ST.refs.cmp = cmp; ST.refs.before = before; ST.refs.after = after; ST.refs.badge = badge;
-    stBindCmp(cmp);
+    stBindCmp(cmp,viewer,main);
     const scrubRow = mkEl("div", "na-st-scrub");
     const prev = mkEl("button", "na-st-btn sq", "◀"); prev.type = "button"; prev.title = "←"; prev.onclick = () => stStepFrame(-1);
     const next = mkEl("button", "na-st-btn sq", "▶"); next.type = "button"; next.title = "→"; next.onclick = () => stStepFrame(1);
@@ -1839,7 +2052,7 @@ function stRenderCardPanel() {
         const ch = mkEl("button", "na-st-chip" + (k === sel ? " on" : "") + (k === gov ? " gov" : ""), `#${cc.f + 1}`);
         ch.type = "button";
         ch.title = tr([`Карточка с кадра ${cc.f + 1} (${stSec(cc.f, fps)} с)`, `Card from frame ${cc.f + 1} (${stSec(cc.f, fps)} s)`]);
-        ch.onclick = () => { ST.selCard = k; stRenderCardPanel(); };
+        ch.onclick = () => stFrameMove(cc.f);
         chips.append(ch);
     });
     box.append(chips);
@@ -1848,6 +2061,12 @@ function stRenderCardPanel() {
     const prevEff = sel > 0 && rows[sel - 1] ? rows[sel - 1][1] : ST_NEUTRAL;
     const nextC = cards[sel + 1];
     const meta = mkEl("div", "na-st-cmeta");
+    const end = Math.min(nextC?.f ?? R.n, R.n);
+    const span = setT(mkEl("div", "na-st-note"), ST.state.params.smooth ?
+        ["Плавная смена: значения интерполируются между карточками.", "Smooth: values blend between cards."] :
+        [`Диапазон карточки: ${c.f + 1}–${end} из ${R.n}.`, `Card range: ${c.f + 1}–${end} of ${R.n}.`]);
+    span.style.color = "#ffd693";
+    box.append(span);
     meta.append(setT(mkEl("b"), [`Карточка с кадра ${c.f + 1}`, `Card from frame ${c.f + 1}`]),
         ` (${stSec(c.f, fps)} ${tr(["с", "s"])}) → `,
         nextC ? tr([`до карточки с кадра ${nextC.f + 1}`, `until the card at frame ${nextC.f + 1}`]) : tr(["до конца ролика", "to the end of the clip"]), ". ");
@@ -1924,8 +2143,8 @@ function stBuildEmpty() {
     const box = mkEl("div", "na-st-empty");
     box.append(setT(mkEl("div", "na-st-empty-h"), ["В памяти пока нет готового ролика", "No finished clip in memory yet"]));
     box.append(setT(mkEl("div", "na-st-note"), [
-        "Студия работает с последним рендером этой ноды. Сгенерируй ролик — кадры останутся в RAM, и здесь появятся превью «до/после», карточки кадров и «Применить и сохранить» без повторного запуска Wan Animate 2. Кадры живут до перезапуска ComfyUI или следующего рендера.",
-        "The studio works with this node's latest render. Generate a clip — its frames stay in RAM and you'll get before/after previews, frame cards and Apply & save without re-running Wan Animate 2. Frames live until ComfyUI restarts or the next render."]));
+        "Студия работает с последним рендером этой ноды. Сгенерируй ролик — кадры останутся в RAM, и здесь появятся превью «до/после», карточки кадров и «Применить и передать» без повторного запуска Wan Animate 2. Кадры живут до перезапуска ComfyUI или следующего рендера.",
+        "The studio works with this node's latest render. Generate a clip — its frames stay in RAM and you'll get before/after previews, frame cards and Apply & send without re-running Wan Animate 2. Frames live until ComfyUI restarts or the next render."]));
     if (ST.waitRender === true) {
         const w = mkEl("div", "na-st-wait");
         w.append(mkEl("i", "na-st-spin"), setT(mkEl("span"), [
@@ -2001,6 +2220,7 @@ function stGlobalKey(e) {
     const k = e.key, t = e.target;
     const textField = !!(t && t.matches && t.matches("input:not([type=range]),textarea,select,[contenteditable='true']"));
     if (k === "Escape") {
+        if (document.fullscreenElement) return;
         e.preventDefault(); e.stopPropagation();
         if (textField) { try { t.blur(); } catch (_) {} return; }
         if (ST.mode === "frame") stBackToWall(); else closeStudio();

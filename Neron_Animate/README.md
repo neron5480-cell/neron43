@@ -10,7 +10,17 @@ English version: [English](#english).
 движения. Кнопка «👁 Опиши фото» заполняет `prompt` по фото локальной vision-моделью Qwen3.5-9B (необязательно).
 Кнопка **«✨ Студия»** в шапке ноды открывает правку готового ролика **без перегенерации**: кадры последнего рендера
 остаются в RAM, показываются превью «до/после» со шторкой, карточки кадров и полировка Clarity (стабилизация,
-антимерцание, судья по движению RAFT, грейдинг) → «Применить и сохранить» пишет mp4 со звуком за секунды.
+антимерцание, судья по движению RAFT, грейдинг) → полный просмотр со звуком → «Применить и передать» → Save Video.
+
+**Изменение в 0.4.0:** обычный запуск создаёт черновик. Все три выхода ждут подтверждения в Студии.
+Это касается и старых графов, и вызовов через API. Повторный запуск заменяет ролик в памяти.
+Параметр «Цвет по фото» (0–1, по умолчанию 0,85) корректирует яркость, контраст, света, оттенок и
+насыщенность каждого блока относительно фото. Последний исправленный кадр передаётся в следующий блок.
+Если освещение в сцене должно меняться, уменьши значение. Утраченные детали в пересветах не восстанавливаются.
+
+«Мимика» — экспериментальный режим. Для каждого блока используется соответствующий кадр донора в CLIP Vision.
+Если установлены OpenCV и `models/neron_face/yunet.onnx`, дополнительно усиливаются детали глаз и рта
+самого крупного лица на видео-доноре. Скачивания нет. Сравни режимы с одним сидом, особенно на мелких лицах.
 
 Проверено на живом ComfyUI 0.49.3: RTX 5070 Ti 16 ГБ VRAM, 47 ГБ RAM, Windows. Замеры на 81 кадр 480×848:
 
@@ -46,7 +56,7 @@ English version: [English](#english).
 Входы: **`photo`** (IMAGE, фото персонажа, LoadImage) и **`video`** (VIDEO, видео-донор, LoadVideo) — оба подключаются
 проводом; в самой панели ноды их нет.
 
-Выходы: **`video`** (VIDEO — сразу в Save Video), **`frames`** (IMAGE), **`fps`** (FLOAT — как у донора).
+После подтверждения: **`video`** (VIDEO → Save Video), **`frames`** (IMAGE), **`fps`** (FLOAT — как у донора).
 
 Панель (тёмная, как у Neron LTX Engine / H3):
 
@@ -75,25 +85,26 @@ English version: [English](#english).
 - **🎬 Сцена** — превью «до/после» по всей ленте (9 кадров по умолчанию): у каждого своя шторка-слайдер, клик по
   превью открывает этот кадр на весь экран.
 - **🎞 Кадры** — сводка карточек (с какого кадра, какие значения) и все 12 миниатюр: клик по кадру/карточке открывает его.
-- **Экран кадра** — большая шторка «ДО / ПОСЛЕ» (тяни мышкой; кнопка 👁, двойной клик или **Пробел** — показать оригинал рендера;
+- **Экран кадра** — колесо или ± меняют масштаб; перетаскивание перемещает увеличенный кадр. Кнопки «До», «Шторка», «После», «1:1», «Вписать» и «Экран»; двойной клик или **Пробел** — показать оригинал рендера;
   **← / →** — перелистывать кадры; **Esc** — назад к студии), полоса прокрутки по кадрам с временем и панель **карточек
   кадров Clarity**: яркость, насыщенность, света, кожа, резкость, контраст, детали, огранка. Карточка с кадра N
   действует на все следующие кадры, пока её не сменит следующая; «✚ Карточка здесь» создаёт карточку с текущими
   значениями; ползунок меняет только выбранную карточку, двойной клик — вернуть наследование от предыдущей;
   «↺ Нейтрально / ↺ Как на предыдущей» сбрасывает свою карточку; «🗑 Удалить» (первую карточку удалить нельзя).
-- **Сайдбар стены:** «💾 Применить и сохранить» (префикс в `output`, по умолчанию `video/Neron_Studio`) — пересчитывает
-  полировку по всей ленте (включая стыки кусков длинного ролика) и сохраняет mp4 h264+aac; «🎛 Пресеты» — встроенные
+- **Сайдбар стены:** «Применить и передать» обрабатывает кадры из памяти и запускает подключённые выходы.
+  Имя файла задаёт Save Video. «🎛 Пресеты» — встроенные
   **look H3** и **Нейтрально (без полировки)** плюс свои (хранятся в этом браузере); **глобальная полировка Clarity**:
   стабилизация кадра и сила, антимерцание и сила, судья по движению (RAFT), защита кожи, плавный переход настроек от
   карточки к карточке; «🧹 Выгрузить кадры из памяти».
-- **Настройки** студии (карточки, глобальные параметры, префикс) хранятся в `properties.neron_animate_studio` ноды и
+- **Настройки** студии (карточки, глобальные параметры) хранятся в `properties.neron_animate_studio` ноды и
   переживают сохранение workflow; после перезагрузки страницы лента и студия подхватывают последний рендер сервера.
 
 **Зависимости.** Ядро полировки — `neron_clarity_studio` из соседнего пакета **Neron H3 Full Pipeline**
 (`processing`, `cards`, `relay`, `studio2`), если он установлен; без него студия всё равно листает кадры и умеет
-«Сохранить ролик как есть» (Clarity ✓/— видно в шапке студии). Превью и сохранение работают на CPU/RAM сервера.
+«Передать оригинал» (Clarity ✓/— видно в шапке студии). В новой Студии стартовые настройки нейтральные.
+Чтобы перейти из плеера к нужной карточке, останови видео и нажми «Править этот кадр».
 
-**Замеры (3 с, 72 кадра, 480×848, RTX 5070 Ti 16 ГБ, ComfyUI 0.49.3):** рендер Wan Animate 2 — 147 с; превью по ленте
+**Замеры версии 0.3 (3 с, 72 кадра, 480×848, RTX 5070 Ti 16 ГБ, ComfyUI 0.49.3):** рендер Wan Animate 2 — 147 с; превью по ленте
 холодное 5.3 с, тёплое (после правок) 0.9–1.1 с, без судьи RAFT 0.11 с; кадр «до/после» 67–170 мс; «Применить и
 сохранить» 2.5 с (полировка 1.9 с, остальное — сборка mp4), файл `video/Neron_Studio_00001_.mp4` 1.4 МБ, h264 480×848
 72 кадра + aac 44 кГц стерео 2.99 с. Кэш кадров ≈ 335 МБ RAM на 3 с 480×848 (хранится только последний рендер; живёт
@@ -133,9 +144,9 @@ Background description: <фон, поверхности, предметы, св�
    (или с «начать с секунды» в эксперте).
 3. `prompt`: оставь пустым (сцена и одежда как на фото) или нажми «👁 Опиши фото» / опиши сам; `pose_prompt` — что
    происходит. `seconds` — длительность (до 30 с), `size` — 480×848 по умолчанию.
-4. Запуск. `video` → `SaveVideo` (папка `output/video/...`).
-5. Не понравилась полировка/цвет? Не перегенерируй — **«✨ Студия»**: поправь кадры карточками и глобальными
-   настройками Clarity, посмотри «до/после» и нажми «💾 Применить и сохранить» (mp4 в `output/video/Neron_Studio*`).
+4. Запусти граф, открой Студию. «Весь ролик · до» показывает рендер, «Весь ролик · после» — обработанный
+   черновик. Просмотр использует временный MP4. После правок обнови просмотр.
+5. «Применить и передать» → `SaveVideo` (папка `output/video/...`). Закрытие окна оставляет правки в черновике.
 
 Готовый workflow: `workflows/Neron_Animate.json` (LoadImage + LoadVideo + Neron Animate + SaveVideo + памятка).
 
@@ -171,10 +182,11 @@ Background description: <фон, поверхности, предметы, св�
 Скопировать папку `Neron_Animate` в `ComfyUI/custom_nodes/` и перезапустить ComfyUI. Зависимостей сверх ComfyUI нет
 (нужно ядро ComfyUI 0.49+ с нодами Wan Animate 2). Для кнопки «👁 Опиши фото» — `llama-server` и Qwen3.5-9B+mmproj
 (см. выше); без них всё остальное работает. Для полировки в «✨ Студии» — пакет **Neron H3 Full Pipeline**
-(`neron_clarity_studio`) в `custom_nodes`; без него студия листает кадры и сохраняет ролик как есть.
+(`neron_clarity_studio`) в `custom_nodes`; без него студия листает кадры и передаёт оригинал в граф.
 
 ## Изменения и лицензия
 
+- **v0.4.0:** сверка цвета блоков с фото, режим мимики, черновик, масштаб кадра и просмотр полного ролика перед передачей в граф.
 - **v0.3.4:** «🎞 Кадры»: ползунки стали отзывчивее — сначала картинка обновляется быстрым грейдингом (без
   stabilize/deflicker/RAFT), затем через ~0.45 с досчитывается полное качество; запросы кадра идут по одному и не
   копят очередь. «💾 Применить и сохранить»: результат явно пишет путь `output/video/Neron_Studio_….mp4` и размер,
@@ -230,7 +242,12 @@ Non-empty text overrides the scene/look with your description. Long clips (up to
 81 frames continuing the motion. The «👁 Describe photo» button fills `prompt` from the photo with a local vision model
 Qwen3.5-9B (optional). The **«✨ Studio»** button in the node header edits the rendered clip **without re-rendering**:
 the latest render's frames stay in RAM, with before/after previews and a curtain, Clarity frame cards and polish
-(stabilisation, anti-flicker, RAFT motion judge, grading) → «Apply & save» writes an mp4 with audio in seconds.
+(stabilisation, anti-flicker, RAFT motion judge, grading) → watch the full draft → Apply & send → Save Video.
+
+**0.4.0:** Run creates a draft and holds all outputs until Studio approval, including older graphs and API runs.
+Reference colour (default 0.85; 0 disables it) corrects every block against the photo before passing the last
+frame to the next block. Experimental Expression refreshes CLIP Vision per block. With local OpenCV and
+`models/neron_face/yunet.onnx` it also enhances eye and mouth detail on the largest detected donor face.
 
 Measured on ComfyUI 0.49.3, RTX 5070 Ti 16 GB VRAM, 47 GB RAM, Windows, 81 frames at 480×848:
 
@@ -288,18 +305,18 @@ run again**.
   following frame until the next card; «✚ Card here» creates a card with the current values; a slider edits only the
   selected card, double-click resets it to inherit from the previous card; «↺ Neutral / ↺ Same as previous» resets the
   card; «🗑 Delete» (the first card cannot be deleted).
-- **Wall sidebar** — «💾 Apply & save» (prefix in `output`, `video/Neron_Studio` by default) re-polishes the whole clip
-  (across chunk seams of long clips) and writes mp4 h264+aac; «🎛 Presets» — built-in **look H3** and **Neutral (no
+- **Wall sidebar** — Apply & send processes the cached frames and runs downstream nodes.
+  Save Video sets the filename. «🎛 Presets» — built-in **look H3** and **Neutral (no
   polish)** plus your own (kept in this browser); **Clarity global polish** — frame stabilisation and strength,
   anti-flicker and strength, RAFT motion judge, skin protection, smooth card transitions; «🧹 Drop frames from RAM».
-- **Settings** (cards, globals, prefix) are stored in `properties.neron_animate_studio` and survive saving the workflow;
+- **Settings** (cards and globals) are stored in `properties.neron_animate_studio` and survive saving the workflow;
   after a page reload the strip/studio pick up the server's latest render.
 
 **Dependencies.** The polish core is `neron_clarity_studio` from the sibling **Neron H3 Full Pipeline** package
-(`processing`, `cards`, `relay`, `studio2`), if installed; without it the studio still browses frames and can «Save clip
-as is» (Clarity ✓/— is shown in the studio header). Previews and saving run on the server CPU/RAM.
+(`processing`, `cards`, `relay`, `studio2`), if installed; without it you can browse frames and send the original.
+New Studio settings start neutral. Pause the player and select Edit this frame to jump to that frame.
 
-**Measured (3 s, 72 frames, 480×848, RTX 5070 Ti 16 GB, ComfyUI 0.49.3):** Wan Animate 2 render 147 s; clip previews cold
+**Measured in 0.3 (3 s, 72 frames, 480×848, RTX 5070 Ti 16 GB, ComfyUI 0.49.3):** Wan Animate 2 render 147 s; clip previews cold
 5.3 s, warm (after edits) 0.9–1.1 s, without the RAFT judge 0.11 s; before/after frame 67–170 ms; Apply & save 2.5 s
 (polish 1.9 s, the rest is mp4 muxing) → `video/Neron_Studio_00001_.mp4`, 1.4 MB, h264 480×848 72 frames + aac 44 kHz
 stereo 2.99 s. Frame cache ≈ 335 MB RAM for 3 s at 480×848 (only the latest render is kept; it lives until ComfyUI
@@ -339,9 +356,9 @@ you can describe the photo by hand.
    (or from "start at second" in Expert).
 3. `prompt`: leave empty (scene and outfit as in the photo), or press «👁 Describe photo», or write your own;
    `pose_prompt`: what happens (dance, steps, gestures). `seconds`: clip length (up to 30 s); `size`: 480×848 default.
-4. Run → `video` → `SaveVideo`. Ready workflow: `workflows/Neron_Animate.json`.
-5. Not happy with the polish/colour? Don't re-render — open **«✨ Studio»**, tweak frames with cards and global Clarity
-   settings, compare before/after and press «💾 Apply & save» (mp4 in `output/video/Neron_Studio*`).
+4. Run → Studio. Compare full Before and After clips with audio in temporary MP4 previews. Use the wheel or
+   ± to zoom, drag to pan, or switch to fullscreen. Refresh After whenever edits change.
+5. Apply & send → `SaveVideo`. Closing Studio keeps the draft. Workflow: `workflows/Neron_Animate.json`.
 
 ### Models (Comfy-Org/Wan-Animate-2 on Hugging Face, not gated)
 
@@ -364,8 +381,9 @@ describe the background in words.
 Copy the `Neron_Animate` folder into `ComfyUI/custom_nodes/` and restart ComfyUI (needs the ComfyUI 0.49+ kernel with
 Wan Animate 2 nodes; no extra Python dependencies). The photo caption button additionally needs `llama-server` and
 Qwen3.5-9B + mmproj (see above); everything else works without them. Studio polish additionally needs the **Neron H3
-Full Pipeline** package (`neron_clarity_studio`) in `custom_nodes`; without it the studio browses frames and saves the
-clip as is.
+Full Pipeline** package (`neron_clarity_studio`) in `custom_nodes`; without it the studio browses frames and sends the original.
+
+- **v0.4.0:** reference colour correction per chunk, experimental expression guidance, drafts, frame zoom and full clip previews before graph approval.
 
 - **v0.3.4:** «🎞 Frames»: sliders are much more responsive — the frame first updates with fast grading (no
   stabilise/deflicker/RAFT), then full quality is recomputed in ~0.45 s; frame requests run one at a time and never

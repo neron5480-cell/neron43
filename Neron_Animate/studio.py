@@ -5,8 +5,7 @@
   • показывает превью кадров (до/после) и даёт править их карточками Clarity: яркость, насыщенность,
     света, кожа, резкость, контраст, детали, огранка — настройка с кадра N действует дальше;
   • глобально: стабилизация, антимерцание, защита кожи, судья по движению (RAFT), плавный переход;
-  • «Применить и сохранить» прогоняет всю последовательность и пишет mp4 в output — без запуска
-    Wan Animate 2 заново (обычно ≈ 5–20 с вместо минут).
+  • Полный просмотр создаёт временный MP4. Подтверждение передаёт кадры в граф без запуска Wan.
 
 Ядро полировки берётся из соседнего пакета neron-h3-full-pipeline (neron_clarity_studio), если он
 установлен; без него студия работает как лента кадров и генератор, полировка честно недоступна.
@@ -235,7 +234,7 @@ def put(node_id, frames, fps, audio=None):
     entry = {"token": token, "node": str(node_id if node_id is not None else ""), "frames": f, "n": n,
              "fps": float(fps) or 24.0, "w": w, "h": h, "audio": audio, "when": time.time(), "rev": 0,
              "pv_files": [], "fr_files": [], "thumbs": [], "default_cards": _default_state(cl),
-             "thumbs_tmp": []}
+            "thumbs_tmp": [], "movies": {}}
     # лента для панели ноды: 12 миниатюр, равномерно по ролику
     k = max(1, min(12, n))
     idxs = sorted({int(round(j * (n - 1) / (k - 1))) for j in range(k)}) if n > 1 else [0]
@@ -245,7 +244,7 @@ def put(node_id, frames, fps, audio=None):
         entry["thumbs"].append({"index": i, "seconds": round(i / entry["fps"], 2), "url": url})
     with _LOCK:
         for old in list(_CACHE.values()):
-            _del_files(old["pv_files"] + old["fr_files"] + old["thumbs_tmp"])
+            _del_files(old["pv_files"] + old["fr_files"] + old["thumbs_tmp"] + list(old["movies"].values()))
         _CACHE.clear()
         _CACHE[token] = entry
         _CUR[0] = token
@@ -371,6 +370,57 @@ def _save_video(frames, fps, audio, prefix):
     return {"file": rel, "subfolder": sub, "filename": fname, "url": url, "folder": os.path.dirname(path), "size_mb": size_mb}
 
 
+def _grade(e, cl, rows, params, smooth):
+    frames = e["frames"]
+    if cl is None:
+        return frames
+    out = torch.empty_like(frames)
+    chunk = int(cl["nodes"].CHUNK)
+    for lo in range(0, e["n"], chunk):
+        hi = min(e["n"], lo + chunk)
+        out[lo:hi] = cl["studio2"]._process(frames, lo, hi, params, rows, smooth, None, BOX)
+    return out.clamp_(0.0, 1.0)
+
+
+def movie(data):
+    """A temporary viewing copy; the graph always receives full-precision frames."""
+    from comfy_extras import nodes_video
+    with _LOCK:
+        e = _get(data["token"])
+        raw = bool(data.get("original"))
+        key = "original" if raw else "edited"
+        path = os.path.join(_temp_dir(), "neron_studio_" + uuid.uuid4().hex + ".mp4")
+        try:
+            frames = e["frames"] if raw else for_graph(e["node"], data)[0]
+            video = nodes_video.CreateVideo().execute(frames, e["fps"], e.get("audio")).args[0]
+            video.save_to(path, format=nodes_video.Types.VideoContainer.MP4, codec="auto", preset="ultrafast")
+        except Exception:
+            _del_files([path])
+            raise
+        if key in e["movies"]:
+            _del_files([e["movies"][key]])
+        e["movies"][key] = path
+        return {"ok": True, "url": "/view?type=temp&filename=" + os.path.basename(path)}
+
+
+def for_graph(node_id, data):
+    with _LOCK:
+        if not data.get("token"):
+            raise StudioError("Нет идентификатора ролика / Missing clip token")
+        e = _get(data["token"])
+        if str(e["node"]) != str(node_id):
+            raise StudioError("Ролик другой ноды / Clip belongs to another node")
+        cl = _clarity()
+        if data.get("clarity") and cl is None:
+            raise StudioError("Clarity недоступен / Clarity unavailable")
+        rows = _read_cards(cl, data)[1] if cl else None
+        p, smooth, _ = _read_params(data)
+        try:
+            return _grade(e, cl, rows, p, smooth), float(e["fps"]), e.get("audio")
+        finally:
+            _free_vram()
+
+
 def apply(data):
     with _LOCK:
         cl = _clarity()
@@ -400,12 +450,7 @@ def apply(data):
                 # без Clarity: сохраняем кадры как есть (лента кадров + звук донора)
                 saved = _save_video(frames, e["fps"], e.get("audio"), prefix)
             else:
-                out = torch.empty_like(frames)
-                ch = int(cl["nodes"].CHUNK)
-                for lo in range(0, n, ch):
-                    hi = min(n, lo + ch)
-                    out[lo:hi] = cl["studio2"]._process(frames, lo, hi, p, rows, smooth, None, BOX)
-                out.clamp_(0.0, 1.0)
+                out = _grade(e, cl, rows, p, smooth)
                 t_clar = time.time() - t0
                 saved = _save_video(out, e["fps"], e.get("audio"), prefix)
         finally:
@@ -458,7 +503,7 @@ def release(data):
             if _CUR[0] == t:
                 _CUR[0] = None
         if e is not None:
-            _del_files(e["pv_files"] + e["fr_files"] + e["thumbs_tmp"])
+            _del_files(e["pv_files"] + e["fr_files"] + e["thumbs_tmp"] + list(e["movies"].values()))
             e["frames"] = None
             _reset_relay(_clarity())
         return {"ok": True, "released": e is not None, "render": _meta(_CACHE[_CUR[0]]) if _CUR[0] in _CACHE else None}
@@ -511,6 +556,10 @@ def register_routes():
     @routes.post("/neron_animate/studio/frame")
     async def _st_frame(request):
         return await _call(frame, await _body(request))
+
+    @routes.post("/neron_animate/studio/movie")
+    async def _st_movie(request):
+        return await _call(movie, await _body(request))
 
     @routes.post("/neron_animate/studio/apply")
     async def _st_apply(request):

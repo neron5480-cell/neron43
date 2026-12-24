@@ -21,7 +21,7 @@ import time
 
 import torch
 
-from . import downloader
+from . import downloader, guidance
 
 log = logging.getLogger("Neron.Animate")
 TAG = "[Neron Animate]"
@@ -44,8 +44,7 @@ NEGATIVE_DEFAULT = ("色调艳丽，过曝，静态，细节模糊不清，字�
 # (vision-капшен Qwen3.5-9B, caption.py).
 PROMPT_DEFAULT = ""
 
-POSE_DEFAULT = ("A girl doing energetic street dance with rhythmic steps and dynamic arm gestures, "
-                "background stationary")
+POSE_DEFAULT = "Follow the driving video: body motion, head turns, gaze, blinking and lip movements."
 
 QUALITY_STANDARD = "🎯 Стандарт — 6 шагов + LoRA / 🎯 Standard — 6 steps + LoRA"
 QUALITY_DISTILL = "⚡ Дистилл — 10 шагов / ⚡ Distill — 10 steps"
@@ -224,7 +223,7 @@ def _trim_audio(audio, n_samples):
 
 def generate(photo, video, prompt, pose_prompt, seconds, size, quality, seed, width, height, steps, cfg, shift,
              pose_strength, pose_start, pose_end, ref_strength, skip_sec, keep_audio, negative,
-             cache_device, cache_dtype):
+             cache_device, cache_dtype, color_lock=.85, expression=True):
     """Возвращает (video, frames, fps, report_lines, audio) — audio = дорожка донора, приложенная к ролику."""
     t0 = time.time()
     if photo is None:
@@ -277,6 +276,9 @@ def generate(photo, video, prompt, pose_prompt, seconds, size, quality, seed, wi
                             f"EN: The driving video could not be read as frames.")
     if skip > 0 and not trimmed:
         frames = frames[int(round(skip * fps)):]
+        if keep_audio and audio is not None:
+            start_sample = round(skip * audio["sample_rate"])
+            audio = {**audio, "waveform": audio["waveform"][..., start_sample:]}
     n_src = int(frames.shape[0])
     wanted = frames_for(seconds, fps)
     total = min(wanted, n_src)
@@ -322,9 +324,26 @@ def generate(photo, video, prompt, pose_prompt, seconds, size, quality, seed, wi
         vae = _node("VAELoader", vae_name=found["vae"])[0]
         photo_f = photo[:1].float().detach()
         ref = cu.common_upscale(photo_f.movedim(-1, 1), w, h, "area", "center").movedim(1, -1).contiguous()
-        pose0 = cu.common_upscale(pose_frames[:1].float().movedim(-1, 1), w, h, "area", "center").movedim(1, -1).contiguous()
+        target = guidance.colour_stats(ref) if color_lock else None
+        detected = 0
+        detector = guidance.face_detector(w, h) if expression else None
+        if detector is not None:
+            driving = torch.empty((total, h, w, 3), dtype=torch.float32, device="cpu")
+            for i in range(0, total, 8):
+                batch = pose_frames[i:i+8, ..., :3].float().movedim(-1, 1)
+                driving[i:i+8].copy_(cu.common_upscale(batch, w, h, "area", "center").movedim(1, -1))
+            del batch
+            pose_frames = driving
+            del driving
+            detected = guidance.enhance_expression(pose_frames, detector)
+            del detector
         ref_vis = _node("CLIPVisionEncode", clip_vision=clip_vision, image=ref, crop="none")[0]
-        pose_vis = _node("CLIPVisionEncode", clip_vision=clip_vision, image=pose0, crop="none")[0]
+        pose_views = []
+        start = 0
+        for length in (lens if expression else lens[:1]):
+            pose0 = cu.common_upscale(pose_frames[start:start+1].float().movedim(-1, 1), w, h, "area", "center").movedim(1, -1).contiguous()
+            pose_views.append(_node("CLIPVisionEncode", clip_vision=clip_vision, image=pose0, crop="none")[0])
+            start += length - 1
         del pose0, photo_f, clip_vision
 
         sigmas = _node("BasicScheduler", model=model, scheduler="simple", steps=int(n_steps), denoise=1.0)[0]
@@ -344,7 +363,7 @@ def generate(photo, video, prompt, pose_prompt, seconds, size, quality, seed, wi
                       batch_size=1, video_frame_offset=int(off), pose_strength=float(pose_strength),
                       pose_start_percent=float(pose_start), pose_end_percent=float(pose_end),
                       reference_image_strength=float(ref_strength), reference_image=ref, pose_video=pose_frames,
-                      clip_vision_output=ref_vis, positive_pose=pose_cond, clip_vision_output_pose=pose_vis)
+                      clip_vision_output=ref_vis, positive_pose=pose_cond, clip_vision_output_pose=pose_views[ci if expression else 0])
             if prev is not None:
                 kw["continue_motion"] = prev
             positive, negative_c, latent, trim_latent, trim_image, _off_next = _node("WanAnimate2ToVideo", **kw)
@@ -371,9 +390,11 @@ def generate(photo, video, prompt, pose_prompt, seconds, size, quality, seed, wi
             take = min(int(seg.shape[0]), int(total) - filled)
             if take > 0:
                 out_frames[filled:filled + take].copy_(seg[:take].detach().to("cpu"))
+                if target is not None:
+                    guidance.match_reference(out_frames[filled:filled+take], target, float(color_lock), prev)
                 filled += take
             if ci + 1 < n_chunks:
-                prev = seg[-1:].detach().to("cpu").contiguous()
+                prev = out_frames[filled-1:filled].clone()
             del seg
             off = int(_off_next)   # как в шаблоне: выход video_frame_offset → вход следующего куска
             if ci + 1 < n_chunks:
@@ -381,7 +402,7 @@ def generate(photo, video, prompt, pose_prompt, seconds, size, quality, seed, wi
                     torch.cuda.empty_cache()
                 except Exception:
                     pass
-        del sigmas, sampler, pos, neg, pose_cond, ref, ref_vis, pose_vis, pose_frames, model, vae, prev
+        del sigmas, sampler, pos, neg, pose_cond, ref, ref_vis, pose_views, pose_frames, model, vae, prev
         if out_frames is None or filled < int(total):
             raise FriendlyError(f"{TAG} Не удалось собрать ролик: получилось {filled} кадров из {total}.\n\n"
                                 f"EN: Could not assemble the clip: got {filled} of {total} frames.")
@@ -413,6 +434,7 @@ def generate(photo, video, prompt, pose_prompt, seconds, size, quality, seed, wi
         chunks_txt = "один проход"
         seed_txt = f"сид {int(seed)}"
     report = [
+        f"Цвет по фото: {color_lock:.0%} · мимика: {'вкл' if expression else 'выкл'} · YuNet: {detected}/{total}",
         f"Wan Animate 2 · {mode_txt} · {w}×{h} · {total} кадров ({total / fps:.2f} с при {fps:.2f} к/с) · "
         f"{n_steps} шагов, cfg {float(cfg):g}, shift {float(shift):g}",
         f"Донор: {n_src} кадров" + (f" (пропуск {skip:g} с)" if skip else "") + f", взято {total} · {chunks_txt}; фото: "
