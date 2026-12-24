@@ -484,7 +484,7 @@ const HELP_RU = `🎬 Neron Animate — оживление фото на Wan Ani
 • ⚙ ЭКСПЕРТ: сид и 🎲; шаги (0 = авто: 6 / 10); cfg; shift; сила движения; окно движения pose_start / pose_end (доля шагов); сила привязки к фото; «начать с секунды» донора; звук донора в результат; негатив; кэш поз.
 • КЭШ ПОЗ — это память ветки движения: на 480×848/81 кадр в bf16 ≈ 12.5 ГБ, int8 вдвое меньше (≈ 6 ГБ). cpu + int8 — безопасно для 16 ГБ VRAM (проверено). gpu — быстрее, если влезает в видеопамять.
 • ГРАБЛИ: разный план фото и донора — персонаж «плывёт»; активная камера в доноре — лучше статичная; с пустым prompt фон и одежда берутся с фото (цвет/фасон деталей может чуть отличаться — это нормально); в тексте описывай фон словами, а не «как на фото»; на стыках кусков возможны мелкие различия мимики/деталей; больше пикселей или кусков — дольше и риск нехватки памяти.
-• ✨ СТУДИЯ — весь ролик до/после со звуком во временном просмотре. Колесо или ± — масштаб, 1:1 — исходный размер, перетаскивание — перемещение, Пробел — оригинал, Esc — назад. Выбери кадр и сдвинь ползунок. Каждый ползунок действует с этого кадра до следующей правки того же ползунка. «Сохранить видео» запускает выходы графа без повторной генерации. Новый запуск или перезапуск сервера сбрасывает ролик. Цвет по фото корректирует каждый блок перед продолжением. Мимика обновляет анализ движения и при наличии YuNet выделяет глаза и рот донора.
+• ✨ СТУДИЯ — весь ролик до/после со звуком во временном просмотре. Колесо или ± — масштаб, перетаскивание — перемещение, Пробел — оригинал, Esc — назад. «Плавно между правками» меняет значение на каждом кадре между двумя правками одного ползунка. Нажми ◇, чтобы закрепить начальное значение. Выключи плавность для смены сразу на выбранном кадре. «Сохранить видео» запускает выходы графа без повторной генерации. Новый запуск или перезапуск сервера сбрасывает ролик. Цвет по фото корректирует каждый блок перед продолжением. Мимика обновляет анализ движения и при наличии YuNet выделяет глаза и рот донора.
 • МОДЕЛИ: официальные файлы Comfy-Org/Wan-Animate-2 на Hugging Face (кнопка «📥 Модели»). Лицензия — на странице авторов модели.`;
 
 const HELP_EN = `🎬 Neron Animate — photo animation with Wan Animate 2 (ComfyUI 0.49+ kernel).
@@ -502,7 +502,7 @@ const HELP_EN = `🎬 Neron Animate — photo animation with Wan Animate 2 (Comf
 • ⚙ EXPERT: seed and 🎲; steps (0 = auto: 6 / 10); cfg; shift; pose strength; pose window pose_start / pose_end (share of steps); reference strength; "start at second" of the donor; mux the donor audio; negative prompt; pose cache.
 • POSE CACHE is the motion branch memory: at 480×848 / 81 frames it is ≈ 12.5 GB in bf16, int8 halves it (≈ 6 GB). cpu + int8 is safe for 16 GB VRAM (tested). gpu is faster if it fits.
 • GOTCHAS: different framing of photo and donor — the character drifts; moving camera in the donor — prefer static; with an empty prompt the background and outfit come from the photo (small colour/detail drift is normal); describe the background in words, not "like the photo"; chunk seams may show slight detail changes; more pixels or chunks — slower and risk of running out of memory.
-• ✨ STUDIO — preview the entire Before / After clip with audio. Wheel or ± to zoom, 1:1 for native size, drag to pan, Space for original, Esc to go back. Move a slider to edit from this frame until the next change to that same slider. Save video runs downstream nodes without re-rendering. A new run or restart drops the clip. Reference colour corrects each block. Expression refreshes motion guidance and enhances eyes and mouth with local YuNet when available.
+• ✨ STUDIO — preview the entire Before / After clip with audio. Wheel or ± to zoom, drag to pan, Space for original, Esc to go back. Blend between edits interpolates every frame between changes to the same slider. Pin the starting value with ◇. Switch blending off for a step change. Save video runs downstream nodes without re-rendering. A new run or restart drops the clip. Reference colour corrects each block. Expression refreshes motion guidance and enhances eyes and mouth with local YuNet when available.
 • MODELS: official Comfy-Org/Wan-Animate-2 files on Hugging Face (the «📥 Models» button). License — on the model authors' page.`;
 
 function showHelp() { ensureCss(); modalEl(getLang() === "en" ? HELP_EN : HELP_RU, true); }
@@ -1090,7 +1090,7 @@ const ST_PKEYS = [
 const ST_SHORT = { brightness: ["ярк", "bri"], saturation: ["нас", "sat"], highlights: ["света", "hi"], skin: ["кожа", "skin"],
                    sharpen: ["резк", "sharp"], contrast: ["контр", "contr"], details: ["дет", "det"], edge: ["огр", "edge"] };
 const ST_DEFG = { stabilize: true, stab_strength: 0.35, deflicker: true, deflick_strength: 0.5, skin_protect: 0.7,
-                  judge: true, smooth: false };
+                  judge: true, smooth: false, blend: true };
 const ST = {
     overlay: null, node: null, state: null, srv: null, render: null, clarity: true, tab: "scene", mode: "wall",
     frame: 0, split: 50, showBefore: false, preview: null, frameData: null,
@@ -1128,6 +1128,43 @@ function stGov(i, rows) {
     let k = -1;
     for (let j = 0; j < rows.length; j++) if (rows[j][0] <= i) k = j;
     return k;
+}
+// Clarity interpolates complete rows. Fill each slider's curve independently
+// so a sharpness edit in the middle of a brightness ramp cannot interrupt it.
+function stGradeKeys(cards, params, n) {
+    if (!params.blend) return { cards, params };
+    const keys = cards.filter(c => c.f < n);
+    const times = new Set(keys.map(c => c.f));
+    const tracks = [];
+    for (const [key] of ST_PKEYS) {
+        const points = keys.filter(c => c.p[key] != null);
+        if (!points.length) continue;
+        if (points[0].f > 0) times.add(points[0].f - 1);
+        tracks.push({ key, points, cursor: 0 });
+    }
+    const compiled = [...times].sort((a,b) => a-b).map(f => {
+        const p = { ...ST_NEUTRAL };
+        for (const track of tracks) {
+            const {key, points} = track;
+            if (f < points[0].f) continue;
+            while (points[track.cursor + 1]?.f <= f) track.cursor++;
+            const a = points[track.cursor], b = points[track.cursor + 1];
+            p[key] = b ? a.p[key] + (b.p[key] - a.p[key]) * ((f - a.f) / (b.f - a.f)) : a.p[key];
+        }
+        return {f, p};
+    });
+    return {cards: compiled, params: {...params, smooth: true}};
+}
+function stLookAt(i, rows, smooth) {
+    const k = stGov(i, rows);
+    if (k < 0) return { ...ST_NEUTRAL };
+    const [start, values] = rows[k], next = rows[k + 1];
+    const look = { ...values };
+    if (smooth && next && i > start) {
+        const t = (i - start) / (next[0] - start);
+        for (const key of Object.keys(look)) look[key] += (next[1][key] - values[key]) * t;
+    }
+    return look;
 }
 // Older versions saved all eight sliders together. Keep only the values that changed.
 function stIndependentCards(cards, params, n) {
@@ -1176,7 +1213,7 @@ function stLoadPresets() {
         const out = {};
         if (d && typeof d === "object") for (const name of Object.keys(d)) {
             const v = d[name];
-            if (v && Array.isArray(v.cards)) out[name] = { cards: stCardsNorm(v.cards), params: { ...ST_DEFG, ...(v.params || {}) } };
+            if (v && Array.isArray(v.cards)) out[name] = { cards: stCardsNorm(v.cards), params: { ...v.params } };
         }
         return out;
     } catch (_) { return {}; }
@@ -1207,7 +1244,7 @@ function stEnsureState(node, srv) {
         if (typeof ST_DEFG[k] === "boolean") out[k] = !!g[k];
         else out[k] = Number.isFinite(+g[k]) ? +g[k] : ST_DEFG[k];
     }
-    ST.state = { cards: stIndependentCards(cards, out, srv?.render?.n ?? 0), params: out };
+    ST.state = { cards: params?.blend != null ? cards : stIndependentCards(cards, out, srv?.render?.n ?? 0), params: out };
     ST.clarity = !!srv?.clarity;
     ST.srv = srv || null;
 }
@@ -1267,7 +1304,7 @@ async function stPreviewCurrentSession(request, seq) {
     const active = () => seq === ST.pvSeq && ST.mode === "wall" && !ST.pvDirty;
     for (const i of indices) {
         if (!active()) return null;
-        const key = JSON.stringify([request.params, rows[stGov(i, rows)][1]]);
+        const key = JSON.stringify([request.params, stLookAt(i, rows, request.params.smooth)]);
         if (cache.get(i)?.key !== key) {
             const r = await stPost("/neron_animate/studio/frame", {...request, i, fast:false});
             if (!active()) return null;
@@ -1297,7 +1334,7 @@ async function stRefreshPreview() {
     if (ST.mode === "wall" && ST.tab === "scene") stRenderTabBody();
     let ok = false;
     try {
-        const request = { token: ST.render.token, cards: ST.state.cards, params: ST.state.params };
+        const request = stRequest();
         const r = ST.render.preview_step ? await stPost("/neron_animate/studio/preview", request) :
             await stPreviewCurrentSession(request, seq);
         if (seq !== ST.pvSeq) return;
@@ -1374,15 +1411,15 @@ function stRenderScene(el) {
 function stRenderFrames(el) {
     const R = ST.render; if (!R) return;
     if (ST.clarity && ST.state) {
-        const rows = stRows(ST.state.cards);
+        const grade = stRequest();
+        const rows = stRows(grade.cards);
         const sum = mkEl("div", "na-st-cardsum");
         sum.append(setT(mkEl("div", "na-st-h"), ["Кадры с правками · нажми номер для перехода", "Edited frames · click a number to jump"]));
-        rows.forEach((r, k) => {
-            const f = r[0];
+        ST.state.cards.forEach(({f}) => {
             if (f >= R.n) return;
             const b = mkEl("button", "na-st-crow"); b.type = "button";
             const tag = setT(mkEl("span", "na-st-ctag"), [`#${f + 1} · ${stSec(f, stFps())} с`, `#${f + 1} · ${stSec(f, stFps())} s`]);
-            b.append(tag, mkEl("span", "na-st-cvals", stLookText(r[1])));
+            b.append(tag, mkEl("span", "na-st-cvals", stLookText(stLookAt(f, rows, grade.params.smooth))));
             b.onclick = () => stOpenFrame(f);
             sum.append(b);
         });
@@ -1482,7 +1519,7 @@ function stApplyPreset(p) {
     const pr = { ...ST_DEFG, ...(stDeep(p.params) || {}) };
     const out = {};
     for (const k of Object.keys(ST_DEFG)) out[k] = typeof ST_DEFG[k] === "boolean" ? !!pr[k] : (Number.isFinite(+pr[k]) ? +pr[k] : ST_DEFG[k]);
-    ST.state.cards = stIndependentCards(p.cards, out, ST.render.n);
+    ST.state.cards = p.params?.blend != null ? stDeep(p.cards) : stIndependentCards(p.cards, out, ST.render.n);
     ST.state.params = out;
     stAfterChange(true);
 }
@@ -1509,7 +1546,7 @@ function stRenderPresets() {
 function stChk(pair, key, hint) {
     const row = mkEl("label", "na-st-chk" + (ST.clarity ? "" : " off"));
     const inp = mkEl("input"); inp.type = "checkbox"; inp.checked = !!ST.state.params[key]; inp.disabled = !ST.clarity;
-    inp.onchange = () => { ST.state.params[key] = inp.checked; stAfterChange(false); };
+    inp.onchange = () => { ST.state.params[key] = inp.checked; stAfterChange(key === "blend"); };
     row.append(inp, setT(mkEl("span"), pair));
     if (hint) row.title = tr(hint);
     return row;
@@ -1557,6 +1594,8 @@ function stBuildSide() {
     const gbox = mkEl("div", "na-st-box");
     gbox.append(setT(mkEl("div", "na-st-h"), ["🎚 Полировка Clarity — глобально", "🎚 Clarity polish — global"]));
     if (!ST.clarity) gbox.append(setT(mkEl("div", "na-st-note"), ["Clarity не найден — глобальные настройки недоступны.", "Clarity not found — global settings are unavailable."]));
+    gbox.append(stChk(["Плавно между правками", "Blend between edits"], "blend",
+        ["Плавно менять каждый параметр между его правками, включая кадры между миниатюрами.", "Blend each slider independently, including frames between thumbnails."]));
     gbox.append(stChk(["Стабилизация кадра", "Frame stabilisation"], "stabilize"));
     gbox.append(stSld(["Сила стабилизации", "Stabilise strength"], "stab_strength", 0, 1, 0.01));
     gbox.append(stChk(["Антимерцание", "Anti-flicker"], "deflicker"));
@@ -1579,7 +1618,7 @@ function stBuildSide() {
     return side;
 }
 function stRequest() {
-    return {token: ST.render.token, cards: ST.state.cards, params: ST.state.params, clarity: ST.clarity};
+    return {token: ST.render.token, ...stGradeKeys(ST.state.cards, ST.state.params, ST.render.n), clarity: ST.clarity};
 }
 
 async function stWatchMovie(original, ending = false) {
@@ -1707,7 +1746,9 @@ async function stApplyAndSend() {
     if (seq !== ST.applySeq) {
         const saved = node.properties?.neron_animate_studio;
         const sent = JSON.parse(request);
-        if (node.__naLastRender?.token !== sent.token || JSON.stringify([saved?.cards,saved?.params]) !== JSON.stringify([sent.cards,sent.params])) return;
+        if (!saved || node.__naLastRender?.token !== sent.token) return;
+        const grade = stGradeKeys(saved.cards, saved.params, node.__naLastRender.n);
+        if (JSON.stringify(grade) !== JSON.stringify({cards:sent.cards, params:sent.params})) return;
         if (r) { node.__naApproved = {request,result:r}; node.__naSaved?.(r); }
         else node.__naDraft?.();
         if (node === ST.node && ST.render && JSON.stringify(stRequest()) === request) {
@@ -2084,7 +2125,7 @@ async function stRefreshFrame(fast = false) {
     const polish = ST.state.params.stabilize || ST.state.params.deflicker;
     let r = null, err = "";
     try {
-        r = await stPost("/neron_animate/studio/frame", { token: ST.render.token, i: want, cards: ST.state.cards, params: ST.state.params, fast: !!fast });
+        r = await stPost("/neron_animate/studio/frame", { ...stRequest(), i: want, fast: !!fast });
         if (seq === ST.frSeq && r.index === ST.frame) {
             // The server removes the previous JPEGs on the next request.
             await Promise.all([r.before, r.after].map(src => {
@@ -2191,7 +2232,9 @@ function stRenderCardPanel() {
     const rows = stRows(cards);
     const gov = stGov(frame, rows);
     let card = cards[gov]?.f === frame ? cards[gov] : null;
-    const eff = rows[gov][1];
+    const blend = ST.state.params.blend;
+    const grade = stGradeKeys(cards, ST.state.params, R.n);
+    const eff = stLookAt(frame, stRows(grade.cards), grade.params.smooth);
     ST.refs.look = eff;
     const jump = mkEl("label", "na-st-jump");
     const number = mkEl("input", "na-st-inp");
@@ -2205,7 +2248,11 @@ function stRenderCardPanel() {
     };
     number.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); number.blur(); } };
     jump.append(tr(["Кадр", "Frame"]), number, tr([`из ${R.n}`, `of ${R.n}`]));
-    box.append(jump, setT(mkEl("div", "na-st-note"), [
+    box.append(jump, stChk(["Плавно между правками", "Blend between edits"], "blend",
+        ["Для всего ролика. Каждый ползунок меняется независимо.", "Applies to the whole clip, independently for each slider."]),
+        setT(mkEl("div", "na-st-note"), blend ? [
+        "Задай значение на двух кадрах. Все кадры между ними изменятся плавно. ◇ закрепляет текущее значение без движения ползунка.",
+        "Set a value on two frames to blend every frame in between. ◇ pins the current value without moving the slider."] : [
         "Выбери кадр и двигай ползунок. Значение действует с этого кадра и дальше, пока ты снова не изменишь этот же ползунок.",
         "Pick a frame and move a slider. Its value applies from this frame forward until the next change to that slider."]));
     const chips = mkEl("div", "na-st-chips");
@@ -2213,7 +2260,7 @@ function stRenderCardPanel() {
     const status = mkEl("div", "na-st-note"); status.style.color = "#ffd693";
     const clear = setT(mkEl("button", "na-st-btn"), ["Убрать правки этого кадра", "Remove edits made here"]);
     clear.type = "button";
-    clear.title = tr(["Вернуть значения с предыдущего кадра. Более поздние правки останутся.", "Restore previous values and keep later edits."]);
+    clear.title = tr(["Убрать настройки только этой точки и пересчитать переходы.", "Remove this edit point and recalculate transitions."]);
     box.append(chips, status);
     function point(c) {
         const b = mkEl("button", "na-st-chip" + (c === card ? " on gov" : ""), `#${c.f + 1}`);
@@ -2236,7 +2283,8 @@ function stRenderCardPanel() {
     const lastFrame = frame === R.n - 1;
     const singleFrame = tr([`Только кадр ${frame + 1} (${Math.round(1000 / R.fps)} мс). Чтобы изменить концовку, перейди назад к началу изменения цвета.`,
         `Only frame ${frame + 1} (${Math.round(1000 / R.fps)} ms). Step back to where the color shift starts to edit the ending.`]);
-    status.textContent = lastFrame ? singleFrame : tr([`Правки с кадра ${frame + 1}. Предыдущие кадры сохранят свой вид.`, `Editing from frame ${frame + 1}. Earlier frames stay unchanged.`]);
+    status.textContent = blend ? tr(["Пример: задай яркость на кадрах 1 и 21. На кадре 11 будет среднее значение.", "Set brightness on frames 1 and 21. Frame 11 will have the midpoint value."]) :
+        lastFrame ? singleFrame : tr([`Правки с кадра ${frame + 1}. Предыдущие кадры сохранят свой вид.`, `Editing from frame ${frame + 1}. Earlier frames stay unchanged.`]);
     const tips = {
         brightness: ["Осветлить или затемнить кадр.", "Lighten or darken the frame."],
         saturation: ["Изменить насыщенность цвета. На нуле кадр чёрно-белый.", "Adjust color intensity. Zero gives a monochrome frame."],
@@ -2254,32 +2302,43 @@ function stRenderCardPanel() {
         inp.value = String(eff[key]); inp.setAttribute("aria-label", tr(pair));
         const v = mkEl("span", "na-st-sv", eff[key].toFixed(2));
         const undo = mkEl("button", "na-st-revert", "↶");
-        undo.type = "button"; undo.disabled = card?.p[key] == null;
-        undo.title = tr([`Убрать «${pair[0]}» на этом кадре и вернуть предыдущее значение`, `Remove ${pair[1]} here and resume the previous value`]);
-        undo.setAttribute("aria-label", undo.title);
-        undo.onclick = () => revert(key);
-        const next = cards.find(c => c.f > frame && c.p[key] != null);
+        undo.type = "button";
+        function updateButton() {
+            const pinned = card?.p[key] != null;
+            undo.disabled = !blend && !pinned;
+            undo.textContent = pinned || !blend ? "↶" : "◇";
+            undo.title = pinned ? tr([`Убрать правку «${pair[0]}» на этом кадре`, `Remove ${pair[1]} at this frame`]) :
+                tr([`Закрепить «${pair[0]}» на этом кадре`, `Pin ${pair[1]} at this frame`]);
+            undo.setAttribute("aria-label", undo.title);
+        }
+        updateButton();
+        undo.onclick = () => card?.p[key] != null ? revert(key) : setValue(eff[key]);
+        const prev = cards.findLast(c => c.f < frame && c.p[key] != null);
+        const next = cards.find(c => c.f > frame && c.f < R.n && c.p[key] != null);
         const last = Math.min(next?.f ?? R.n, R.n);
-        const scope = lastFrame ? singleFrame : tr([`${pair[0]}: с кадра ${frame + 1} по ${last} (${stSec(last - frame, R.fps)} с)`, `${pair[1]}: frames ${frame + 1} through ${last} (${stSec(last - frame, R.fps)} s)`]);
+        const path = [prev?.f, frame, next?.f].filter(f => f != null).map(f => f + 1).join(" → ");
+        const scope = blend && (prev || next) ? tr([`${pair[0]}: плавно ${path}`, `${pair[1]}: blend ${path}`]) :
+            lastFrame ? singleFrame : tr([`${pair[0]}: с кадра ${frame + 1} по ${last} (${stSec(last - frame, R.fps)} с)`, `${pair[1]}: frames ${frame + 1} through ${last} (${stSec(last - frame, R.fps)} s)`]);
         inp.title = `${lab.title} ${scope}`;
-        inp.oninput = () => {
+        inp.oninput = () => setValue(+inp.value);
+        function setValue(value) {
             if (frame !== ST.frame || cards !== ST.state.cards) return;
             if (!card) {
                 card = { f: frame, p: {} };
                 cards.splice(gov + 1, 0, card);
                 chips.insertBefore(point(card), chips.children[gov + 1] || null);
             }
-            card.p[key] = +inp.value;
+            card.p[key] = value;
             eff[key] = card.p[key];
             v.textContent = card.p[key].toFixed(2);
-            undo.disabled = false;
+            updateButton();
             status.textContent = scope;
             clear.disabled = false;
             if (ST.showBefore || ST.split === 100) {
                 ST.showBefore = false; ST.split = 0; stApplySplit();
             }
             stAfterChange(false);
-        };
+        }
         row.append(lab, inp, v, undo);
         box.append(row);
     }

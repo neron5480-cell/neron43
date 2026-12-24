@@ -86,9 +86,10 @@ English version: [English](#english).
   превью открывает этот кадр на весь экран.
 - **🎞 Кадры** — список правок и та же лента миниатюр. Нажми на номер или миниатюру, чтобы открыть кадр.
 - **Экран кадра** — «Показать целиком» возвращает весь кадр в окно. «Исходный размер» показывает его при 100%. В режиме «Сравнить до и после» потяни линию: слева оригинал, справа результат.
-  Введи номер кадра и нажми Enter или листай кадры стрелками. Каждый ползунок действует с выбранного кадра до следующего изменения этого же параметра. Яркость с кадра 1 сохранится, если на кадре 6 добавить резкость. ↶ убирает одну правку, «Убрать правки этого кадра» — все изменения, сделанные на этом кадре.
+  Введи номер кадра и нажми Enter или листай кадры стрелками. ↶ убирает одну правку, «Убрать правки этого кадра» — все изменения, сделанные на этом кадре.
+- **Плавно между правками** включено по умолчанию. На кадре 1 установи яркость 1,00 или нажми ◇ рядом с ползунком, чтобы закрепить текущее значение. На кадре 21 установи 1,20. Яркость изменится на каждом промежуточном кадре: на кадре 11 она будет 1,10. Резкость и другие параметры меняются независимо. Первая правка действует с выбранного кадра, последняя сохраняется до конца. Сними галочку, чтобы значения менялись сразу на кадрах правок.
   **Esc** → «Весь ролик · после» → «Сохранить видео». «Запомнить настройки» сохраняет только настройки в браузере.
-- **Проверить концовку** — последние четыре секунды с правками. Если цвет меняется, останови видео там, где это начинается, и нажми «Править этот кадр». Правка последнего кадра влияет только на него.
+- **Проверить концовку** — последние четыре секунды с правками. Останови видео там, где начинает меняться цвет, и закрепи насыщенность кнопкой ◇. Затем отрегулируй её на последнем кадре.
 - **Сайдбар стены:** «Сохранить видео» обрабатывает кадры из памяти и запускает подключённые выходы.
   Имя файла задаёт Save Video. «🎛 Пресеты» — встроенные
   **look H3** и **Нейтрально (без полировки)** плюс свои (хранятся в этом браузере); **глобальная полировка Clarity**:
@@ -297,9 +298,10 @@ run again**.
   preview to open that frame full screen.
 - **🎞 Frames** — edit summary and the same thumbnail strip. Click a frame number or thumbnail to open it.
 - **Frame screen** — Show full frame centers the image, Actual size shows 100%. Drag the divider to compare the original and the result.
-  Enter a frame number or step with the arrow keys. Each slider applies forward until its next change. Brightness set on frame 1 remains when you sharpen from frame 6. ↶ removes one slider edit.
+  Enter a frame number or step with the arrow keys. ↶ removes one slider edit.
+- **Blend between edits** is on by default. Pin brightness at 1.00 on frame 1 with ◇ and set it to 1.20 on frame 21. Every intervening frame is graded, reaching 1.10 at frame 11. Each slider is independent. The first edit starts on its own frame and the last value holds through the end. Turn blending off for step changes.
   **Esc** → Full clip · after → Save video. Remember settings stores a browser preset only.
-- **Review ending** plays the final four seconds with edits. Pause where the color starts to shift and click Edit this frame. Editing the last frame affects only that frame.
+- **Review ending** plays the final four seconds with edits. Pin saturation with ◇ where the shift begins, then adjust it on the last frame.
 - **Wall sidebar** — Save video processes the cached frames and runs downstream nodes.
   Save Video sets the filename. «🎛 Presets» — built-in **look H3** and **Neutral (no
   polish)** plus your own (kept in this browser); **Clarity global polish** — frame stabilisation and strength,
