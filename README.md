@@ -1,6 +1,6 @@
 # Neron Nodes for ComfyUI
 
-Здесь четыре проекта для ComfyUI:
+Здесь пять проектов для ComfyUI:
 
 | Проект | Что это | Где ставить |
 |---|---|---|
@@ -8,6 +8,7 @@
 | **Neron Animate** | Оживление фото по видео-донору на Wan Animate 2: одна нода, пустой `prompt` = сцена как на фото, длинные ролики до 30 с кусками, два режима (стандарт / дистилл), «👁 Опиши фото», цветокор по фото и мимика, черновик → «✨ Студия» (правка кадров, полировка Clarity и просмотр перед передачей в граф без перегенерации). | ComfyUI Manager → **Neron Animate** (Comfy Registry) или папка [`Neron_Animate`](Neron_Animate/) |
 | **Neron H3 Fast** | Лёгкое ядро MiniMax H3 для слабых ПК (8 ГБ VRAM / 32 ГБ RAM): промпт (+ кадр) → видео со звуком, 6–8 шагов, авто-докачка моделей, отдельная нода апскейла, оформление в стиле Clarity. | ComfyUI Manager → **Neron H3 Fast** (Comfy Registry) или папка [`Neron_H3_Fast`](Neron_H3_Fast/) |
 | **Neron Image — Krea 2** | Одна нода вместо двадцати: text-to-image до 2K на Krea 2 Turbo, правка фото (картинка → картинка) и опциональная подгонка под любой формат через Flux Fill, автопромптер, RU/EN, тема. | ComfyUI Manager → **Neron Image — Krea 2** (Comfy Registry) или папка [`ComfyUI-NeronImage`](ComfyUI-NeronImage/) |
+| **Neron Audio Studio** | Музыкальная студия прямо в ComfyUI: барабаны, пианино, сэмплер, «Студия» со сборкой трека, Видео-сэмплер с переходами, Пульт (эквалайзер, эхо, видео под музыку, Видео ×24), DJ-пульт, «Поле» (склейка до 24 роликов и дорожки со звуком), тема и RU/EN. Всё слушается на нодах без Queue. | ComfyUI Manager → **Neron Audio Studio** (Comfy Registry) или папка [`Neron_Audio_Studio`](Neron_Audio_Studio/) |
 
 ---
 
@@ -91,6 +92,21 @@ Neron_H3_Full_Pipeline/
 - Установка: **ComfyUI Manager** → **Neron Animate** (Comfy Registry) или скопировать папку [`Neron_Animate`](Neron_Animate/) в `ComfyUI/custom_nodes/`.
 - Рабочий процесс: [`Neron_Animate/workflows/Neron_Animate.json`](Neron_Animate/workflows/Neron_Animate.json) (LoadImage + LoadVideo + Neron Animate + SaveVideo + памятка).
 - Модели Wan Animate 2 (≈ 24 ГБ на режим) докачиваются из ноды; подробности, замеры и ограничения — в [`Neron_Animate/README.md`](Neron_Animate/README.md).
+
+---
+
+## 5. Neron Audio Studio — студия и монтаж в ComfyUI
+
+Студия для музыки и клипов: всё собирается и слушается прямо на нодах, кнопка Queue не нужна. Один пакет, встроенная тема и RU/EN.
+
+- **Барабаны, пианино, сэмплер, «Студия»** — бит, мелодия и трек целиком: пианоролл, секвенсор, эффекты (эхо, реверб, задержка, хорус), сборка в WAV.
+- **Пульт (Neron Mixer)** — сердце студии: каналы с громкостью, балансом, LOW/MID/HIGH, ревербом и комнатой; видео под музыку, «ПО ДЛИНЕ ВИДЕО», сохранение готового mp4.
+- **Видео ×24 → Пульт** — до 24 роликов подряд, точная склейка по кадрам; **Видео-сэмплер** между ними — переходы, резы и перестановка.
+- **Neron Field / Поле** — общее поле в духе Playlist FL Studio: склейка до 24 роликов по кадрам и до 8 дорожек со звуком в одном окне.
+- **DJ-пульт** — две деки, кроссфейдер, синхронизация темпа, лупы и запись сведения; плюс генераторы звука, танцор и танцевальный клип.
+- **🎨 Тема студии (NeronAudioTheme)** — цвета, роли нод, свечение, готовые темы, генератор темы из цвета или картинки; RU/EN-переключатель в панели темы.
+- **Установка:** **ComfyUI Manager** → **Neron Audio Studio** (Comfy Registry) или скопировать папку [`Neron_Audio_Studio`](Neron_Audio_Studio/) в `ComfyUI/custom_nodes/` и перезапустить ComfyUI.
+- Рабочий процесс: [`Neron_Audio_Studio/workflow/Neron_Audio_Studio_v2.0.json`](Neron_Audio_Studio/workflow/Neron_Audio_Studio_v2.0.json). Подробности и рецепты — в [`Neron_Audio_Studio/README.md`](Neron_Audio_Studio/README.md).
 
 ---
 
