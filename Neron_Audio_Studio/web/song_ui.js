@@ -109,6 +109,13 @@ function injectStyles() {
 .nsg-help{font-size:11px;line-height:1.5;color:var(--nt-text,#cfd2d8);background:var(--nt-input,#23252b);
   border:1px solid var(--nt-line,#33363e);border-radius:6px;padding:8px 10px;display:none;user-select:text}
 .nsg-help b{color:var(--nt-bright,#ffd166)}
+.nsg-mode{display:inline-flex;border-radius:11px;overflow:hidden;border:1px solid var(--nt-line2,#3a3d46);flex:none}
+.nsg-mode button{height:22px;padding:0 8px;border:none;background:var(--nt-input,#23252b);color:var(--nt-muted,#9aa0ae);
+  font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:inherit}
+.nsg-mode button:hover{color:var(--nt-text,#cfd2d8)}
+.nsg-mode button.on{background:#7c5cd6;color:#fff}
+.nsg-btn.nsg-big{height:40px;line-height:40px;font-size:14px;padding:0 18px;flex:1;border-radius:8px}
+.nsg-hint{font-size:11px;color:var(--nt-muted2,#9aa0ae);line-height:1.4}
 `;
     document.head.appendChild(s);
 }
@@ -126,8 +133,9 @@ function setupSongUI(node) {
         } catch (e) { return {}; }
     };
     const DEFAULTS = { idea: "", style: "auto", mood: "auto", vocalLang: "en", instrumental: false,
-        duration: DUR_DEF, title: "", caption: "", lyrics: "" };
+        duration: DUR_DEF, title: "", caption: "", lyrics: "", simple: true };
     const S = Object.assign({}, DEFAULTS, readStore().state || {});
+    S.simple = S.simple !== false;
     S.duration = Math.max(DUR_MIN, Math.min(DUR_MAX, Math.round((Number(S.duration) || DUR_DEF) / 5) * 5));
     if (S.vocalLang !== "ru") S.vocalLang = "en";
     if (!STYLES.some((x) => x[0] === S.style)) S.style = "auto";
@@ -159,6 +167,16 @@ function setupSongUI(node) {
     top.appendChild(aceChip);
     top.appendChild(llmChip);
     top.appendChild(el("span", "nsg-sp"));
+    const modeSeg = el("span", "nsg-mode");
+    const modeSimple = el("button", "", "🙂 " + T("ПРОСТО", "SIMPLE"));
+    const modeExpert = el("button", "", "⚙ " + T("ПОДРОБНО", "DETAILED"));
+    modeSimple.title = T("Одна кнопка: опишите идею — слова придумает директор, споёт ACE. Поля для правки скрыты.",
+        "One button: describe the idea — the director writes the words and ACE sings. Editing fields are hidden.");
+    modeExpert.title = T("Все поля видны: название, описание звука, текст песни — можно править руками.",
+        "All fields are visible: title, sound description, lyrics — edit them by hand.");
+    modeSeg.appendChild(modeSimple);
+    modeSeg.appendChild(modeExpert);
+    top.appendChild(modeSeg);
     const helpBtn = el("button", "nsg-btn", "📖");
     helpBtn.style.background = "#4a4e5a";
     helpBtn.style.height = "24px";
@@ -169,7 +187,7 @@ function setupSongUI(node) {
     body.appendChild(top);
 
     const help = el("div", "nsg-help");
-    help.innerHTML = LANG.cur === "en"
+    const HELP_FULL = LANG.cur === "en"
         ? ("<b>4 steps.</b><br>"
             + "<b>1.</b> Describe your idea in your own words (or press a preset chip) and press <b>✨ Write lyrics</b>: "
             + "the LLM director writes the title, the sound description and the words. No LLM — simple templates are used.<br>"
@@ -190,6 +208,18 @@ function setupSongUI(node) {
             + "<b>4.</b> <b>🎛 Открыть в студии</b> — рядом появится загрузчик с песней и подключится к Пульту: "
             + "жмите ▶ на Пульте. Или подключите выход <b>sounds</b> к Студии / Пульту и нажмите Queue.<br>"
             + "Модель: <b>ace_music_v1_flash_int8_convrot.safetensors</b> (~6.9 ГБ) в <b>models/checkpoints</b>.");
+    const HELP_SIMPLE = LANG.cur === "en"
+        ? ("<b>It is simple.</b><br>"
+            + "Write what the song is about (or press a preset chip) and press <b>🎵 Create song</b>: the director invents the words, "
+            + "ACE Music v1 Flash sings them. Did not like it — <b>🔁 Another take</b>. Liked it — <b>🎛 Open in Studio</b>.<br>"
+            + "Want to edit the words or the sound description yourself? Switch to <b>⚙ Detailed</b> on top.<br>"
+            + "Model: <b>ace_music_v1_flash_int8_convrot.safetensors</b> (~6.9 GB) in <b>models/checkpoints</b>.")
+        : ("<b>Всё просто.</b><br>"
+            + "Напишите, о чём песня (или нажмите пресет), и нажмите <b>🎵 Создать песню</b>: слова придумает музыкальный директор, "
+            + "а ACE Music v1 Flash споёт. Не понравилось — <b>🔁 Ещё дубль</b>. Понравилось — <b>🎛 Открыть в студии</b>.<br>"
+            + "Хотите сами поправить слова или описание звука? Переключите <b>⚙ Подробно</b> в шапке.<br>"
+            + "Модель: <b>ace_music_v1_flash_int8_convrot.safetensors</b> (~6.9 ГБ) в <b>models/checkpoints</b>.");
+    help.innerHTML = S.simple ? HELP_SIMPLE : HELP_FULL;
     body.appendChild(help);
     helpBtn.addEventListener("click", () => {
         help.style.display = help.style.display === "block" ? "none" : "block";
@@ -203,7 +233,7 @@ function setupSongUI(node) {
         if (!stW) return;
         const o = readStore();
         o.state = { idea: S.idea, style: S.style, mood: S.mood, vocalLang: S.vocalLang, instrumental: !!S.instrumental,
-            duration: S.duration, title: S.title, caption: S.caption, lyrics: S.lyrics };
+            duration: S.duration, title: S.title, caption: S.caption, lyrics: S.lyrics, simple: !!S.simple };
         if (last) {
             o.last_file = { name: last.name, subfolder: last.subfolder || "", type: last.type || "output" };
             o.last_title = lastInfo.title || "";
@@ -258,22 +288,20 @@ function setupSongUI(node) {
         s.addEventListener("wheel", (e) => e.stopPropagation());
         return s;
     };
-    const ctl1 = el("div", "nsg-row");
-    ctl1.appendChild(el("span", "nsg-lbl", T("СТИЛЬ", "STYLE")));
+    const styleRow = el("div", "nsg-row");
+    styleRow.appendChild(el("span", "nsg-lbl", T("СТИЛЬ", "STYLE")));
     const styleSel = mkSel(STYLES, S.style);
     styleSel.addEventListener("change", () => { S.style = styleSel.value; save(); });
-    ctl1.appendChild(styleSel);
-    ctl1.appendChild(el("span", "nsg-lbl", T("НАСТРОЕНИЕ", "MOOD")));
+    styleRow.appendChild(styleSel);
+    styleRow.appendChild(el("span", "nsg-lbl", T("НАСТРОЕНИЕ", "MOOD")));
     const moodSel = mkSel(MOODS, S.mood);
     moodSel.addEventListener("change", () => { S.mood = moodSel.value; save(); });
-    ctl1.appendChild(moodSel);
-    ctl1.appendChild(el("span", "nsg-lbl", T("ВОКАЛ", "VOCALS")));
+    styleRow.appendChild(moodSel);
+    body.appendChild(styleRow);
     const langSel = mkSel([["en", "🇬🇧 English", "🇬🇧 English"], ["ru", "🇷🇺 Русский", "🇷🇺 Русский"]], S.vocalLang);
     langSel.title = T("Язык, на котором поёт певец (не зависит от языка интерфейса). English — основной, русский поддерживается.",
         "The language the singer sings in (independent of the interface language). English is primary, Russian is supported.");
     langSel.addEventListener("change", () => { S.vocalLang = langSel.value; save(); });
-    ctl1.appendChild(langSel);
-    body.appendChild(ctl1);
 
     const ctl2 = el("div", "nsg-row");
     const vocSeg = el("span", "nsg-seg");
@@ -284,6 +312,8 @@ function setupSongUI(node) {
     vocSeg.appendChild(vocOn);
     vocSeg.appendChild(vocOff);
     ctl2.appendChild(vocSeg);
+    ctl2.appendChild(el("span", "nsg-lbl", T("ПОЁТ", "SINGING IN")));
+    ctl2.appendChild(langSel);
     ctl2.appendChild(el("span", "nsg-sp"));
     ctl2.appendChild(el("span", "nsg-lbl", T("ДЛИТЕЛЬНОСТЬ", "LENGTH")));
     const durRng = el("input", "nsg-rng");
@@ -326,6 +356,9 @@ function setupSongUI(node) {
         T("Остановить генерацию", "Stop the generation"));
     btnStop.style.visibility = "hidden";
     body.appendChild(acts);
+    const simpleNote = el("div", "nsg-hint", T("Нажмите одну кнопку — директор придумает слова, ACE споёт. Хотите править слова и описание звука — переключите «⚙ Подробно» в шапке.",
+        "Press one button — the director writes the words, ACE sings. To edit lyrics and the sound description, switch to “⚙ Detailed” on top."));
+    body.appendChild(simpleNote);
 
     // ---------- 4. поля песни ----------
 
@@ -416,12 +449,29 @@ function setupSongUI(node) {
             "Length of the sound description plus lyrics (the ACE limit is about 4000 characters)");
     }
 
+    function applyLayout() {
+        const sm = !!S.simple, inst = !!S.instrumental;
+        styleRow.style.display = sm ? "none" : "flex";
+        titleRow.style.display = sm ? "none" : "flex";
+        capBox.style.display = sm ? "none" : "flex";
+        lyrBox.style.display = (sm || inst) ? "none" : "flex";
+        instNote.style.display = (inst && !sm) ? "block" : "none";
+        simpleNote.style.display = sm ? "block" : "none";
+        btnIdea.style.display = sm ? "none" : "";
+        btnAgain.style.display = (sm && !last) ? "none" : "";
+        btnGo.classList.toggle("nsg-big", sm);
+        modeSimple.classList.toggle("on", sm);
+        modeExpert.classList.toggle("on", !sm);
+        help.innerHTML = sm ? HELP_SIMPLE : HELP_FULL;
+        paintInfo();
+        fit();
+    }
+
     function paintVocal() {
         vocOn.classList.toggle("on", !S.instrumental);
         vocOff.classList.toggle("on", !!S.instrumental);
-        lyrBox.style.display = S.instrumental ? "none" : "flex";
-        instNote.style.display = S.instrumental ? "block" : "none";
         updateCounts();
+        applyLayout();
     }
 
     function syncFields() {
@@ -438,6 +488,7 @@ function setupSongUI(node) {
     }
 
     function showResult() {
+        btnAgain.style.display = (S.simple && !last) ? "none" : "";
         if (!last) { resBox.style.display = "none"; return; }
         resBox.style.display = "flex";
         const q = `filename=${encodeURIComponent(last.name)}&subfolder=${encodeURIComponent(last.subfolder || "")}`
@@ -469,14 +520,18 @@ function setupSongUI(node) {
     // ---------- сведения о модели и LLM ----------
 
     function paintInfo() {
+        const sm = !!S.simple;
+        llmChip.style.display = sm ? "none" : "";
         if (!info) {
             aceChip.textContent = "ACE: ?";
             aceChip.className = "nsg-chip bad";
+            aceChip.style.display = "";
             llmChip.textContent = "LLM: ?";
             llmChip.className = "nsg-chip warn";
             return;
         }
         const ace = info.ace || {};
+        aceChip.style.display = (sm && ace.ready) ? "none" : "";
         aceChip.textContent = "ACE: " + (ace.ready ? T("готово", "ready")
             : (ace.missing_nodes && ace.missing_nodes.length ? T("нужны ноды ACE", "ACE nodes missing") : T("нет модели", "no model")));
         aceChip.className = "nsg-chip " + (ace.ready ? "ok" : "bad");
@@ -506,8 +561,13 @@ function setupSongUI(node) {
 
     // ---------- «Придумать текст» (LLM-директор или шаблон) ----------
 
+    function directSig() { return JSON.stringify([S.idea, S.style, S.mood, S.vocalLang, !!S.instrumental]); }
+    function drafted() { return !!(S.caption.trim() && (S.instrumental || S.lyrics.trim())); }
+    // после загрузки сохранённые слова считаются уже придуманными: «Ещё дубль» не зовёт директора заново
+    let directDone = drafted() ? directSig() : "";
+
     async function writeLyrics() {
-        if (busy || busyDirect) return;
+        if (busy || busyDirect) return false;
         setDirect(true);
         const llmReady = !!(info && info.llm && info.llm.ready);
         setStatus(llmReady
@@ -520,11 +580,12 @@ function setupSongUI(node) {
                     instrumental: S.instrumental, duration: S.duration }),
             });
             const d = await r.json();
-            if (!alive) return;
+            if (!alive) return false;
             if (!d.ok) throw new Error(d.error || ("HTTP " + r.status));
             S.title = d.title || S.title;
             S.caption = d.caption || "";
             S.lyrics = S.instrumental ? "" : (d.lyrics || "");
+            directDone = directSig();
             syncFields();
             save();
             if (d.source === "llm") {
@@ -533,11 +594,31 @@ function setupSongUI(node) {
                 setStatus(T("Текст по шаблону (LLM недоступен: " + (d.note || "—") + "). Можно править вручную и создавать песню.",
                     "Template lyrics (LLM unavailable: " + (d.note || "—") + "). You can edit them by hand and create the song."));
             }
+            return true;
         } catch (e) {
             if (alive) setStatus(T("Ошибка: ", "Error: ") + (e && e.message ? e.message : e), true);
+            return false;
         } finally {
             setDirect(false);
         }
+    }
+
+    // простой режим: одна кнопка — сначала слова (если их нет или идея поменялась), потом песня
+    async function oneClick() {
+        if (busy || busyDirect) return;
+        const need = !S.caption.trim() || (!S.instrumental && !S.lyrics.trim()) || directDone !== directSig();
+        if (need) {
+            const ok = await writeLyrics();
+            if (!ok || !alive) return;
+        }
+        if (!alive || busy || busyDirect) return;
+        createSong();
+    }
+
+    function setSimple(v) {
+        S.simple = !!v;
+        save();
+        applyLayout();
     }
 
     // ---------- запуск ACE Music Flash через /prompt ----------
@@ -801,9 +882,11 @@ function setupSongUI(node) {
 
     vocOn.addEventListener("click", () => { if (S.instrumental) { S.instrumental = false; paintVocal(); save(); fit(); } });
     vocOff.addEventListener("click", () => { if (!S.instrumental) { S.instrumental = true; paintVocal(); save(); fit(); } });
+    modeSimple.addEventListener("click", () => setSimple(true));
+    modeExpert.addEventListener("click", () => setSimple(false));
     btnIdea.addEventListener("click", writeLyrics);
-    btnGo.addEventListener("click", createSong);
-    btnAgain.addEventListener("click", createSong);
+    btnGo.addEventListener("click", () => { if (S.simple) oneClick(); else createSong(); });
+    btnAgain.addEventListener("click", () => { if (S.simple) oneClick(); else createSong(); });
     btnStop.addEventListener("click", stopSong);
     btnOpen.addEventListener("click", openInStudio);
     capEl.addEventListener("input", () => { S.caption = capEl.value; updateCounts(); save(); });
@@ -827,8 +910,10 @@ function setupSongUI(node) {
         if (S.vocalLang !== "ru") S.vocalLang = "en";
         if (!STYLES.some((x) => x[0] === S.style)) S.style = "auto";
         if (!MOODS.some((x) => x[0] === S.mood)) S.mood = "auto";
+        S.simple = S.simple !== false;
         S.instrumental = !!S.instrumental;
         ["idea", "title", "caption", "lyrics"].forEach((k) => { S[k] = String(S[k] || ""); });
+        directDone = drafted() ? directSig() : "";
         last = st.last_file && typeof st.last_file === "object" && st.last_file.name ? st.last_file : null;
         lastInfo = { title: st.last_title || "", seed: st.last_seed ?? null,
             duration: Number(st.last_duration) || 0, source: st.last_source || "" };
