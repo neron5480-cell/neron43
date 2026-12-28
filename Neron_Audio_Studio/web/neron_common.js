@@ -1,5 +1,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+// Язык интерфейса один на всю студию — тот же, что у ноды темы (ключ neron-theme-lang). / One studio UI language, shared with the theme node.
+import { LANG, T, setLang } from "./nts_core.js";
 
 // ============================================================================
 //  Общие детали для всех нод Neron: панель проектов (СОХРАНИТЬ / ОТКРЫТЬ / НОВЫЙ)
@@ -32,8 +34,85 @@ function injectCommonStyles() {
 .nc-btn:hover{filter:brightness(1.18)}
 .nc-check{display:flex;align-items:center;gap:3px;font-size:10px;font-weight:700;color:var(--nt-muted2,#9aa0ae);white-space:nowrap;
   cursor:pointer;flex:none}
+.nl-seg{display:inline-flex;border-radius:7px;overflow:hidden;border:1px solid var(--nt-line2,#3a3d46);flex:none;vertical-align:middle}
+.nl-seg button{height:24px;padding:0 8px;border:none;background:var(--nt-input,#17181c);color:var(--nt-muted,#9aa0ae);font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;
+  font-family:"Segoe UI",Arial,sans-serif;line-height:24px}
+.nl-seg button:hover{color:var(--nt-text,#cfd2d8)}
+.nl-seg button.on{background:var(--nt-bright,#ffd166);color:#111}
 `;
     document.head.appendChild(s);
+}
+
+// ============================================================================
+//  Язык интерфейса RU / EN
+//  langSwitcher() — маленький переключатель RU | EN для шапки панели.
+//  relocalize(node, setup) — пересобирает панель ноды при смене языка:
+//  убирает старую панель (dispose + виджет) и зовёт setup(node) заново.
+// ============================================================================
+function langSwitcher() {
+    injectCommonStyles();
+    const seg = el("span", "nl-seg");
+    seg.title = T("Язык интерфейса студии", "Studio interface language");
+    for (const [code, label] of [["ru", "RU"], ["en", "EN"]]) {
+        const b = el("button", LANG.cur === code ? "on" : "", label);
+        b.title = code === "ru" ? "Русский" : "English";
+        b.addEventListener("pointerdown", (e) => e.stopPropagation());
+        b.addEventListener("click", (e) => { e.stopPropagation(); setLang(code); });
+        seg.appendChild(b);
+    }
+    return seg;
+}
+
+const DISPOSE_KEYS = ["neronDispose", "neronDJDispose", "neronDisposeDancer", "neronClipDispose", "neronDisposeVideo"];
+
+function relocalize(node, setup) {
+    let added = [];
+    let disposeKey = null;
+    const disposeOld = () => {
+        const k = disposeKey || DISPOSE_KEYS.find((x) => typeof node[x] === "function");
+        if (!k || typeof node[k] !== "function") return;
+        try { node[k](); } catch (e) { console.warn("[Neron] dispose:", e); }
+    };
+    const build = () => {
+        const before = new Set(node.widgets || []);
+        for (const k of DISPOSE_KEYS) { try { delete node[k]; } catch (e) { node[k] = undefined; } }
+        disposeKey = null;
+        setup(node);
+        disposeKey = DISPOSE_KEYS.find((x) => typeof node[x] === "function") || null;
+        if (disposeKey) {
+            const orig = node[disposeKey];
+            node[disposeKey] = () => {
+                LANG.listeners.delete(onLang);
+                delete node.__neronLangWrap;
+                return orig();
+            };
+            node.__neronLangWrap = disposeKey;
+        }
+        return (node.widgets || []).filter((w) => !before.has(w));
+    };
+    const onLang = () => {
+        // нода ещё не на холсте или уже собирается — слушатель не теряем / not on the canvas or busy yet: keep listening
+        if (!node.graph || node.__nlBusy) return;
+        node.__nlBusy = true;
+        try {
+            const size = node.size ? [node.size[0], node.size[1]] : null;
+            disposeOld();
+            for (const w of added) {
+                try {
+                    if (node.removeWidget) node.removeWidget(w);
+                    else { const i = (node.widgets || []).indexOf(w); if (i >= 0) node.widgets.splice(i, 1); }
+                } catch (e) { /* ок */ }
+                try { if (w.element && w.element.remove) w.element.remove(); } catch (e) { /* ок */ }
+            }
+            added = build();
+            try { if (size && node.setSize) node.setSize(size); } catch (e) { /* ок */ }
+            try { if (node.setDirtyCanvas) node.setDirtyCanvas(true, true); } catch (e) { /* ок */ }
+        } finally {
+            node.__nlBusy = false;
+        }
+    };
+    try { added = build(); } catch (e) { console.error("[Neron] setup:", e); }
+    LANG.listeners.add(onLang);
 }
 
 // opts: { kind, getData(), setData(data), onNew(), setStatus(text, isError), extra (необязательно: элемент справа) }
@@ -42,12 +121,12 @@ function createProjectBar(opts) {
     const { kind, getData, setData, onNew, setStatus, extra } = opts;
 
     const root = el("div", "nc-proj");
-    root.appendChild(el("span", "nc-lbl", "ПРОЕКТ"));
+    root.appendChild(el("span", "nc-lbl", T("ПРОЕКТ", "PROJECT")));
 
     const nameIn = el("input", "nc-in");
     nameIn.type = "text";
-    nameIn.placeholder = "название проекта";
-    nameIn.title = "Название, под которым сохранится проект";
+    nameIn.placeholder = T("название проекта", "project name");
+    nameIn.title = T("Название, под которым сохранится проект", "The name the project is saved under");
     nameIn.addEventListener("keydown", (e) => {
         e.stopPropagation();
         if (e.key === "Enter") saveBtn.click();
@@ -55,7 +134,7 @@ function createProjectBar(opts) {
     root.appendChild(nameIn);
 
     const sel = el("select", "nc-sel");
-    sel.title = "Ранее сохранённые проекты";
+    sel.title = T("Ранее сохранённые проекты", "Previously saved projects");
     root.appendChild(sel);
 
     function mk(text, color, title) {
@@ -64,9 +143,9 @@ function createProjectBar(opts) {
         if (title) b.title = title;
         return b;
     }
-    const saveBtn = mk("СОХРАНИТЬ", "#3b6fb6", "Сохранить проект в файл (output/Neron_Projects)");
-    const openBtn = mk("ОТКРЫТЬ", "#4a4e5a", "Открыть проект, выбранный в списке");
-    const newBtn = mk("НОВЫЙ", "#7a3b3b", "Начать с чистого листа (нажать дважды)");
+    const saveBtn = mk(T("СОХРАНИТЬ", "SAVE"), "#3b6fb6", T("Сохранить проект в файл (output/Neron_Projects)", "Save the project to a file (output/Neron_Projects)"));
+    const openBtn = mk(T("ОТКРЫТЬ", "OPEN"), "#4a4e5a", T("Открыть проект, выбранный в списке", "Open the project selected in the list"));
+    const newBtn = mk(T("НОВЫЙ", "NEW"), "#7a3b3b", T("Начать с чистого листа (нажать дважды)", "Start from scratch (click twice)"));
     root.appendChild(saveBtn);
     root.appendChild(openBtn);
     root.appendChild(newBtn);
@@ -83,7 +162,7 @@ function createProjectBar(opts) {
             names = [];
         }
         sel.innerHTML = "";
-        const first = el("option", "", names.length ? `- сохранённые (${names.length}) -` : "- пока пусто -");
+        const first = el("option", "", names.length ? T(`- сохранённые (${names.length}) -`, `- saved (${names.length}) -`) : T("- пока пусто -", "- empty so far -"));
         first.value = "";
         sel.appendChild(first);
         for (const n of names) {
@@ -101,7 +180,7 @@ function createProjectBar(opts) {
     saveBtn.addEventListener("click", async () => {
         const name = nameIn.value.trim() || sel.value;
         if (!name) {
-            setStatus("Введите название проекта и нажмите СОХРАНИТЬ", true);
+            setStatus(T("Введите название проекта и нажмите СОХРАНИТЬ", "Type a project name and press SAVE"), true);
             nameIn.focus();
             return;
         }
@@ -113,52 +192,52 @@ function createProjectBar(opts) {
             });
             const d = await res.json();
             if (!d.ok) {
-                setStatus("Не удалось сохранить проект: " + d.error, true);
+                setStatus(T("Не удалось сохранить проект: ", "Could not save the project: ") + d.error, true);
                 return;
             }
             nameIn.value = d.name;
             await refresh(d.name);
-            setStatus(`Проект «${d.name}» сохранён: ${d.path}`, false);
+            setStatus(T(`Проект «${d.name}» сохранён: ${d.path}`, `Project "${d.name}" saved: ${d.path}`), false);
         } catch (e) {
-            setStatus("Ошибка сохранения проекта: " + e, true);
+            setStatus(T("Ошибка сохранения проекта: ", "Project save error: ") + e, true);
         }
     });
 
     openBtn.addEventListener("click", async () => {
         const name = sel.value || nameIn.value.trim();
         if (!name) {
-            setStatus("Выберите проект в списке и нажмите ОТКРЫТЬ", true);
+            setStatus(T("Выберите проект в списке и нажмите ОТКРЫТЬ", "Pick a project in the list and press OPEN"), true);
             return;
         }
         try {
             const res = await api.fetchApi(`/neron/project_load?kind=${encodeURIComponent(kind)}&name=${encodeURIComponent(name)}&t=${Date.now()}`);
             const d = await res.json();
             if (!d.ok) {
-                setStatus("Не удалось открыть проект: " + d.error, true);
+                setStatus(T("Не удалось открыть проект: ", "Could not open the project: ") + d.error, true);
                 return;
             }
             setData(d.data || {});
             nameIn.value = d.name;
-            setStatus(`Проект «${d.name}» открыт`, false);
+            setStatus(T(`Проект «${d.name}» открыт`, `Project "${d.name}" opened`), false);
         } catch (e) {
-            setStatus("Ошибка открытия проекта: " + e, true);
+            setStatus(T("Ошибка открытия проекта: ", "Project open error: ") + e, true);
         }
     });
 
     let armed = null;
     newBtn.addEventListener("click", () => {
         if (!armed) {
-            newBtn.textContent = "ТОЧНО?";
-            armed = setTimeout(() => { armed = null; newBtn.textContent = "НОВЫЙ"; }, 2000);
+            newBtn.textContent = T("ТОЧНО?", "SURE?");
+            armed = setTimeout(() => { armed = null; newBtn.textContent = T("НОВЫЙ", "NEW"); }, 2000);
             return;
         }
         clearTimeout(armed);
         armed = null;
-        newBtn.textContent = "НОВЫЙ";
+        newBtn.textContent = T("НОВЫЙ", "NEW");
         nameIn.value = "";
         sel.value = "";
         onNew();
-        setStatus("Новый пустой проект", false);
+        setStatus(T("Новый пустой проект", "New empty project"), false);
     });
 
     refresh();
@@ -238,7 +317,7 @@ function makeUserSized(node, domWidget, root, opts) {
         const r = menu0 ? menu0.apply(this, arguments) : undefined;
         if (manual() && Array.isArray(options)) {
             options.push(null, {
-                content: "↕ Авто-размер / Auto size",
+                content: T("↕ Авто-размер", "↕ Auto size"),
                 callback: () => { node.properties.neron_manual_size = false; fit(); },
             });
         }
@@ -340,12 +419,13 @@ function meterTap(ctx, nodeOut) {
 // ============================================================================
 //  Эхо и ручки — общие для Пульта и Студии
 // ----------------------------------------------------------------------------
-const T = (ru, en) => `${ru} / ${en}`;
 
 // ---------- эхо: отклик помещения (тот же шум, что в fx.py) ----------
 const ROOMS = { room: [0.9, 0.008], hall: [2.2, 0.02], cathedral: [4.5, 0.035] };
 const ROOM_ORDER = ["room", "hall", "cathedral"];
 const ROOM_NAME = { room: ["КОМН", "ROOM"], hall: ["ЗАЛ", "HALL"], cathedral: ["СОБОР", "CHURCH"] };
+// подпись комнаты на текущем языке интерфейса / room label in the current UI language
+const roomName = (r) => { const p = ROOM_NAME[r] || ROOM_NAME.hall; return T(p[0], p[1]); };
 function mulberry32(a) {
     return function () {
         a |= 0; a = (a + 0x6D2B79F5) | 0;
@@ -465,5 +545,5 @@ function neronTap(ctx, nodeOut) {
     } catch (e) { /* не страшно */ }
 }
 
-export { neronTap, el, createProjectBar, makeUserSized, peakOf, meterStep, drawMeter, meterTap, ROOMS, ROOM_ORDER, ROOM_NAME, roomImpulse, makeKnob };
+export { neronTap, el, createProjectBar, makeUserSized, peakOf, meterStep, drawMeter, meterTap, ROOMS, ROOM_ORDER, ROOM_NAME, roomName, roomImpulse, makeKnob, LANG, T, setLang, langSwitcher, relocalize };
 

@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, makeUserSized, peakOf, meterStep, drawMeter, meterTap, ROOMS, ROOM_ORDER, ROOM_NAME, roomImpulse, makeKnob } from "./neron_common.js";
+import { neronTap, makeUserSized, peakOf, meterStep, drawMeter, meterTap, ROOMS, ROOM_ORDER, roomName, roomImpulse, makeKnob, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Studio / Студия
@@ -30,7 +30,6 @@ const PRESETS = [
     ["radio", "Старое радио", "Old radio", [-12, -12, -8, -2, 2, 4, 4, 0, -8, -12]],
 ];
 const GROUP = { drums: "🥁", piano: "🎹", sound: "🎵", sampler: "🎛" };
-const T = (ru, en) => `${ru} / ${en}`;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 function el(tag, cls, text) {
@@ -103,7 +102,7 @@ function sourcesOf(o) {
     if (cls === "NeronSampler" && typeof o.neronCube === "function") {
         const st = o.neronCube();
         if (st.bypass) return st.items.slice(0, MAX_CH).map(fileSrc);
-        return st.spec ? [{ name: "Сэмплер / Sampler", group: "sampler", spec: st.spec }] : [];
+        return st.spec ? [{ name: T("Сэмплер", "Sampler"), group: "sampler", spec: st.spec }] : [];
     }
     return [];
 }
@@ -227,7 +226,7 @@ function setupStudio(node) {
     const root = el("div", "nst-root");
     outer.appendChild(root);
     const bar = el("div", "nst-bar");
-    const bypBtn = el("button", "nst-btn nst-byp", "⏭ ПРОПУСТИТЬ / BYPASS");
+    const bypBtn = el("button", "nst-btn nst-byp", T("⏭ ПРОПУСТИТЬ", "⏭ BYPASS"));
     bypBtn.title = T("Нажата: всё идёт в Пульт как было. Отжата: Пульт слышит Студию одним каналом", "On: everything goes to the Pult as it was. Off: the Pult hears the Studio as one channel");
     const playBtn = el("button", "nst-btn", "▶ PLAY");
     playBtn.style.background = "#3fa34d";
@@ -242,22 +241,22 @@ function setupStudio(node) {
     mm.title = T("Общий уровень L/R", "Master level L/R");
     const status = el("div", "nst-status");
     const helpBtn = el("button", "nst-btn sm", "📖");
-    [bypBtn, playBtn, stopBtn, mLbl, master, mm, status, helpBtn].forEach((x) => bar.appendChild(x));
+    [bypBtn, playBtn, stopBtn, mLbl, master, mm, status, langSwitcher(), helpBtn].forEach((x) => bar.appendChild(x));
     root.appendChild(bar);
     const help = el("div", "nst-help");
-    help.innerHTML =
-        "<b>RU:</b> Студия стоит между «Музыкой» (или «Звук ×8», сэмплером) и Пультом. Каждая дорожка — свой канал: ▶ (слушать только её), M, S, громкость, баланс, "
-        + "<b>НИЗ / СЕР / ВЕРХ</b>, <b>ЭХО</b> + помещение (клик — комната / зал / собор), ↺ — сброс. "
-        + "Внизу <b>ОБЩИЙ ЭКВАЛАЙЗЕР</b> на 10 полос: тяните точки вверх-вниз (колёсико — точнее, двойной клик — в ноль), справа готовые настройки; "
-        + "<b>ВКЛ / ВЫКЛ</b> — сравнить «с ним / без него». Цветная заливка — живой спектр звука. "
-        + "<b>🧱 ПОЛЕ</b>: клик по полосе дорожки — блок (тянуть — двигать, край — длина, двойной клик / Delete — убрать, Ctrl+D — копия следом, Ctrl+Z — отменить); "
-        + "клик по линейке — откуда играть; колёсико — масштаб. Пустое поле — всё по кругу; есть блоки — Пульт слышит собранный трек. ⊞ — все дорожки разом. "
-        + "<b>⏭ ПРОПУСТИТЬ</b> — всё идёт в Пульт как было; отжата — Пульт слышит Студию одним каналом.<br>"
-        + "<b>EN:</b> The Studio sits between Music (or Sound ×8, the sampler) and the Pult. Every track is its own channel: ▶ (listen alone), M, S, volume, pan, "
-        + "<b>LOW / MID / HIGH</b>, <b>REVERB</b> + room, ↺ resets. Below — a 10-band <b>MASTER EQ</b>: drag the points up/down (wheel — fine, double-click — zero), "
-        + "presets on the right, <b>ON / OFF</b> to compare. The colour fill is the live spectrum. "
-        + "<b>🧱 ARRANGE</b>: click a track lane to put a block (drag to move, edge — length, double-click / Delete — remove, Ctrl+D — copy after, Ctrl+Z — undo); "
-        + "click the ruler to set where to play from. An empty field loops everything; with blocks the Pult hears the arranged track. <b>⏭ BYPASS</b> — everything goes to the Pult as it was.";
+    help.innerHTML = LANG.cur === "en"
+        ? ("<b>HOW TO USE:</b> The Studio sits between Music (or Sound ×8, the sampler) and the Pult. Every track is its own channel: ▶ (listen alone), M, S, volume, pan, "
+            + "<b>LOW / MID / HIGH</b>, <b>REVERB</b> + room, ↺ resets. Below — a 10-band <b>MASTER EQ</b>: drag the points up/down (wheel — fine, double-click — zero), "
+            + "presets on the right, <b>ON / OFF</b> to compare. The colour fill is the live spectrum. "
+            + "<b>🧱 ARRANGE</b>: click a track lane to put a block (drag to move, edge — length, double-click / Delete — remove, Ctrl+D — copy after, Ctrl+Z — undo); "
+            + "click the ruler to set where to play from. An empty field loops everything; with blocks the Pult hears the arranged track. <b>⏭ BYPASS</b> — everything goes to the Pult as it was.")
+        : ("<b>КАК ПОЛЬЗОВАТЬСЯ:</b> Студия стоит между «Музыкой» (или «Звук ×8», сэмплером) и Пультом. Каждая дорожка — свой канал: ▶ (слушать только её), M, S, громкость, баланс, "
+            + "<b>НИЗ / СЕР / ВЕРХ</b>, <b>ЭХО</b> + помещение (клик — комната / зал / собор), ↺ — сброс. "
+            + "Внизу <b>ОБЩИЙ ЭКВАЛАЙЗЕР</b> на 10 полос: тяните точки вверх-вниз (колёсико — точнее, двойной клик — в ноль), справа готовые настройки; "
+            + "<b>ВКЛ / ВЫКЛ</b> — сравнить «с ним / без него». Цветная заливка — живой спектр звука. "
+            + "<b>🧱 ПОЛЕ</b>: клик по полосе дорожки — блок (тянуть — двигать, край — длина, двойной клик / Delete — убрать, Ctrl+D — копия следом, Ctrl+Z — отменить); "
+            + "клик по линейке — откуда играть; колёсико — масштаб. Пустое поле — всё по кругу; есть блоки — Пульт слышит собранный трек. ⊞ — все дорожки разом. "
+            + "<b>⏭ ПРОПУСТИТЬ</b> — всё идёт в Пульт как было; отжата — Пульт слышит Студию одним каналом.");
     root.appendChild(help);
     const list = el("div", "nst-list");
     root.appendChild(list);
@@ -265,7 +264,7 @@ function setupStudio(node) {
     // ---------- 🧱 поле сборки ----------
     const FR = 18, LANE = 34, FHEAD = 120;
     const fhead = el("div", "nst-eqhead");
-    fhead.appendChild(el("b", "", "🧱 ПОЛЕ / ARRANGE"));
+    fhead.appendChild(el("b", "", "🧱 " + T("ПОЛЕ", "ARRANGE")));
     const fFill = el("button", "nst-btn sm", "⊞ " + T("ВСЕ ДОРОЖКИ", "ALL TRACKS"));
     fFill.title = T("Поставить каждую дорожку блоком с 1-го такта", "Put every track as a block from bar 1");
     const fDup = el("button", "nst-btn sm", "⧉");
@@ -289,7 +288,7 @@ function setupStudio(node) {
     const frefocus = () => setTimeout(() => { if (!disposed) fkeys.focus({ preventScroll: true }); }, 0);
 
     const eqHead = el("div", "nst-eqhead");
-    eqHead.appendChild(el("b", "", "🎚 ОБЩИЙ ЭКВАЛАЙЗЕР / MASTER EQ"));
+    eqHead.appendChild(el("b", "", "🎚 " + T("ОБЩИЙ ЭКВАЛАЙЗЕР", "MASTER EQ")));
     const eqOn = el("button", "nst-btn sm", "");
     eqOn.title = T("Сравнить: с эквалайзером / без него", "Compare: with the EQ / without it");
     const presetSel = el("select", "nst-sel");
@@ -547,16 +546,16 @@ function setupStudio(node) {
                     onChange: (x) => { st[key] = x; applyCh(c.key); showReset(); }, onEnd: save });
                 fx.appendChild(knobs[key]);
             };
-            band("low", "НИЗ", T("НИЗ — бас, 200 Гц", "LOW — bass, 200 Hz"));
-            band("mid", "СЕР", T("СЕРЕДИНА, 1 кГц", "MID, 1 kHz"));
-            band("high", "ВЕРХ", T("ВЕРХ — блеск, 4 кГц", "HIGH — brightness, 4 kHz"));
+            band("low", T("НИЗ", "LOW"), T("НИЗ — бас, 200 Гц", "LOW — bass, 200 Hz"));
+            band("mid", T("СЕР", "MID"), T("СЕРЕДИНА, 1 кГц", "MID, 1 kHz"));
+            band("high", T("ВЕРХ", "HIGH"), T("ВЕРХ — блеск, 4 кГц", "HIGH — brightness, 4 kHz"));
             const roomBtn = el("button", "nm-room");
             const showRoom = () => {
-                roomBtn.textContent = ROOM_NAME[st.room][0];
+                roomBtn.textContent = roomName(st.room);
                 roomBtn.classList.toggle("on", st.rev > 0.005);
-                roomBtn.title = T("Где звучит эхо: комната → зал → собор", "Where the echo sounds: room → hall → cathedral") + "\n" + ROOM_NAME[st.room].join(" / ");
+                roomBtn.title = T("Где звучит эхо: комната → зал → собор (клик — сменить)", "Where the echo sounds: room → hall → cathedral (click to change)");
             };
-            knobs.rev = makeKnob({ label: "ЭХО", title: T("ЭХО — сколько", "REVERB — amount"), min: 0, max: 1, def: 0, step: 0.01, wheel: 0.05, color: "#b197fc", value: st.rev,
+            knobs.rev = makeKnob({ label: T("ЭХО", "REVERB"), title: T("ЭХО — сколько", "REVERB — amount"), min: 0, max: 1, def: 0, step: 0.01, wheel: 0.05, color: "#b197fc", value: st.rev,
                 fmt: (x) => Math.round(x * 100) + "%", onChange: (x) => { st.rev = x; applyCh(c.key); showRoom(); showReset(); }, onEnd: save });
             fx.appendChild(knobs.rev);
             roomBtn.addEventListener("click", () => {
@@ -1052,7 +1051,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupStudio(this);
+            relocalize(this, setupStudio);
             return r;
         };
         const onConfigure = nodeType.prototype.onConfigure;

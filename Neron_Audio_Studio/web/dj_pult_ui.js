@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { el, makeUserSized, makeKnob, peakOf, meterStep, drawMeter, meterTap, neronTap } from "./neron_common.js";
+import { el, makeUserSized, makeKnob, peakOf, meterStep, drawMeter, meterTap, neronTap, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron DJ Пульт / DJ Controller
@@ -12,7 +12,6 @@ import { el, makeUserSized, makeKnob, peakOf, meterStep, drawMeter, meterTap, ne
 //      no Queue needed. ⏺ REC records what you hear; on Queue it goes out.
 // ============================================================================
 
-const T = (ru, en) => `${ru} / ${en}`;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const COL = { a: "#ff9f43", b: "#54a0ff", acc: "#b388ff", rec: "#e5484d", loop: "#1dd1a1", cue: "#feca57" };
 const PAD_COLORS = ["#ff6b81", "#feca57", "#1dd1a1", "#48dbfb", "#a29bfe", "#ff9f43", "#54a0ff", "#ee5253"];
@@ -132,6 +131,10 @@ function injectStyles() {
 .ndj-out{font-size:10px;line-height:1.4;color:var(--nt-muted2,#9aa0ae);background:var(--nt-well,#101216);border-radius:6px;padding:6px 7px;display:flex;gap:6px;align-items:flex-start}
 .ndj-out span{flex:1;min-width:0}
 .ndj-out button{flex:none;height:18px;border:none;border-radius:4px;background:#4a2a2e;color:#ffb3b6;font-size:10px;font-weight:800;cursor:pointer}
+.ndj-link{font-size:10px;line-height:1.45;color:var(--nt-muted2,#9aa0ae);background:var(--nt-well,#101216);border-radius:6px;padding:5px 8px}
+.ndj-link b{color:#ffd166}
+.ndj-modehint{font-size:9px;line-height:1.35;color:var(--nt-muted,#8b90a0);min-height:12px}
+.ndj-hint{font-size:9px;line-height:1.35;color:var(--nt-muted,#8b90a0);text-align:center}
 .ndj-sel{height:20px;background:var(--nt-input,#23252b);color:var(--nt-text,#cfd2d8);border:1px solid var(--nt-line,#33363e);border-radius:4px;font-size:10px;outline:none}
 .ndj-status{font-size:10px;color:var(--nt-muted,#8b90a0);min-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ndj-status.err{color:#ff8f93}
@@ -736,7 +739,7 @@ function setupDJ(node) {
     }
     function padLabel(i) {
         if (padBufs[i]) return padNames[i] || `#${i + 1}`;
-        return SYNTH[i].ru + "\n" + SYNTH[i].en;
+        return T(SYNTH[i].ru, SYNTH[i].en);
     }
     async function hitSample(i) {
         if (ctx.state !== "running") ctx.resume();
@@ -771,37 +774,71 @@ function setupDJ(node) {
     const helpBtn = el("button", "ndj-btn", "📖");
     helpBtn.title = T("Помощь", "Help");
     head.appendChild(xBtn);
+    head.appendChild(langSwitcher());
     head.appendChild(helpBtn);
     wrap.appendChild(head);
 
+    // Связь с центральным Пультом: DJ-пульт — отдельная нода, его выход audio идёт в Пульт (вход audio_N) или в схему
+    // Link to the central Pult: the DJ controller is a separate node; its audio output goes to the Pult (audio_N) or to the workflow
+    const linkRow = el("div", "ndj-link");
+    wrap.appendChild(linkRow);
+    function mixerTarget() {
+        const out = node.outputs && node.outputs[0];
+        const g = node.graph;
+        if (!out || !g) return null;
+        for (const id of (out.links || [])) {
+            const l = g.links instanceof Map ? g.links.get(id) : (g.links || {})[id];
+            if (!l) continue;
+            const t = g.getNodeById ? g.getNodeById(l.target_id) : null;
+            if (t && (t.comfyClass || t.type) === "NeronMixer") {
+                const slot = (t.inputs || []).find((x) => x.link === id);
+                return { node: t, slot: slot ? slot.name : "" };
+            }
+        }
+        return null;
+    }
+    function paintLink() {
+        const tg = mixerTarget();
+        const html = tg
+            ? `<b>${T("Связь с Пультом:", "Link to the Pult:")}</b> ` + T(
+                `выход audio → центральный Пульт, вход ${tg.slot || "audio"} (${tg.node.title || "Neron Mixer"}): звук DJ-пульта стал одним из каналов Пульта — там своя громкость, эквалайзер, эхо и сведение в файл`,
+                `audio output → the central Pult, input ${tg.slot || "audio"} (${tg.node.title || "Neron Mixer"}): the DJ sound is one channel of the Pult — with its own volume, EQ, reverb and saving`)
+            : `<b>${T("Связь с Пультом:", "Link to the Pult:")}</b> ` + T(
+                "DJ-пульт — отдельная нода. Подключите его выход <b>audio</b> к центральному Пульту (Neron Mixer, вход <b>audio_N</b>) — тогда сет сведётся вместе с барабанами, пианино и «Музыкой»; без Пульта звук идёт прямо в схему",
+                "The DJ controller is a separate node. Wire its <b>audio</b> output into the central Pult (Neron Mixer, input <b>audio_N</b>) — then the set is mixed with drums, piano and Music; without the Pult the sound goes straight to the workflow");
+        if (linkRow.__html !== html) { linkRow.__html = html; linkRow.innerHTML = html; }
+    }
+
     const help = el("div", "ndj-help");
-    help.innerHTML =
-        "<b>RU:</b> Подключите треки проводами к <b>deck_a</b> и <b>deck_b</b> (Load Audio, Neron Audio Loader, Drum Machine, «Музыка»…). "
-        + "Трек сразу появится на деке. Если источник необычный (например, AI-музыка), нажмите Queue один раз — трек подтянется. "
-        + "<b>▶</b> играть / пауза. <b>CUE</b>: на паузе ставит точку старта, во время игры возвращает к ней. "
-        + "<b>SYNC</b> подгоняет темп и удары этой деки под другую. Ползунок у джога — темп (вверх быстрее; меняет и высоту, как винил). "
-        + "<b>Джог</b>: на паузе крутите — ищете место, во время игры — чуть подгоняете ускорением или торможением. "
-        + "<b>Пэды</b> (3 режима, кнопки над пэдами): "
-        + "<b>ТОЧКИ</b> — закладки в треке, звуков тут нет. Цифры 1–8 = пустые ячейки. Нажмите пустой пэд во время игры — он запомнит место и покажет время; потом нажатие — прыжок туда; правый клик — стереть. "
-        + "<b>ЗВУКИ</b> — бочка, снейр, хлопок, хэты, гудок, лазер, сирена. <b>Свои звуки:</b> нода «Звук ×8» (до 8 файлов) → провод в <b>pad_sounds</b>: звук 1 на пэд 1, звук 2 на пэд 2… "
-        + "Один Load Audio → <b>pad_sounds</b> займёт пэд 1. Пэд берёт первые 30 с звука. "
-        + "<b>ПЕТЛЯ</b> — повтор 1/4…32 удара, нажмите ещё раз — выход (нужен найденный темп). "
-        + "Посередине: <b>ФИЛЬТР</b> (влево — глуше, вправо — тоньше), громкость каналов и <b>кроссфейдер</b> A ↔ B. "
-        + "<b>⏺ ЗАПИСЬ</b> пишет всё, что вы слышите. Потом Queue — запись выходит на <b>audio</b> (и лежит в output/Neron_DJ). "
-        + "Без записи на выход идёт <b>авто-переход</b>: трек A, в конце плавно перетекает в B.<br>"
-        + "<b>EN:</b> Wire tracks to <b>deck_a</b> and <b>deck_b</b> (Load Audio, Neron Audio Loader, Drum Machine, Music…). "
-        + "The track shows up on the deck right away. For unusual sources (e.g. AI music) press Queue once and it loads. "
-        + "<b>▶</b> play / pause. <b>CUE</b>: when paused it sets the start point, while playing it jumps back to it. "
-        + "<b>SYNC</b> matches this deck's tempo and beats to the other deck. The slider by the jog is tempo (up = faster; changes pitch too, like vinyl). "
-        + "<b>Jog</b>: paused — spin to find a spot; playing — nudge faster or slower. "
-        + "<b>Pads</b> (3 modes, buttons above the pads): "
-        + "<b>CUES</b> — bookmarks in the track, no sounds here. Numbers 1–8 = empty slots. Press an empty pad while playing — it remembers the spot and shows the time; then pressing it jumps there; right-click clears. "
-        + "<b>SAMPLES</b> — kick, snare, clap, hats, horn, laser, siren. <b>Your own sounds:</b> a Sound ×8 node (up to 8 files) → wire to <b>pad_sounds</b>: sound 1 on pad 1, sound 2 on pad 2… "
-        + "One Load Audio → <b>pad_sounds</b> fills pad 1. A pad uses the first 30 s of a sound. "
-        + "<b>LOOP</b> — repeat 1/4…32 beats, press again to exit (needs a detected tempo). "
-        + "Center: <b>FILTER</b> (left — muffled, right — thin), channel volume and the <b>crossfader</b> A ↔ B. "
-        + "<b>⏺ REC</b> records everything you hear. Then Queue — the recording goes out on <b>audio</b> (and is saved in output/Neron_DJ). "
-        + "With no recording the output is an <b>auto transition</b>: track A blending into B at its end.";
+    help.innerHTML = LANG.cur === "en"
+        ? ("<b>HOW TO USE:</b> Wire tracks to <b>deck_a</b> and <b>deck_b</b> (Load Audio, Neron Audio Loader, Drum Machine, Music…). "
+            + "The track shows up on the deck right away. For unusual sources (e.g. AI music) press Queue once and it loads. "
+            + "<b>▶</b> play / pause. <b>CUE</b>: when paused it sets the start point, while playing it jumps back to it. "
+            + "<b>SYNC</b> matches this deck's tempo and beats to the other deck. The slider by the jog is tempo (up = faster; changes pitch too, like vinyl). "
+            + "<b>Jog</b>: paused — spin to find a spot; playing — nudge faster or slower. "
+            + "<b>Pads</b> (3 modes, buttons above the pads): "
+            + "<b>CUES</b> — bookmarks in the track, no sounds here. Numbers 1–8 = empty slots. Press an empty pad while playing — it remembers the spot and shows the time; then pressing it jumps there; right-click clears. "
+            + "<b>SAMPLES</b> — kick, snare, clap, hats, horn, laser, siren. <b>Your own sounds:</b> a Sound ×8 node (up to 8 files) → wire to <b>pad_sounds</b>: sound 1 on pad 1, sound 2 on pad 2… "
+            + "One Load Audio → <b>pad_sounds</b> fills pad 1. A pad uses the first 30 s of a sound. "
+            + "<b>LOOP</b> — repeat 1/4…32 beats, press again to exit (needs a detected tempo). "
+            + "Center: <b>FILTER</b> (left — muffled, right — thin), channel volume and the <b>crossfader</b> A ↔ B. "
+            + "<b>⏺ REC</b> records everything you hear. Then Queue — the recording goes out on <b>audio</b> (and is saved in output/Neron_DJ). "
+            + "With no recording the output is an <b>auto transition</b>: track A blending into B at its end. "
+            + "<b>LINK TO THE PULT:</b> the DJ controller is a separate node. Wire its <b>audio</b> output into the central Pult (Neron Mixer, <b>audio_N</b>) — the DJ set becomes one channel of the Pult with its own volume, EQ, reverb and saving.")
+        : ("<b>КАК ПОЛЬЗОВАТЬСЯ:</b> Подключите треки проводами к <b>deck_a</b> и <b>deck_b</b> (Load Audio, Neron Audio Loader, Drum Machine, «Музыка»…). "
+            + "Трек сразу появится на деке. Если источник необычный (например, AI-музыка), нажмите Queue один раз — трек подтянется. "
+            + "<b>▶</b> играть / пауза. <b>CUE</b>: на паузе ставит точку старта, во время игры возвращает к ней. "
+            + "<b>SYNC</b> подгоняет темп и удары этой деки под другую. Ползунок у джога — темп (вверх быстрее; меняет и высоту, как винил). "
+            + "<b>Джог</b>: на паузе крутите — ищете место, во время игры — чуть подгоняете ускорением или торможением. "
+            + "<b>Пэды</b> (3 режима, кнопки над пэдами): "
+            + "<b>ТОЧКИ</b> — закладки в треке, звуков тут нет. Цифры 1–8 = пустые ячейки. Нажмите пустой пэд во время игры — он запомнит место и покажет время; потом нажатие — прыжок туда; правый клик — стереть. "
+            + "<b>ЗВУКИ</b> — бочка, снейр, хлопок, хэты, гудок, лазер, сирена. <b>Свои звуки:</b> нода «Звук ×8» (до 8 файлов) → провод в <b>pad_sounds</b>: звук 1 на пэд 1, звук 2 на пэд 2… "
+            + "Один Load Audio → <b>pad_sounds</b> займёт пэд 1. Пэд берёт первые 30 с звука. "
+            + "<b>ПЕТЛЯ</b> — повтор 1/4…32 удара, нажмите ещё раз — выход (нужен найденный темп). "
+            + "Посередине: <b>ФИЛЬТР</b> (влево — глуше, вправо — тоньше), громкость каналов и <b>кроссфейдер</b> A ↔ B. "
+            + "<b>⏺ ЗАПИСЬ</b> пишет всё, что вы слышите. Потом Queue — запись выходит на <b>audio</b> (и лежит в output/Neron_DJ). "
+            + "Без записи на выход идёт <b>авто-переход</b>: трек A, в конце плавно перетекает в B. "
+            + "<b>Связь с Пультом:</b> DJ-пульт — отдельная нода. Выход <b>audio</b> → вход <b>audio_N</b> центрального Пульта (Neron Mixer): сет станет одним каналом Пульта со своей громкостью, эквалайзером, эхом и сохранением в файл.");
     wrap.appendChild(help);
 
     // ---------- волны ----------
@@ -824,6 +861,9 @@ function setupDJ(node) {
         waveCv[id] = cv;
     }
     wrap.appendChild(waves);
+    wrap.appendChild(el("div", "ndj-hint", T(
+        "ВОЛНЫ ТРЕКОВ: большая часть — 6 секунд вокруг места (клик — перемотка), нижняя полоска — весь трек (клик — прыжок в любое место)",
+        "TRACK WAVES: the big part — 6 seconds around the spot (click — seek), the bottom strip — the whole track (click — jump anywhere)")));
 
     // ---------- основная часть: дека A | микшер | дека B ----------
     const main = el("div", "ndj-main");
@@ -927,13 +967,15 @@ function setupDJ(node) {
             ["smp", "ЗВУКИ", "SAMPLES", T("Пэды играют звуки поверх музыки", "Pads play sounds over the music")],
             ["loop", "ПЕТЛЯ", "LOOP", T("Пэд зацикливает кусок: 1/4 … 32 удара", "A pad loops a piece: 1/4 … 32 beats")],
         ]) {
-            const b = el("button", "", `${ru} / ${en}`);
+            const b = el("button", "", T(ru, en));
             b.title = tip;
             b.addEventListener("click", () => { S.mode[id] = m; saveState(); paintPads(id); });
             modes.appendChild(b);
             modeBtns[m] = b;
         }
         box.appendChild(modes);
+        const modeHint = el("div", "ndj-modehint");
+        box.appendChild(modeHint);
 
         const pads = el("div", "ndj-pads");
         const padEls = [];
@@ -948,7 +990,7 @@ function setupDJ(node) {
         }
         box.appendChild(pads);
 
-        ui[id] = { box, name, tempoLbl, tf, jog, syncB, cueB, playB, modeBtns, padEls };
+        ui[id] = { box, name, tempoLbl, tf, jog, syncB, cueB, playB, modeBtns, modeHint, padEls };
         return box;
     }
 
@@ -992,6 +1034,13 @@ function setupDJ(node) {
     function paintPads(id) {
         const u = ui[id], D = decks[id], mode = S.mode[id];
         for (const [m, b] of Object.entries(u.modeBtns)) b.classList.toggle("on", m === mode);
+        if (u.modeHint) {
+            u.modeHint.textContent = mode === "cue"
+                ? T("ТОЧКИ: пустой пэд — запомнить место трека, нажатие — прыжок туда, правый клик — стереть", "CUES: an empty pad remembers the spot, pressing jumps there, right-click — clear")
+                : mode === "smp"
+                    ? T("ЗВУКИ: пэды играют поверх трека (свои звуки — нода «Звук ×8» → вход pad_sounds)", "SAMPLES: pads play over the track (your sounds — Sound ×8 node → pad_sounds input)")
+                    : T("ПЕТЛЯ: пэд зацикливает кусок на 1/4…32 удара, нажмите ещё раз — выход", "LOOP: a pad loops 1/4…32 beats, press it again to exit");
+        }
         u.padEls.forEach((p, i) => {
             p.style.setProperty("--p", PAD_COLORS[i]);
             let lit = false, txt = "";
@@ -1770,6 +1819,7 @@ function setupDJ(node) {
     paintPads("a"); paintPads("b");
     paintTransport();
     paintOut();
+    paintLink();
     paintExpert();
     rangeSel.value = String(S.range);
 
@@ -1777,7 +1827,7 @@ function setupDJ(node) {
     node.setSize([Math.max(wanted[0], 1180), Math.max(wanted[1], 700)]);
 
     function poll() {
-        checkDeck("a"); checkDeck("b"); checkPads();
+        checkDeck("a"); checkDeck("b"); checkPads(); paintLink();
     }
     pollT = setInterval(poll, 700);
     setTimeout(poll, 50);
@@ -1820,7 +1870,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupDJ(this);
+            relocalize(this, setupDJ);
             return r;
         };
         const onExecuted = nodeType.prototype.onExecuted;

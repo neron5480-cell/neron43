@@ -19,6 +19,7 @@
 | **Neron Sound ×8 / Звук ×8** | Кубик: до 8 звуков в одной ноде, в Пульте каждый звук — свой канал |
 | **Neron Sampler / Сэмплер** | Между «Звук ×8» и Пультом: сетка как у Piano Roll, звуки-блоки; ⏭ ПРОПУСТИТЬ — звуки идут в Пульт как есть |
 | **Neron Music / Музыка 🥁🎹** | Барабаны + пианино в одной ноде (вкладки), общий темп; в Пульт — 2 канала / Drums + piano in one node, 2 channels to the Pult |
+| **Neron Song Generator / Генератор песен 🎵** | Песня словами: идея → «✨ Придумать текст» (LLM-директор) → «🎵 Создать песню» (ACE Music v1 Flash) → плеер и «🎛 Открыть в студии». RU/EN / Write a song with words: idea → LLM director → ACE Music v1 Flash → player and Open in Studio |
 | **Neron Video Sampler / Видео-сэмплер 🎬** | Между «Видео ×24» и Пультом: куски роликов → монтаж (резать, переставлять, обрезать), экран, ⏭, 🔇 / Video edit between Video ×24 and the Pult |
 | **Neron Studio / Студия 🎛** | Между «Музыкой» и Пультом: каждая дорожка — канал с НИЗ/СЕР/ВЕРХ/ЭХО, общий эквалайзер на 10 полос со спектром / Every track a channel with EQ and reverb, 10-band master EQ |
 | **Neron Theme / Тема 🎨** (устаревшая / legacy) | Оставлена, чтобы открывались старые схемы. Вместо неё — новая **[Neron Theme 🎨](../NeronTheme/)**: тема для всего ComfyUI, красит и ноды студии, и DJ Пульт / Kept so old workflows open. Use the new **[Neron Theme 🎨](../NeronTheme/)** instead: themes the whole ComfyUI, including studio nodes and the DJ Controller |
@@ -90,6 +91,7 @@ NeronAudioStudio/
 | Ваши сэмплы для драм-машины и пианино | `input/Neron_Drums/<название набора>/<папки со звуками>` |
 | Проекты (СОХРАНИТЬ/ОТКРЫТЬ) | `output/Neron_Projects/drum`, `piano`, `mixer` (файлы `.json`) |
 | WAV из драм-машины и пианоролла | `output/Neron_Loops` |
+| Спетые песни генератора песен (ACE Music Flash) | `output/audio/NeronSong_<название>_00001_.flac` |
 | Сведённый звук микшера (SAVE WAV) | `output/Neron_Mixes` |
 | Склеенное видео (SAVE VIDEO, Video Combine, Поле) | `output/Neron_Videos` |
 | Ролики, загруженные в Поле | `input/Neron_Video` |
@@ -617,6 +619,77 @@ Detected automatically; **≈** means "found by ear". Drum Machine and Music giv
 | Loop does not start | Tempo not found ("BPM ?") |
 | "Recording not saved" | Too short (under 0.5 s) or no disk space |
 | No sound at all | Check the crossfader side, A/B volume and MASTER |
+
+---
+
+## Neron Song Generator / Генератор песен 🎵
+
+Нода пишет песню с нуля: от идеи словами до готового трека со словами и вокалом.
+Ничего настраивать в графе не нужно — панель сама собирает и запускает граф
+**ACE Music v1 Flash** (официальный шаблон Comfy-Org) и приносит результат в плеер.
+
+### Что нужно
+
+| Что | Где взять |
+|---|---|
+| Модель **ACE Music v1 Flash** (обязательно) | `ace_music_v1_flash_int8_convrot.safetensors` (~6.9 ГБ) в `models/checkpoints` (в ComfyUI Desktop — `ComfyUI-Shared\models\checkpoints`): https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash/resolve/main/checkpoints/ace_music_v1_flash_int8_convrot.safetensors |
+| LLM-«музыкальный директор» (по желанию) | Любая `.gguf` в `models/LLM` (лучше `Qwen3.5-9B-Q4_K_M.gguf`) + `llama-server.exe`, который уже есть у нод **Neron H3 Full Pipeline** или **ComfyUI-NeronLTXEngine**. Нет LLM — текст песни собирается по простым шаблонам, ACE всё равно поёт |
+| Ноды ACE | Встроены в ComfyUI (папка `comfy_extras/nodes_ace.py`), ставить ничего не надо |
+
+Плашка **ACE: готово / нет модели** и **LLM: готов / шаблоны** в шапке ноды всегда показывает, что найдено.
+Лицензия ACE Music v1 Flash Community: бесплатная коммерция до $500 000 дохода в год с указанием ACE Music;
+если вы выкладываете её как сервис для других — нужна отдельная лицензия.
+
+### 4 шага
+
+1. **Идея.** Напишите своими словами, о чём песня (или нажмите пресет: 🌊 Летний хит, 💔 Баллада, 🎸 Рок-гимн, 🪩 Танцы, 🌙 Колыбельная, 🎤 Рэп).
+   Выберите **стиль**, **настроение**, **язык вокала** (🇬🇧 English / 🇷🇺 Русский) и **длительность** ползунком (20–300 с).
+   Язык интерфейса (RU/EN) и язык вокала не зависят друг от друга.
+2. **✨ Придумать текст** — LLM-директор пишет **название**, **звук (caption, по-английски)** и **текст песни** с тегами
+   `[Intro]`, `[Verse 1]`, `[Chorus]`… Всё можно поправить руками. Нет LLM — будет каркас по шаблону с вашей идеей в припеве.
+   «🎹 Без вокала» — поле текста прячется, модель играет инструментал (пустой текст = инструментал).
+3. **🎵 Создать песню** — ACE Music v1 Flash сочиняет: 30–60 с на 90-секундную песню (первый запуск дольше — грузится модель).
+   В строке состояния видно, что происходит: «Пишу ноты (ABC)…», «Свожу звук…». **⏹ Стоп** прерывает.
+   **🔁 Ещё дубль** — те же слова и настройки, новый seed: другой вариант песни.
+4. **🎛 Открыть в студии** — рядом появляется **Neron Audio Loader** с готовой песней и подключается к свободному входу
+   `audio_N` ближайшего **Neron Mixer** (если Пульта на холсте нет — создаётся новый). Дальше песня идёт в Студию и на видео, как обычный звук.
+
+### Выходы ноды
+
+| Выход | Что это |
+|---|---|
+| `sounds` | Последняя созданная песня для **Студии** и **Пульта** (вход `audio_N`) — можно придумать 2–5 песен и свести их вместе |
+| `audio` | Песня одним звуком (44.1 кГц), например для **Video Combine** или **Поля** |
+| `saved_path` | Путь к WAV-копии в `output/Neron_Loops` |
+
+Чтобы отдать песню через выходы ноды, нажмите на ней **Queue** — нода возьмёт последнюю созданную песню
+(если песни ещё нет — понятная ошибка «нажмите Создать песню»).
+
+### Как это устроено
+
+```
+CheckpointLoaderSimple (ACE Music Flash)
+   ├─ CLIP ─> AceMusicFlashGenerateABC (caption + lyrics -> ABC-партитура + план)
+   │              ├─ abc  ─┐
+   │              └─ plan ─┤
+   │        TextEncodeAceMusicFlash (use supplied plan + ABC) -> CONDITIONING + seconds
+   │              ├─> EmptyAceMusicFlashLatentAudio (seconds) ─> latent
+   │              └─> ConditioningZeroOut ─> negative
+   └─ MODEL ─> KSampler (ab3, simple, 15 шагов, cfg 1) ─> VAEDecodeAudio ─> SaveAudioAdvanced (flac)
+```
+
+LLM работает в своём `llama-server` на свободном порту: перед его запуском ComfyUI выгружает модели из VRAM (`/free`),
+после ответа сервер сразу останавливается — так 16 ГБ хватает и Qwen 9B, и ACE Flash (~10 ГБ). Во время генерации ACE LLM не запущен.
+
+### Частые вопросы
+
+| Вопрос | Ответ |
+|---|---|
+| «ACE: нет модели» | Скачайте `ace_music_v1_flash_int8_convrot.safetensors` в `models/checkpoints` и перезапустите ComfyUI |
+| «LLM: шаблоны» | Не найден `llama-server.exe` или `.gguf` в `models/LLM` — не страшно, текст будет по шаблону; можно просто вписать свой |
+| Текст на русском, а нужен английский (или наоборот) | Переключите **ВОКАЛ** и нажмите «✨ Придумать текст» ещё раз |
+| Песня вышла не такой | Нажмите **🔁 Ещё дубль** (новый seed) или поправьте описание звука/текст и создайте снова |
+| Долго на первом запуске | Первый раз ACE Flash грузится с диска (6.9 ГБ) — подождите 1–3 минуты, дальше быстрее |
 
 ---
 

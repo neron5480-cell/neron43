@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { makeUserSized } from "./neron_common.js";
+import { makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Video Sampler / Видео-сэмплер
@@ -22,7 +22,6 @@ const MAX_SRC = 24, MAX_PIECES = 200;
 // цвета роликов: первые три — прежние, дальше — по кругу оттенков / clip colours: first three as before, then around the hue wheel
 const VCOLORS = ["#4dabf7", "#f783ac", "#69db7c"].concat(Array.from({ length: 21 }, (_, i) => `hsl(${Math.round((40 + i * 137.5) % 360)},70%,66%)`));
 const SRC_H = 46, RULER_H = 18, LANE_H = 66, EDGE = 9, THUMB_W = 96, THUMB_H = 54;
-const T = (ru, en) => `${ru} / ${en}`;
 // переходы между кусками (как в vsampler.py) / transitions between pieces
 const TRANS = [
     ["fade", "Наплыв", "Dissolve", "Одно плавно перетекает в другое", "One smoothly melts into the other"],
@@ -114,8 +113,11 @@ function injectStyles() {
 .nvs-hs{width:100%;height:10px;margin:0;flex:none;accent-color:#6b4fb3}
 .nvs-pbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;flex:none;min-height:24px;font-size:11px}
 .nvs-pbar b{font-variant-numeric:tabular-nums}
+.nvs-pbar select{height:24px;background:var(--nt-input,#23252b);color:var(--nt-text,#e8eaf0);border:1px solid var(--nt-line,#3a3e49);border-radius:5px;font-size:11px}
+.nvs-pbar input[type=range]{height:22px;accent-color:#ffd166;cursor:pointer}
+.nvs-pbar .nvs-trlen{color:#ffd166;font-size:10px;min-width:44px;font-variant-numeric:tabular-nums}
 .nvs-banner{position:absolute;left:0;right:0;top:${RULER_H}px;bottom:0;display:none;align-items:center;justify-content:center;pointer-events:none;
-  font-size:11px;font-weight:700;color:#ffd166;background:rgba(21,23,28,.55);text-align:center;padding:0 10px}
+  font-size:11px;font-weight:700;color:#ffd166;background:rgba(21,23,28,.55);text-align:center;padding:0 10px;pointer-events:auto;cursor:pointer}
 .nvs-ewrap{position:relative}
 `;
     document.head.appendChild(s);
@@ -241,16 +243,18 @@ function setupVSampler(node) {
     const root = el("div", "nvs-root");
     outer.appendChild(root);
     const bar = el("div", "nvs-bar");
-    const bypBtn = el("button", "nvs-btn nvs-byp", "⏭ ПРОПУСТИТЬ / BYPASS");
+    const bypBtn = el("button", "nvs-btn nvs-byp", T("⏭ ПРОПУСТИТЬ", "⏭ BYPASS"));
     bypBtn.title = T("Нажата: ролики идут в Пульт как есть. Отжата: Пульт видит только монтаж",
         "On: clips go to the Pult as they are. Off: the Pult sees only the edit");
-    const playBtn = el("button", "nvs-btn", "▶");
+    const PLAY_TXT = () => "▶ " + T("СМОТРЕТЬ", "PLAY");
+    const PAUSE_TXT = () => "❚❚ " + T("ПАУЗА", "PAUSE");
+    const playBtn = el("button", "nvs-btn", PLAY_TXT());
     playBtn.style.background = "#3fa34d";
     playBtn.title = T("Смотреть монтаж с курсора (пробел)", "Play the edit from the cursor (space)");
     const stopBtn = el("button", "nvs-btn", "■");
     stopBtn.style.background = "#b3414a";
     stopBtn.title = T("Стоп", "Stop");
-    const muteBtn = el("button", "nvs-btn nvs-mute", "🔇 БЕЗ ЗВУКА РОЛИКОВ");
+    const muteBtn = el("button", "nvs-btn nvs-mute", "");
     muteBtn.title = T("Убрать звук роликов совсем (и здесь, и в Пульте, и в готовом видео)", "Remove the clip sound completely (here, in the Pult and in the final video)");
     const fitBtn = el("button", "nvs-btn sm", "⤢");
     fitBtn.title = T("Показать весь монтаж", "Fit the whole edit");
@@ -259,7 +263,7 @@ function setupVSampler(node) {
     const status = el("div", "nvs-status");
     const xBtn = el("button", "nvs-btn sm", "⚙ " + T("ДЛЯ СПЕЦОВ", "EXPERT"));
     xBtn.title = T("Тонкие настройки: резать в долю", "Fine settings: cut on the beat");
-    [bypBtn, playBtn, stopBtn, muteBtn, fitBtn, status, xBtn, helpBtn].forEach((b) => bar.appendChild(b));
+    [bypBtn, playBtn, stopBtn, muteBtn, fitBtn, status, xBtn, langSwitcher(), helpBtn].forEach((b) => bar.appendChild(b));
     root.appendChild(bar);
     const xrow = el("div", "nvs-bar");
     xrow.style.cssText = "display:none;background:#20232a;border:1px dashed #3a3e49;border-radius:6px;padding:4px 8px";
@@ -273,22 +277,22 @@ function setupVSampler(node) {
     root.appendChild(xrow);
 
     const help = el("div", "nvs-help");
-    help.innerHTML =
-        "<b>RU:</b> ① Сверху — ваши ролики (из «Видео ×24»; нода растёт под ролики, а если её уменьшить — прокрутка колёсиком). Ведите мышкой по кадрам — выделится кусок «откуда — докуда»; "
-        + "▶ — посмотреть кусок; <b>➜</b> или просто перетащите выделенное вниз — кусок встанет в монтаж. Двойной клик — весь ролик. "
-        + "② <b>МОНТАЖ</b> — куски идут друг за другом. Тянуть кусок — переставить; тянуть края — обрезать; клик — поставить курсор; "
-        + "<b>Переход</b>: надвиньте кусок на предыдущий — на сколько надвинули, столько длится переход (жёлтый клин); вид — внизу: наплыв, через тьму, через свет, шторка, растворение, круг, проявление. Звук тоже перетекает. Как только монтаж собран («Монтаж готов»), окно показывает его целиком — с переходами и звуком; пока собирается — куски без переходов. "
-        + "<b>✂</b> (или S) — разрезать на курсоре; <b>⧉</b> (Ctrl+D) — копия; <b>🗑</b> (Delete) — убрать; Ctrl+Z — отменить. "
-        + "Колёсико — приблизить, Shift+колёсико — прокрутка. Пробел — смотреть. "
-        + "<b>⏭ ПРОПУСТИТЬ</b> — ролики идут в Пульт как есть. <b>🔇</b> — без звука роликов. "
-        + "Монтаж сам собирается в точный по кадрам mp4 и уходит в Пульт. "
-        + "<b>⚙ ДЛЯ СПЕЦОВ → 🧲 РЕЗАТЬ В ДОЛЮ</b>: склейки, края и курсор прилипают к долям темпа Пульта — смена кадра попадает в удар.<br>"
-        + "<b>EN:</b> ① Your clips from Video ×24 on top (the node grows with them; shrink it and the list scrolls). Drag across the frames to select a piece; ▶ watches it; <b>➜</b> or drag it down — "
-        + "it goes into the edit. Double-click selects the whole clip. ② <b>EDIT</b> — pieces play one after another. Drag a piece to reorder, "
-        + "drag its edges to trim, click to set the cursor; <b>slide a piece over the previous one</b> for a transition (yellow wedge; type below: dissolve, dip to black/white, wipe, pixel dissolve, circle, reveal; audio crossfades; once the edit is built the monitor plays it with transitions); <b>✂</b> (S) cuts at the cursor; <b>⧉</b> (Ctrl+D) copies; <b>🗑</b> (Delete) removes; "
-        + "Ctrl+Z undoes. Wheel zooms, Shift+wheel scrolls, space plays. <b>⏭ BYPASS</b> sends the clips as they are; <b>🔇</b> drops the clip sound. "
-        + "The edit is built into a frame-accurate mp4 for the Pult automatically. "
-        + "<b>⚙ EXPERT → 🧲 CUT ON THE BEAT</b>: cuts, edges and the cursor stick to the Pult tempo beats.";
+    help.innerHTML = LANG.cur === "en"
+        ? ("<b>HOW TO JOIN CLIPS — 4 STEPS:</b><br>"
+            + "<b>1) Take a piece.</b> Your clips from Video ×24 are on top: drag the mouse across the frames to select a piece (from — to); double-click selects the whole clip; ▶ watches the piece.<br>"
+            + "<b>2) Put it into the edit.</b> Press <b>＋</b> next to the clip — the piece goes to the end of the strip below; or just drag the selection down onto the strip.<br>"
+            + "<b>3) Fix it up.</b> Drag a piece to reorder, drag its edges to trim; <b>✂ CUT</b> (S) or double-click the strip cuts at that spot; <b>⧉</b> (Ctrl+D) copies; <b>🗑</b> (Delete) removes; Ctrl+Z undoes.<br>"
+            + "<b>4) Transition.</b> Select a piece (not the first): in the bottom row pick the type in “⟷ Transition” (dissolve, dip to black/white, wipe, pixel dissolve, circle, reveal) and drag the slider for the length (0 — hard cut). Or with the mouse: slide the piece over the previous one — the yellow wedge is the transition. “⇉ TO ALL JOINS” puts the same transition on every join.<br>"
+            + "<b>Watch:</b> ▶ PLAY or space. Wheel zooms the strip, Shift+wheel scrolls. <b>⏭ BYPASS</b> — the Pult takes clips as they are; turn it off — the Pult takes the edit only. <b>🔊/🔇</b> — clip sound on/off. "
+            + "The edit is built automatically (transitions + sound, frame-accurate mp4) and goes to the Pult. "
+            + "<b>⚙ EXPERT → 🧲 CUT ON THE BEAT</b>: cuts, edges and the cursor stick to the Pult tempo beats.")
+        : ("<b>КАК СКЛЕИТЬ РОЛИКИ — 4 ШАГА:</b><br>"
+            + "<b>1) Возьмите кусок.</b> Сверху — ваши ролики из «Видео ×24»: проведите мышкой по кадрам — выделится кусок «откуда — докуда»; двойной клик — весь ролик; ▶ — посмотреть кусок.<br>"
+            + "<b>2) Положите в монтаж.</b> Нажмите <b>＋</b> справа от ролика — кусок встанет в конец ленты внизу; или просто перетащите выделенное мышкой вниз на ленту.<br>"
+            + "<b>3) Поправьте.</b> Тяните кусок — переставить, края — обрезать; <b>✂ РЕЗАТЬ</b> (S) или двойной клик по ленте — разрезать в этом месте; <b>⧉</b> (Ctrl+D) — копия; <b>🗑</b> (Delete) — убрать; Ctrl+Z — отменить.<br>"
+            + "<b>4) Переход.</b> Выделите кусок (не первый): в нижней строке выберите вид в «⟷ Переход» (наплыв, через тьму, через свет, шторка, растворение, круг, проявление) и потяните ползунок длины (0 — резкая склейка). Или мышкой: надвиньте кусок на предыдущий — жёлтый клин и есть переход. Кнопка «⇉ КО ВСЕМ СКЛЕЙКАМ» ставит такой же переход на все стыки.<br>"
+            + "<b>Смотреть:</b> ▶ СМОТРЕТЬ или пробел. Колёсико — приблизить ленту, Shift+колёсико — прокрутка. <b>⏭ ПРОПУСТИТЬ</b> — Пульт берёт ролики как есть; отожмите — Пульт берёт только монтаж. <b>🔊/🔇</b> — звук роликов вкл/выкл. Монтаж сам собирается с переходами и звуком (точный по кадрам mp4) и уходит в Пульт. "
+            + "<b>⚙ ДЛЯ СПЕЦОВ → 🧲 РЕЗАТЬ В ДОЛЮ</b>: склейки, края и курсор прилипают к долям темпа Пульта — смена кадра попадает в удар.");
     root.appendChild(help);
 
     const main = el("div", "nvs-main");
@@ -339,12 +343,19 @@ function setupVSampler(node) {
 
     const edit = el("div", "nvs-edit");
     const eh = el("div", "nvs-h");
-    eh.innerHTML = "② МОНТАЖ / EDIT <i>— куски идут друг за другом; это видит Пульт / pieces play one after another; the Pult sees this</i>";
+    eh.innerHTML = T("② МОНТАЖ <i>— куски идут друг за другом; это видит Пульт</i>", "② EDIT <i>— pieces play one after another; the Pult sees this</i>");
     edit.appendChild(eh);
     const ewrap = el("div", "nvs-ewrap");
     const ecv = el("canvas", "nvs-ecv");
-    const banner = el("div", "nvs-banner", T("⏭ ПРОПУСТИТЬ включено: в Пульт идут ролики как есть. Отожмите, чтобы Пульт видел монтаж",
-        "⏭ BYPASS is on: the clips go to the Pult as they are. Turn it off so the Pult sees the edit"));
+    const banner = el("div", "nvs-banner", T("⏭ ПРОПУСТИТЬ включено: в Пульт идут ролики как есть. Нажмите здесь или отожмите ⏭ — Пульт увидит монтаж",
+        "⏭ BYPASS is on: the clips go to the Pult as they are. Click here or turn ⏭ off — the Pult will see the edit"));
+    banner.title = T("Нажмите — Пульт увидит монтаж", "Click — the Pult will see the edit");
+    banner.addEventListener("click", () => {
+        if (!S.bypass) return;
+        pushUndo(); S.bypass = false; changed();
+        setStatus(T("⏭ выключено: теперь Пульт видит монтаж", "⏭ off: the Pult now sees the edit"), "ok");
+        refocus();
+    });
     ewrap.appendChild(ecv);
     ewrap.appendChild(banner);
     edit.appendChild(ewrap);
@@ -478,7 +489,7 @@ function setupVSampler(node) {
         srcs.innerHTML = "";
         srcUI.length = 0;
         const h = el("div", "nvs-h");
-        h.innerHTML = "① РОЛИКИ / CLIPS <i>— ведите мышкой по кадрам; ➜ или перетащите вниз / drag across the frames; ➜ or drag it down</i>";
+        h.innerHTML = T("① РОЛИКИ <i>— выделите кусок мышкой; «＋» или перетащите вниз в монтаж</i>", "① CLIPS <i>— drag across the frames; press «＋» or drag it down into the edit</i>");
         srcs.appendChild(h);
         if (!items.length) {
             srcs.appendChild(el("div", "nvs-sempty", T("Подключите «Видео ×24» ко входу videos и выберите ролики — они появятся здесь, каждый своей дорожкой.",
@@ -497,9 +508,9 @@ function setupVSampler(node) {
             pv.style.background = "#3fa34d";
             pv.title = T("Посмотреть выделенный кусок (или с курсора)", "Watch the selected piece (or from the cursor)");
             const cv = el("canvas", "nvs-scv");
-            const go = el("button", "nvs-btn sm", "➜");
+            const go = el("button", "nvs-btn sm", "＋");
             go.style.background = "#6b4fb3";
-            go.title = T("В конец монтажа (выделенное или весь ролик)", "To the end of the edit (selection or the whole clip)");
+            go.title = T("Добавить в конец монтажа (выделенный кусок или весь ролик)", "Add to the end of the edit (the selected piece or the whole clip)");
             row.appendChild(nm); row.appendChild(pv); row.appendChild(cv); row.appendChild(go);
             srcs.appendChild(row);
             const ui = { cv, sub, cursor: 0 };
@@ -690,8 +701,8 @@ function setupVSampler(node) {
         });
         if (!S.pieces.length) {
             g.fillStyle = "#8b90a0"; g.font = "11px Segoe UI"; g.textAlign = "center";
-            g.fillText(T("Пусто: выделите кусок ролика сверху и нажмите ➜ или перетащите его сюда",
-                "Empty: select a piece of a clip above and press ➜ or drag it here"), w / 2, RULER_H + LANE_H / 2);
+            g.fillText(T("Пусто: выделите кусок ролика сверху и нажмите ＋ или перетащите его сюда",
+                "Empty: select a piece of a clip above and press ＋ or drag it here"), w / 2, RULER_H + LANE_H / 2);
             g.textAlign = "left";
         }
         // доли темпа (🧲)
@@ -848,6 +859,20 @@ function setupVSampler(node) {
     };
     ecv.addEventListener("pointerup", edUp);
     ecv.addEventListener("pointercancel", edUp);
+    ecv.addEventListener("dblclick", (e) => {
+        // двойной клик по куску — разрезать в этом месте / double-click a piece — cut at that spot
+        const p = pt(e, ecv);
+        if (p.y <= RULER_H || !S.pieces.length) return;
+        const t = tAt(p.x), st = starts();
+        let hit = -1;
+        for (let i = 0; i < S.pieces.length; i++) if (t >= st[i] && t <= st[i] + S.pieces[i].len) { hit = i; break; }
+        if (hit < 0) return;
+        const pc = S.pieces[hit];
+        S.selId = pc.id;
+        S.cur = clamp(t, st[hit] + 0.05, st[hit] + pc.len - 0.05);
+        splitAtCursor();
+        refocus();
+    });
     ecv.addEventListener("wheel", (e) => {
         e.preventDefault(); e.stopPropagation();
         const pps = pxPerSec();
@@ -870,7 +895,7 @@ function setupVSampler(node) {
         drawEdit();
     }
 
-    const trName = (k) => { const t = TRANS.find((x) => x[0] === k) || TRANS[0]; return t[1]; };
+    const trName = (k) => { const t = TRANS.find((x) => x[0] === k) || TRANS[0]; return T(t[1], t[2]); };
 
     // ---------- действия с кусками ----------
     function addPiece(k, idx) {
@@ -902,9 +927,10 @@ function setupVSampler(node) {
     function splitAtCursor() {
         let h = pieceAt(S.cur);
         const sp = selPiece();
-        if (sp && (!h || h.p !== sp)) {           // курсор не на выделенном куске — режем его посередине
-            const i = S.pieces.indexOf(sp);
-            h = { i, p: sp, a: starts()[i], o: sp.len / 2 };
+        if (sp) {
+            const si = S.pieces.indexOf(sp), a0 = starts()[si];
+            if (S.cur > a0 + 0.001 && S.cur < a0 + sp.len - 0.001) h = { i: si, p: sp, a: a0, o: S.cur - a0 };
+            else if (!h || h.p !== sp) h = { i: si, p: sp, a: a0, o: sp.len / 2 };   // курсор вне куска — режем посередине
         }
         if (!h || h.o < 0.05 || h.p.len - h.o < 0.05) { setStatus(T("Поставьте курсор внутрь куска", "Put the cursor inside a piece"), "err"); return; }
         pushUndo();
@@ -991,23 +1017,55 @@ function setupVSampler(node) {
                     changed();
                 });
                 pbar.appendChild(sel);
-                if (tdOf(i) > 0) {
-                    const num = el("input", "");
-                    num.type = "number"; num.step = "0.1"; num.min = "0.04"; num.max = String(tdMax(i).toFixed(2));
-                    num.value = tdOf(i).toFixed(2);
-                    num.title = T("Длина перехода, с (не больше половины соседних кусков)", "Transition length, s (at most half of the neighbours)");
-                    num.style.cssText = "width:56px;height:22px;background:#23252b;color:#e8eaf0;border:1px solid #3a3e49;border-radius:5px;font-size:11px";
-                    num.addEventListener("pointerdown", (e) => e.stopPropagation());
-                    num.addEventListener("keydown", (e) => e.stopPropagation());
-                    num.addEventListener("change", () => { const v = parseFloat(num.value); if (isFinite(v)) { pushUndo(); sp.td = clamp(v, 0, tdMax(i)); changed(); } });
-                    pbar.appendChild(num);
-                    pbar.appendChild(el("span", "", T("с", "s")));
+                const mx = tdMax(i);
+                // длительность перехода — ползунком: 0 = резкая склейка / transition length is a slider: 0 = hard cut
+                const rng = el("input", "");
+                rng.type = "range"; rng.min = "0"; rng.max = "1000"; rng.step = "1";
+                rng.value = String(mx > 0 ? Math.round(1000 * tdOf(i) / mx) : 0);
+                rng.style.cssText = "width:110px;height:22px;accent-color:#ffd166;cursor:pointer";
+                rng.title = T("Длина перехода, с: тяните ползунок (0 — резкая склейка, максимум — половина соседних кусков). То же самое — надвинуть кусок мышкой на предыдущий",
+                    "Transition length, s: drag the slider (0 — hard cut, max — half of the neighbours). Same effect — slide the piece over the previous one with the mouse");
+                const lenLbl = el("b", "nvs-trlen", "");
+                lenLbl.style.cssText = "color:#ffd166;font-size:10px;min-width:44px;font-variant-numeric:tabular-nums";
+                const paintLen = () => { lenLbl.textContent = tdOf(i) > 0 ? `${tdOf(i).toFixed(2)} ${T("с", "s")}` : T("резко", "cut"); };
+                paintLen();
+                let rngUndo = false;
+                rng.addEventListener("pointerdown", (e) => { e.stopPropagation(); rngUndo = false; });
+                rng.addEventListener("keydown", (e) => e.stopPropagation());
+                rng.addEventListener("input", () => {
+                    if (!rngUndo) { pushUndo(); rngUndo = true; }
+                    const v = (Number(rng.value) / 1000) * mx;
+                    if (v < 0.04) sp.td = 0;
+                    else { if (!sp.tr) sp.tr = "fade"; sp.td = clamp(v, 0, mx); }
+                    sel.value = tdOf(i) > 0 ? sp.tr : "cut";
+                    paintLen();
+                    save(); drawEdit();
+                    if (!P.on) showEditAt(S.cur);
+                });
+                rng.addEventListener("change", () => { rngUndo = false; changed(); });
+                pbar.appendChild(rng);
+                pbar.appendChild(lenLbl);
+                if (S.pieces.length > 1) {
+                    mk("⇉ " + T("КО ВСЕМ СКЛЕЙКАМ", "TO ALL JOINS"), T("Поставить такой же переход (вид и длину) на все стыки монтажа; если тут «резко» — поставить плавный наплыв 0,5 с",
+                        "Put the same transition (type and length) on every join; if this one is a hard cut — put a 0.5 s dissolve"), () => {
+                        const has = tdOf(i) > 0;
+                        const td = has ? tdOf(i) : 0.5;
+                        const tr = has ? sp.tr : "fade";
+                        pushUndo();
+                        for (let j = 1; j < S.pieces.length; j++) {
+                            const q = S.pieces[j], m = tdMax(j);
+                            if (!m) { q.td = 0; continue; }
+                            q.tr = tr; q.td = Math.min(td, m);
+                        }
+                        changed();
+                        setStatus(T(`Переход «${trName(tr)}» поставлен на все склейки`, `Transition “${trName(tr)}” is set on every join`), "ok");
+                    }, "#8a6d1f");
                 }
             }
             mk("🗑", T("Убрать кусок (Delete)", "Remove the piece (Delete)"), delSel, "#7a2f36");
         } else {
-            pbar.insertBefore(el("span", "", T("Клик по куску — выделить; края — обрезать; тянуть — переставить; надвинуть на соседний — плавный переход",
-                "Click a piece to select; edges trim; drag to reorder; slide over the neighbour — smooth transition")), pbar.firstChild);
+            pbar.insertBefore(el("span", "", T("Клик по куску — выделить; тянуть — переставить; края — обрезать; двойной клик — разрезать; надвинуть на соседний — плавный переход",
+                "Click a piece to select; drag to reorder; drag edges to trim; double-click to cut; slide over the neighbour — smooth transition")), pbar.firstChild);
             pbar.firstChild.style.color = "#8b90a0";
         }
         const und = mk("↶", T("Отменить (Ctrl+Z)", "Undo (Ctrl+Z)"), undo);
@@ -1024,7 +1082,7 @@ function setupVSampler(node) {
         P.raf = null;
         vids.forEach((v) => { if (v) v.pause(); });
         edV.pause();
-        playBtn.textContent = "▶";
+        playBtn.textContent = PLAY_TXT();
         drawAll();
     }
     function playSource(k, from) {
@@ -1039,7 +1097,7 @@ function setupVSampler(node) {
         showPlayer(k);
         v.currentTime = a;
         v.play().catch(() => {});
-        playBtn.textContent = "❚❚";
+        playBtn.textContent = PAUSE_TXT();
         const loop = () => {
             if (!P.on) return;
             timeLbl.textContent = `${k + 1}: ${fmt(v.currentTime)}`;
@@ -1073,7 +1131,7 @@ function setupVSampler(node) {
             // готовый монтаж: играем его — переходы и звук как в Пульте / play the built edit
             vids.forEach((v) => { if (v) v.pause(); });
             P.on = true; P.mode = "edit"; P.fromT = t;
-            playBtn.textContent = "❚❚";
+            playBtn.textContent = PAUSE_TXT();
             showPlayer(-2);
             edV.muted = false;
             try { edV.currentTime = t; } catch (e) { /* ок */ }
@@ -1093,7 +1151,7 @@ function setupVSampler(node) {
         const h = pieceAt(t);
         if (!h) return;
         P.on = true; P.mode = "edit"; P.fromT = t;
-        playBtn.textContent = "❚❚";
+        playBtn.textContent = PAUSE_TXT();
         startPiece(h.i, h.o);
         const loop = () => {
             if (!P.on || P.mode !== "edit") return;
@@ -1125,7 +1183,7 @@ function setupVSampler(node) {
         paintX();
         bypBtn.classList.toggle("on", S.bypass);
         muteBtn.classList.toggle("on", S.mute);
-        muteBtn.textContent = S.mute ? "🔇 БЕЗ ЗВУКА РОЛИКОВ" : "🔊 ЗВУК РОЛИКОВ";
+        muteBtn.textContent = S.mute ? T("🔇 БЕЗ ЗВУКА РОЛИКОВ", "🔇 CLIP SOUND OFF") : T("🔊 ЗВУК РОЛИКОВ", "🔊 CLIP SOUND");
         vids.forEach((v) => { if (v) v.muted = S.mute; });
     }
     bypBtn.addEventListener("click", () => {
@@ -1317,7 +1375,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupVSampler(this);
+            relocalize(this, setupVSampler);
             return r;
         };
         const onConfigure = nodeType.prototype.onConfigure;

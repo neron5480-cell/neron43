@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, createProjectBar, makeUserSized } from "./neron_common.js";
+import { neronTap, createProjectBar, makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Drum Machine - интерфейс
@@ -37,6 +37,8 @@ const KNOWN = {
 const PALETTE = ["#ff9f43", "#54a0ff", "#1dd1a1", "#feca57", "#ff6b81", "#48dbfb", "#c8d6e5", "#ee5253", "#10ac84", "#a29bfe"];
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// тексты кнопок «играть / стоп» — их ищет вкладка «Музыка» / play & stop captions, looked up by the Music tabs
+const DRUM_PLAY_TXT = { play: "▶ PLAY", stop: "■ STOP" };
 
 function el(tag, className, text) {
     const e = document.createElement(tag);
@@ -198,7 +200,7 @@ function loadBuffer(kit, folder, file) {
             bufferReady.set(key, stereo);
             return stereo;
         } catch (e) {
-            console.warn("[Neron] Не удалось загрузить сэмпл:", folder, file, e);
+            console.warn(T("[Neron] Не удалось загрузить сэмпл:", "[Neron] Failed to load sample:"), folder, file, e);
             return null;
         }
     })();
@@ -420,11 +422,11 @@ function setupNeronUI(node, host) {
 
     // Проекты: сохранить / открыть (файл проекта, как во FL Studio)
     const autoLabel = el("label", "nc-check");
-    autoLabel.title = "Сам сохранять WAV через 1.5 сек после каждой правки";
+    autoLabel.title = T("Сам сохранять WAV через 1.5 сек после каждой правки", "Auto-save WAV 1.5 s after every change");
     const autoChk = el("input");
     autoChk.type = "checkbox";
     autoLabel.appendChild(autoChk);
-    autoLabel.appendChild(document.createTextNode("АВТО WAV"));
+    autoLabel.appendChild(document.createTextNode(T("АВТО WAV", "AUTO WAV")));
 
     const projBar = createProjectBar({
         kind: "drum",
@@ -439,7 +441,7 @@ function setupNeronUI(node, host) {
     // BPM: ползунок + число
     const bpmRow = el("div", "neron-bpm");
     const bpmLabel = el("span", "neron-bpm-label", "BPM");
-    bpmLabel.title = "Темп. Двойной клик - вернуть 90";
+    bpmLabel.title = T("Темп. Двойной клик - вернуть 90", "Tempo. Double-click - back to 90");
     const bpmSlider = el("input", "neron-bpm-slider");
     bpmSlider.type = "range";
     bpmSlider.min = String(BPM_MIN);
@@ -475,7 +477,7 @@ function setupNeronUI(node, host) {
 
     // Такты (страницы): 1 2 3 ... + - x2
     const barsRow = el("div", "neron-barsrow");
-    barsRow.appendChild(el("span", "neron-lbl2", "ТАКТЫ"));
+    barsRow.appendChild(el("span", "neron-lbl2", T("ТАКТЫ", "BARS")));
     const tabsBox = el("div", "neron-tabs");
     barsRow.appendChild(tabsBox);
     function mkSmall(text, color, title) {
@@ -484,10 +486,10 @@ function setupNeronUI(node, host) {
         if (title) b.title = title;
         return b;
     }
-    const barsMinus = mkSmall("−", "#4a4e5a", "Убрать последний такт (его рисунок не стирается, вернётся при ＋)");
-    const barsPlus = mkSmall("＋", "#4a4e5a", "Добавить такт");
-    const barsDouble = mkSmall("×2", "#6b4fb3", "Удвоить длину: весь бит копируется во вторую половину");
-    const followBtn = mkSmall("СЛЕДИТЬ", "#3fa34d", "При игре страница сама переключается на играющий такт");
+    const barsMinus = mkSmall("−", "#4a4e5a", T("Убрать последний такт (его рисунок не стирается, вернётся при ＋)", "Remove the last bar (its pattern is kept and comes back with ＋)"));
+    const barsPlus = mkSmall("＋", "#4a4e5a", T("Добавить такт", "Add a bar"));
+    const barsDouble = mkSmall("×2", "#6b4fb3", T("Удвоить длину: весь бит копируется во вторую половину", "Double the length: the whole beat is copied into the second half"));
+    const followBtn = mkSmall(T("СЛЕДИТЬ", "FOLLOW"), "#3fa34d", T("При игре страница сама переключается на играющий такт", "While playing the page follows the bar being played"));
     barsRow.appendChild(barsMinus);
     barsRow.appendChild(barsPlus);
     barsRow.appendChild(barsDouble);
@@ -496,7 +498,7 @@ function setupNeronUI(node, host) {
 
     // шапка
     const head = el("div", "neron-row neron-head");
-    ["ДОРОЖКА", "ПАПКА", "ЗВУК", "VOL", "PAN"].forEach((t) => head.appendChild(el("div", "", t)));
+    [T("ДОРОЖКА", "TRACK"), T("ПАПКА", "FOLDER"), T("ЗВУК", "SOUND"), "VOL", "PAN"].forEach((t) => head.appendChild(el("div", "", t)));
     for (let i = 0; i < STEPS; i++) {
         const d = el("div", "", i % 4 === 0 ? String(i / 4 + 1) : "·");
         d.style.textAlign = "center";
@@ -515,18 +517,18 @@ function setupNeronUI(node, host) {
         if (title) b.title = title;
         return b;
     }
-    const playBtn = makeButton("▶ PLAY", "#3fa34d", "Играть бит по кругу");
-    const stopBtn = makeButton("■ STOP", "#b3414a", "Остановить");
-    const saveBtn = makeButton("SAVE WAV", "#3b6fb6", "Сохранить бит в файл (папка output/Neron_Loops)");
-    const reloadBtn = makeButton("⟳", "#4a4e5a", "Заново прочитать папки с сэмплами");
-    const folderBtn = makeButton("ПАПКА ЗВУКОВ", "#4a4e5a", "Открыть библиотеку звуков в проводнике: сюда кладите скачанные сэмплы");
-    const addBtn = makeButton("＋ ДОРОЖКА", "#6b4fb3", "Добавить дорожку: название, папка со звуками");
+    const playBtn = makeButton(DRUM_PLAY_TXT.play, "#3fa34d", T("Играть бит по кругу", "Play the beat in a loop"));
+    const stopBtn = makeButton(DRUM_PLAY_TXT.stop, "#b3414a", T("Остановить", "Stop"));
+    const saveBtn = makeButton("SAVE WAV", "#3b6fb6", T("Сохранить бит в файл (папка output/Neron_Loops)", "Save the beat to a file (output/Neron_Loops folder)"));
+    const reloadBtn = makeButton("⟳", "#4a4e5a", T("Заново прочитать папки с сэмплами", "Re-read the sample folders"));
+    const folderBtn = makeButton(T("ПАПКА ЗВУКОВ", "SOUND FOLDER"), "#4a4e5a", T("Открыть библиотеку звуков в проводнике: сюда кладите скачанные сэмплы", "Open the sound library in Explorer: put downloaded samples here"));
+    const addBtn = makeButton("＋ " + T("ДОРОЖКА", "TRACK"), "#6b4fb3", T("Добавить дорожку: название, папка со звуками", "Add a track: name, folder with sounds"));
     const status = el("div", "neron-status", "");
 
     const addForm = el("div", "neron-addform");
     const addName = el("input");
     addName.type = "text";
-    addName.placeholder = "Название дорожки";
+    addName.placeholder = T("Название дорожки", "Track name");
     const addFolder = el("select");
     const addOk = makeButton("OK", "#6b4fb3");
     const addCancel = makeButton("✕", "#4a4e5a");
@@ -541,6 +543,7 @@ function setupNeronUI(node, host) {
     bar.appendChild(reloadBtn);
     bar.appendChild(folderBtn);
     bar.appendChild(addBtn);
+    if (!host) bar.appendChild(langSwitcher());
     bar.appendChild(status);
     bar.appendChild(addForm);
     root.appendChild(bar);
@@ -609,12 +612,12 @@ function setupNeronUI(node, host) {
         ensureAudio();
         if (!t.sample) {
             const where = kitInfo.kit_dir ? kitInfo.kit_dir + "\\" + t.folder.replace(/\//g, "\\") : t.folder;
-            setStatus(`В папке «${prettyPath(t.folder)}» нет звуков. Положите их сюда: ${where}`, true);
+            setStatus(T(`В папке «${prettyPath(t.folder)}» нет звуков. Положите их сюда: ${where}`, `The folder "${prettyPath(t.folder)}" has no sounds. Put them here: ${where}`), true);
             return;
         }
         const buf = await loadBuffer(currentKit(), t.folder, t.sample);
         if (!buf) {
-            setStatus(`Не удалось загрузить ${t.sample}`, true);
+            setStatus(T(`Не удалось загрузить ${t.sample}`, `Could not load ${t.sample}`), true);
             return;
         }
         trigger(t, 0);
@@ -725,7 +728,7 @@ function setupNeronUI(node, host) {
         tabsBox.innerHTML = "";
         for (let b = 0; b < state.bars; b++) {
             const tab = el("button", "neron-tab" + (b === page ? " sel" : "") + (b === playPage && playing ? " playing" : ""), String(b + 1));
-            tab.title = "Показать такт " + (b + 1);
+            tab.title = T("Показать такт ", "Show bar ") + (b + 1);
             tab.addEventListener("click", () => setPage(b));
             tabsBox.appendChild(tab);
         }
@@ -751,7 +754,7 @@ function setupNeronUI(node, host) {
         if (page >= n) page = n - 1;
         saveState();
         setPage(page);
-        setStatus(`Тактов в цикле: ${n}`, false);
+        setStatus(T(`Тактов в цикле: ${n}`, `Bars in the loop: ${n}`), false);
     }
 
     function fillFolderSelect(sel, t) {
@@ -762,7 +765,7 @@ function setupNeronUI(node, host) {
             sel.appendChild(o);
         }
         if (!allFolders().includes(t.folder)) {
-            const o = el("option", "", prettyPath(t.folder) + " (нет папки)");
+            const o = el("option", "", prettyPath(t.folder) + T(" (нет папки)", " (no folder)"));
             o.value = t.folder;
             sel.appendChild(o);
         }
@@ -774,7 +777,7 @@ function setupNeronUI(node, host) {
         const files = filesOf(t.folder);
         sel.disabled = !files.length;
         if (!files.length) {
-            const o = el("option", "", "- нет файлов -");
+            const o = el("option", "", T("- нет файлов -", "- no files -"));
             o.value = "";
             sel.appendChild(o);
             return;
@@ -797,15 +800,15 @@ function setupNeronUI(node, host) {
 
         const labelBox = el("div", "neron-labelbox");
         const rm = el("button", "neron-rm", "−");
-        rm.title = "Убрать дорожку из ноды (файлы на диске остаются)";
+        rm.title = T("Убрать дорожку из ноды (файлы на диске остаются)", "Remove the track from the node (files stay on disk)");
         const colorIn = el("input", "neron-color");
         colorIn.type = "color";
         colorIn.value = t.color;
-        colorIn.title = "Цвет дорожки";
+        colorIn.title = T("Цвет дорожки", "Track color");
         const nameIn = el("input", "neron-name");
         nameIn.type = "text";
         nameIn.value = t.name;
-        nameIn.title = "Название дорожки (можно переименовать)";
+        nameIn.title = T("Название дорожки (можно переименовать)", "Track name (editable)");
         labelBox.appendChild(rm);
         labelBox.appendChild(colorIn);
         labelBox.appendChild(nameIn);
@@ -813,25 +816,25 @@ function setupNeronUI(node, host) {
         colorize(t, row, nameIn);
 
         const folderSel = el("select", "neron-sample");
-        folderSel.title = "Из какой папки берутся звуки этой дорожки";
+        folderSel.title = T("Из какой папки берутся звуки этой дорожки", "Which folder this track takes its sounds from");
         fillFolderSelect(folderSel, t);
         row.appendChild(folderSel);
 
         const select = el("select", "neron-sample");
-        select.title = "Какой звук играет на этой дорожке";
+        select.title = T("Какой звук играет на этой дорожке", "Which sound plays on this track");
         fillSampleSelect(select, t);
         row.appendChild(select);
 
         const vol = el("input", "neron-range");
         vol.type = "range"; vol.min = "0"; vol.max = "1"; vol.step = "0.01";
         vol.value = String(t.vol);
-        vol.title = "Громкость (двойной клик - сбросить)";
+        vol.title = T("Громкость (двойной клик - сбросить)", "Volume (double-click - reset)");
         row.appendChild(vol);
 
         const pan = el("input", "neron-range");
         pan.type = "range"; pan.min = "-1"; pan.max = "1"; pan.step = "0.05";
         pan.value = String(t.pan);
-        pan.title = "Баланс лево-право (двойной клик - в центр)";
+        pan.title = T("Баланс лево-право (двойной клик - в центр)", "Pan left-right (double-click - center)");
         row.appendChild(pan);
 
         const cells = [];
@@ -961,12 +964,12 @@ function setupNeronUI(node, host) {
 
         if (!info.ok) {
             const where = (info.searched && info.searched[0]) || "?";
-            setStatus(`Папка со звуками не найдена. Ищу здесь: ${where}`, true);
+            setStatus(T(`Папка со звуками не найдена. Ищу здесь: ${where}`, `Sound folder not found. Looked here: ${where}`), true);
             return;
         }
         const folders = Object.keys(info.instruments);
         if (folders.length === 0) {
-            setStatus(`В библиотеке (${info.kit_dir}) нет папок. Нажмите ПАПКА ЗВУКОВ и положите туда папки со звуками`, true);
+            setStatus(T(`В библиотеке (${info.kit_dir}) нет папок. Нажмите ПАПКА ЗВУКОВ и положите туда папки со звуками`, `The library (${info.kit_dir}) has no folders. Press SOUND FOLDER and put sound folders there`), true);
             return;
         }
         let total = 0;
@@ -976,14 +979,14 @@ function setupNeronUI(node, host) {
             if (t.sample) jobs.push(loadBuffer(kit, t.folder, t.sample));
         }
         if (total === 0) {
-            setStatus(`Папок: ${folders.length}, но звуковых файлов в них нет (${info.kit_dir})`, true);
+            setStatus(T(`Папок: ${folders.length}, но звуковых файлов в них нет (${info.kit_dir})`, `Folders: ${folders.length}, but no sound files in them (${info.kit_dir})`), true);
             return;
         }
         const results = await Promise.all(jobs);
         if (token !== loadToken) return;
         const failed = results.filter((r) => !r).length;
-        if (failed) setStatus(`Звуков: ${total}. Не загрузились: ${failed} (смотрите консоль F12)`, true);
-        else setStatus(`Библиотека «${kit}»: папок ${folders.length}, звуков ${total}`, false);
+        if (failed) setStatus(T(`Звуков: ${total}. Не загрузились: ${failed} (смотрите консоль F12)`, `Sounds: ${total}. Failed to load: ${failed} (see the F12 console)`), true);
+        else setStatus(T(`Библиотека «${kit}»: папок ${folders.length}, звуков ${total}`, `Library "${kit}": ${folders.length} folders, ${total} sounds`), false);
     }
 
     async function reloadKit(clearCache) {
@@ -992,7 +995,7 @@ function setupNeronUI(node, host) {
             bufferPromises.clear();
             bufferReady.clear();
         }
-        setStatus("Загружаю звуки...", false);
+        setStatus(T("Загружаю звуки...", "Loading sounds..."), false);
         const info = await fetchKit();
         if (token !== loadToken) return;
         await applyKit(info, token);
@@ -1018,7 +1021,7 @@ function setupNeronUI(node, host) {
         }
         saveState();
         rebuildRows(28);
-        setStatus(`Дорожка «${t.name}» убрана (файлы остались на диске)`, false);
+        setStatus(T(`Дорожка «${t.name}» убрана (файлы остались на диске)`, `Track "${t.name}" removed (files stay on disk)`), false);
     }
 
     // ---------- новая дорожка ----------
@@ -1026,18 +1029,18 @@ function setupNeronUI(node, host) {
     function fillAddFolders() {
         addFolder.innerHTML = "";
         for (const f of allFolders()) {
-            const o = el("option", "", prettyPath(f) + (filesOf(f).length ? "" : " (пусто)"));
+            const o = el("option", "", prettyPath(f) + (filesOf(f).length ? "" : T(" (пусто)", " (empty)")));
             o.value = f;
             addFolder.appendChild(o);
         }
-        const n = el("option", "", "＋ новая папка с таким названием");
+        const n = el("option", "", T("＋ новая папка с таким названием", "＋ new folder with this name"));
         n.value = "__new__";
         addFolder.appendChild(n);
     }
 
     function openAddForm() {
         if (state.tracks.length >= MAX_TRACKS) {
-            setStatus(`Максимум ${MAX_TRACKS} дорожек`, true);
+            setStatus(T(`Максимум ${MAX_TRACKS} дорожек`, `Maximum ${MAX_TRACKS} tracks`), true);
             return;
         }
         fillAddFolders();
@@ -1056,7 +1059,7 @@ function setupNeronUI(node, host) {
 
         if (folder === "__new__") {
             if (!name) {
-                setStatus("Введите название: по нему создастся папка", true);
+                setStatus(T("Введите название: по нему создастся папка", "Type a name: a folder will be created from it"), true);
                 return;
             }
             try {
@@ -1067,14 +1070,14 @@ function setupNeronUI(node, host) {
                 });
                 const data = await res.json();
                 if (!data.ok) {
-                    setStatus("Не удалось создать папку: " + data.error, true);
+                    setStatus(T("Не удалось создать папку: ", "Could not create the folder: ") + data.error, true);
                     return;
                 }
                 folder = data.folder;
                 await reloadKit(false);
-                setStatus(`Папка создана: ${data.path}. Положите в неё звуки (кнопка ПАПКА ЗВУКОВ)`, false);
+                setStatus(T(`Папка создана: ${data.path}. Положите в неё звуки (кнопка ПАПКА ЗВУКОВ)`, `Folder created: ${data.path}. Put sounds into it (SOUND FOLDER button)`), false);
             } catch (e) {
-                setStatus("Ошибка: " + e, true);
+                setStatus(T("Ошибка: ", "Error: ") + e, true);
                 return;
             }
         }
@@ -1087,9 +1090,9 @@ function setupNeronUI(node, host) {
         rebuildRows(0);
         if (!t.sample) {
             const where = kitInfo.kit_dir ? kitInfo.kit_dir + "\\" + folder.replace(/\//g, "\\") : folder;
-            setStatus(`Дорожка «${t.name}» добавлена, но в папке нет звуков. Положите их сюда: ${where}`, true);
+            setStatus(T(`Дорожка «${t.name}» добавлена, но в папке нет звуков. Положите их сюда: ${where}`, `Track "${t.name}" added, but the folder has no sounds. Put them here: ${where}`), true);
         } else {
-            setStatus(`Дорожка «${t.name}» добавлена`, false);
+            setStatus(T(`Дорожка «${t.name}» добавлена`, `Track "${t.name}" added`), false);
         }
     }
 
@@ -1110,10 +1113,10 @@ function setupNeronUI(node, host) {
                 body: JSON.stringify({ kit_name: currentKit() }),
             });
             const data = await res.json();
-            if (data.ok) setStatus("Открыта папка: " + data.path, false);
-            else setStatus(`Не удалось открыть папку автоматически. Она здесь: ${data.path || (kitInfo.kit_dir || "?")}`, true);
+            if (data.ok) setStatus(T("Открыта папка: ", "Folder opened: ") + data.path, false);
+            else setStatus(T(`Не удалось открыть папку автоматически. Она здесь: ${data.path || (kitInfo.kit_dir || "?")}`, `Could not open the folder automatically. It is here: ${data.path || (kitInfo.kit_dir || "?")}`), true);
         } catch (e) {
-            setStatus("Ошибка: " + e, true);
+            setStatus(T("Ошибка: ", "Error: ") + e, true);
         }
     });
 
@@ -1125,7 +1128,7 @@ function setupNeronUI(node, host) {
     saveBtn.addEventListener("click", () => { renderToFile(false); });
 
     async function renderToFile(silent) {
-        if (!silent) setStatus("Сохраняю...", false);
+        if (!silent) setStatus(T("Сохраняю...", "Saving..."), false);
         try {
             const res = await api.fetchApi("/neron/render", {
                 method: "POST",
@@ -1139,12 +1142,12 @@ function setupNeronUI(node, host) {
             });
             const data = await res.json();
             if (data.ok) {
-                setStatus((silent ? "Авто-сохранение " + new Date().toLocaleTimeString() + ": " : "Сохранено: ") + data.path, false);
+                setStatus((silent ? T("Авто-сохранение ", "Auto-saved ") + new Date().toLocaleTimeString() + ": " : T("Сохранено: ", "Saved: ")) + data.path, false);
             } else {
-                setStatus("Ошибка: " + data.error, true);
+                setStatus(T("Ошибка: ", "Error: ") + data.error, true);
             }
         } catch (e) {
-            setStatus("Ошибка сохранения: " + e, true);
+            setStatus(T("Ошибка сохранения: ", "Save error: ") + e, true);
         }
     }
 
@@ -1153,7 +1156,7 @@ function setupNeronUI(node, host) {
     barsPlus.addEventListener("click", () => setBars(state.bars + 1));
     barsDouble.addEventListener("click", () => {
         if (state.bars * 2 > MAX_BARS) {
-            setStatus(`Максимум ${MAX_BARS} тактов`, true);
+            setStatus(T(`Максимум ${MAX_BARS} тактов`, `Maximum ${MAX_BARS} bars`), true);
             return;
         }
         const shift = state.bars * STEPS;
@@ -1163,13 +1166,13 @@ function setupNeronUI(node, host) {
         state.bars *= 2;
         saveState();
         setPage(page);
-        setStatus(`Тактов в цикле: ${state.bars} (бит скопирован)`, false);
+        setStatus(T(`Тактов в цикле: ${state.bars} (бит скопирован)`, `Bars in the loop: ${state.bars} (beat copied)`), false);
     });
     followBtn.addEventListener("click", () => { follow = !follow; paintTabs(); });
     autoChk.addEventListener("change", () => {
         state.auto = autoChk.checked;
         saveState();
-        if (state.auto) setStatus("АВТО WAV включён: бит сам сохраняется в output/Neron_Loops", false);
+        if (state.auto) setStatus(T("АВТО WAV включён: бит сам сохраняется в output/Neron_Loops", "AUTO WAV on: the beat is saved to output/Neron_Loops automatically"), false);
     });
 
     // ---------- проекты ----------
@@ -1209,12 +1212,16 @@ function setupNeronUI(node, host) {
     // смена названия кита -> перечитать папки
     const kitWidget = getWidget("kit_name");
     if (kitWidget) {
-        const origCallback = kitWidget.callback;
-        kitWidget.callback = function () {
-            const r = origCallback ? origCallback.apply(this, arguments) : undefined;
-            reloadKit(false);
-            return r;
-        };
+        node.__neronKitReload = () => reloadKit(false);
+        if (!kitWidget.__neronWrapped) {
+            kitWidget.__neronWrapped = true;
+            const origCallback = kitWidget.callback;
+            kitWidget.callback = function () {
+                const r = origCallback ? origCallback.apply(this, arguments) : undefined;
+                if (node.__neronKitReload) node.__neronKitReload();
+                return r;
+            };
+        }
     }
 
     // ---------- запуск ----------
@@ -1273,7 +1280,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupNeronUI(this);
+            relocalize(this, (n) => setupNeronUI(n));
             return r;
         };
 
@@ -1293,4 +1300,4 @@ app.registerExtension({
     },
 });
 
-export { setupNeronUI };
+export { setupNeronUI, DRUM_PLAY_TXT };

@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, makeUserSized } from "./neron_common.js";
+import { neronTap, makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Кубики для Пульта / Cubes for the Pult
@@ -16,7 +16,6 @@ const MAX_V = 24, MAX_S = 8;
 // цвета роликов: первые три — прежние, дальше — по кругу оттенков / clip colours: first three as before, then around the hue wheel
 const VCOLORS = ["#4dabf7", "#f783ac", "#69db7c"].concat(Array.from({ length: 21 }, (_, i) => `hsl(${Math.round((40 + i * 137.5) % 360)},70%,66%)`));
 const SCOLORS = ["#ff9f43", "#54a0ff", "#1dd1a1", "#ff6b81", "#feca57", "#a29bfe", "#48dbfb", "#ee5253"];
-const T = (ru, en) => `${ru} / ${en}`;
 
 function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -77,20 +76,8 @@ function injectStyles() {
 }
 
 const HELP = {
-    video: `NERON VIDEO ×24
-===================================================
-Up to 24 video clips in one node (short 5–10 s clips for a couple of minutes).
-  • Pick a clip in slot 1 (list of input/output videos) or ⬆ upload it,
-    or drop a video file onto the slot. The next slot opens after each one.
-  • Each clip can be watched right in the node.
-  • ✕ removes a clip; the next ones move up.
-  • Wire the "videos" output into the video input of the Neron Mixer (Pult).
-    The Pult plays and joins all clips one after another (1 → 2 → … → 24).
-    Want to cut and reorder them: put the Video Sampler between the cube and
-    the Pult — the Pult then gets one finished edit.
-
-===================================================
-🇷🇺 РУССКИЙ
+    video: {
+        ru: `NERON ВИДЕО ×24
 ===================================================
 До 24 роликов в одной ноде (короткие куски по 5–10 с на пару минут).
   • Выберите ролик в слоте 1 (список роликов из input и output) или ⬆ загрузите,
@@ -102,18 +89,21 @@ Up to 24 video clips in one node (short 5–10 s clips for a couple of minutes).
     Хотите резать и переставлять — поставьте между кубиком и Пультом
     Видео-сэмплер: Пульт получит один готовый монтаж.
 `,
-    sound: `NERON SOUND ×8
+        en: `NERON VIDEO ×24
 ===================================================
-Up to eight sounds in one node.
-  • Pick a file in row 1 or ⬆ upload it (or drop an audio file onto the row).
-    The next row opens; empty rows stay hidden.
-  • ▶ — listen to the sound right here.
-  • ✕ removes a sound; the next ones move up.
-  • Wire the "sounds" output into any audio_N input of the Neron Mixer (Pult).
-    Every sound becomes its own channel there: volume, pan, M, S, level meter.
-
-===================================================
-🇷🇺 РУССКИЙ
+Up to 24 video clips in one node (short 5–10 s clips for a couple of minutes).
+  • Pick a clip in slot 1 (list of input/output videos) or ⬆ upload it,
+    or drop a video file onto the slot. The next slot opens after each one.
+  • Each clip can be watched right in the node.
+  • ✕ removes a clip; the next ones move up.
+  • Wire the "videos" output into the video input of the Neron Mixer (Pult).
+    The Pult plays and joins all clips one after another (1 → 2 → … → 24).
+    Want to cut and reorder them: put the Video Sampler between the cube and
+    the Pult — the Pult then gets one finished edit.
+`,
+    },
+    sound: {
+        ru: `NERON ЗВУК ×8
 ===================================================
 До восьми звуков в одной ноде.
   • Выберите файл в строке 1 или ⬆ загрузите (или перетащите звук на строку).
@@ -123,6 +113,17 @@ Up to eight sounds in one node.
   • Выход sounds подключите к любому входу audio_N у Neron Mixer (Пульта).
     Там каждый звук станет своим каналом: громкость, баланс, M, S, уровни.
 `,
+        en: `NERON SOUND ×8
+===================================================
+Up to eight sounds in one node.
+  • Pick a file in row 1 or ⬆ upload it (or drop an audio file onto the row).
+    The next row opens; empty rows stay hidden.
+  • ▶ — listen to the sound right here.
+  • ✕ removes a sound; the next ones move up.
+  • Wire the "sounds" output into any audio_N input of the Neron Mixer (Pult).
+    Every sound becomes its own channel there: volume, pan, M, S, level meter.
+`,
+    },
 };
 
 function showHelp(text) {
@@ -132,7 +133,7 @@ function showHelp(text) {
     box.style.cssText = "background:#1a1a1a;color:#e0e0e0;border:1px solid #444;border-radius:8px;padding:20px;max-width:760px;max-height:85vh;" +
         "overflow-y:auto;font:13px/1.5 monospace;white-space:pre-wrap;box-shadow:0 8px 32px rgba(0,0,0,0.8);";
     box.textContent = text;
-    const btn = el("button", "", "Close / Закрыть");
+    const btn = el("button", "", T("Закрыть", "Close"));
     btn.style.cssText = "display:block;margin:16px auto 0;padding:8px 24px;background:#2a5d9c;color:#fff;border:none;border-radius:4px;cursor:pointer;font:13px sans-serif;";
     btn.onclick = () => overlay.remove();
     box.append(btn);
@@ -197,8 +198,8 @@ function setupCube(node, kind) {
     const status = el("div", "ncb-status", "");
     const help = el("button", "ncb-btn", "📖");
     help.title = T("Справка", "Help");
-    help.addEventListener("click", () => showHelp(HELP[kind]));
-    [title, status, help].forEach((x) => top.appendChild(x));
+    help.addEventListener("click", () => showHelp(HELP[kind][LANG.cur === "en" ? "en" : "ru"]));
+    [title, status, langSwitcher(), help].forEach((x) => top.appendChild(x));
     root.appendChild(top);
     const box = el("div", isV ? "ncb-grid" : "ncb-list");
     root.appendChild(box);
@@ -213,7 +214,7 @@ function setupCube(node, kind) {
     function summary() {
         setStatus(items.length
             ? (isV ? T(`роликов: ${items.length} из ${MAX_V}`, `clips: ${items.length} of ${MAX_V}`) : T(`звуков: ${items.length} из ${MAX_S}`, `sounds: ${items.length} of ${MAX_S}`))
-                + " · " + (isV && items.length > 3 ? T("больше 3 — через Видео-сэмплер", "more than 3 — via the Video Sampler") : T("провод → Пульт", "wire → Pult"))
+                + " · " + (isV && items.length > 1 ? T("резы и переходы — через Видео-сэмплер", "cuts and transitions — via the Video Sampler") : T("провод → Пульт", "wire → Pult"))
             : (isV ? T("выберите ролик в слоте 1", "pick a clip in slot 1") : T("выберите звук в строке 1", "pick a sound in row 1")));
     }
 
@@ -461,7 +462,7 @@ app.registerExtension({
         const created = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = created ? created.apply(this, arguments) : undefined;
-            setupCube(this, kind);
+            relocalize(this, (n) => setupCube(n, kind));
             return r;
         };
         const conf = nodeType.prototype.onConfigure;

@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, makeUserSized } from "./neron_common.js";
+import { neronTap, makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Audio Loader
@@ -95,15 +95,16 @@ function setupLoaderUI(node) {
     const root = el("div", "na-root");
 
     const r1 = el("div", "na-row");
-    r1.appendChild(el("span", "na-lbl", "ФАЙЛ"));
+    r1.appendChild(el("span", "na-lbl", T("ФАЙЛ", "FILE")));
     const sel = el("select", "na-sel");
-    sel.title = "Звуковые файлы из папок input и output ComfyUI";
+    sel.title = T("Звуковые файлы из папок input и output ComfyUI", "Sound files from the ComfyUI input and output folders");
     r1.appendChild(sel);
+    r1.appendChild(langSwitcher());
     const refreshBtn = el("button", "na-btn", "⟳");
-    refreshBtn.title = "Обновить список файлов";
-    const uploadBtn = el("button", "na-btn", "ЗАГРУЗИТЬ");
+    refreshBtn.title = T("Обновить список файлов", "Refresh the file list");
+    const uploadBtn = el("button", "na-btn", T("ЗАГРУЗИТЬ", "UPLOAD"));
     uploadBtn.style.background = "#3b6fb6";
-    uploadBtn.title = "Выбрать звуковой файл на компьютере (копия ляжет в input/Neron_Audio)";
+    uploadBtn.title = T("Выбрать звуковой файл на компьютере (копия ляжет в input/Neron_Audio)", "Pick a sound file on your computer (a copy goes to input/Neron_Audio)");
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = "audio/*,.wav,.mp3,.flac,.ogg,.opus,.m4a,.aac,.wma,.aif,.aiff";
@@ -117,7 +118,7 @@ function setupLoaderUI(node) {
     const canvas = el("canvas");
     canvas.width = W; canvas.height = H;
     const ph = el("div", "na-ph");
-    const note = el("div", "na-note", "Выберите файл в списке или нажмите ЗАГРУЗИТЬ");
+    const note = el("div", "na-note", T("Выберите файл в списке или нажмите ЗАГРУЗИТЬ", "Pick a file from the list or press UPLOAD"));
     wave.appendChild(canvas); wave.appendChild(note); wave.appendChild(ph);
     root.appendChild(wave);
 
@@ -126,18 +127,18 @@ function setupLoaderUI(node) {
     playBtn.style.background = "#3fa34d";
     const stopBtn = el("button", "na-btn", "■ STOP");
     stopBtn.style.background = "#b3414a";
-    const resetBtn = el("button", "na-btn", "СБРОС ОБРЕЗКИ");
-    resetBtn.title = "Играть и отдавать файл целиком";
+    const resetBtn = el("button", "na-btn", T("СБРОС ОБРЕЗКИ", "RESET TRIM"));
+    resetBtn.title = T("Играть и отдавать файл целиком", "Play and pass the whole file");
     const loopLbl = el("label", "na-check");
     const loopCb = document.createElement("input");
     loopCb.type = "checkbox";
     loopLbl.appendChild(loopCb);
-    loopLbl.appendChild(document.createTextNode("ПО КРУГУ"));
+    loopLbl.appendChild(document.createTextNode(T("ПО КРУГУ", "LOOP")));
     const info = el("div", "na-info", "");
     [playBtn, stopBtn, resetBtn, loopLbl, info].forEach((x) => r3.appendChild(x));
     root.appendChild(r3);
 
-    const status = el("div", "na-status", "Клик по волне - перемотка. Жёлтые края отрезка можно тянуть мышкой");
+    const status = el("div", "na-status", T("Клик по волне - перемотка. Жёлтые края отрезка можно тянуть мышкой", "Click the wave to seek. Drag the yellow trim edges with the mouse"));
     root.appendChild(status);
     function setStatus(t, err) { status.textContent = t; status.title = t; status.className = "na-status" + (err ? " err" : ""); }
 
@@ -148,8 +149,8 @@ function setupLoaderUI(node) {
     const getStart = () => Math.max(0, Number(startW ? startW.value : 0) || 0);
     const getEnd = () => {
         const e = Number(endW ? endW.value : 0) || 0;
-        const T = total();
-        return e > 0 && (!T || e < T) ? e : T;
+        const tot = total();
+        return e > 0 && (!tot || e < tot) ? e : tot;
     };
 
     function setWidget(w, v) {
@@ -162,7 +163,7 @@ function setupLoaderUI(node) {
     function fillSelect() {
         const cur = curFile();
         sel.innerHTML = "";
-        const first = el("option", "", st.files.length ? "- выберите файл -" : "- файлов пока нет: нажмите ЗАГРУЗИТЬ -");
+        const first = el("option", "", st.files.length ? T("- выберите файл -", "- pick a file -") : T("- файлов пока нет: нажмите ЗАГРУЗИТЬ -", "- no files yet: press UPLOAD -"));
         first.value = "";
         sel.appendChild(first);
         const items = st.files.slice();
@@ -191,13 +192,13 @@ function setupLoaderUI(node) {
         const key = f ? keyOf(f) : "";
         if (!f) {
             st.buf = null; st.loadedKey = "";
-            note.style.display = "flex"; note.textContent = "Выберите файл в списке или нажмите ЗАГРУЗИТЬ";
+            note.style.display = "flex"; note.textContent = T("Выберите файл в списке или нажмите ЗАГРУЗИТЬ", "Pick a file from the list or press UPLOAD");
             drawWave(); showInfo();
             return;
         }
         if (st.loading || st.loadedKey === key || st.failedKey === key) return;
         st.loading = true;
-        note.style.display = "flex"; note.textContent = "Загружаю звук...";
+        note.style.display = "flex"; note.textContent = T("Загружаю звук...", "Loading sound...");
         try {
             const res = await api.fetchApi("/neron/preview_wav", {
                 method: "POST",
@@ -211,12 +212,12 @@ function setupLoaderUI(node) {
             st.loadedKey = key;
             st.failedKey = "";
             note.style.display = "none";
-            setStatus("Файл загружен. Клик по волне - перемотка, жёлтые края отрезка можно тянуть", false);
+            setStatus(T("Файл загружен. Клик по волне - перемотка, жёлтые края отрезка можно тянуть", "File loaded. Click the wave to seek, drag the yellow trim edges"), false);
             showPosLine();
         } catch (e) {
             st.buf = null; st.loadedKey = ""; st.failedKey = key;
             note.style.display = "flex"; note.textContent = String(e && e.message ? e.message : e);
-            setStatus("Не удалось загрузить файл: " + (e && e.message ? e.message : e), true);
+            setStatus(T("Не удалось загрузить файл: ", "Could not load the file: ") + (e && e.message ? e.message : e), true);
         } finally {
             st.loading = false;
         }
@@ -231,8 +232,8 @@ function setupLoaderUI(node) {
         const L = buf.getChannelData(0);
         const R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
         const per = Math.max(1, Math.floor(buf.length / W));
-        const T = buf.duration;
-        const a = getStart() / T * W, b = getEnd() / T * W;
+        const tot = buf.duration;
+        const a = getStart() / tot * W, b = getEnd() / tot * W;
         for (let x = 0; x < W; x++) {
             let peak = 0;
             const i0 = x * per, i1 = Math.min(buf.length, i0 + per);
@@ -252,7 +253,7 @@ function setupLoaderUI(node) {
     function showInfo() {
         if (!st.buf) { info.textContent = ""; return; }
         const s = getStart(), e = getEnd();
-        info.textContent = `всего ${fmtT(st.buf.duration)} · отрезок ${fmtT(s)} - ${fmtT(e)} (${(e - s).toFixed(2)} с)`;
+        info.textContent = T(`всего ${fmtT(st.buf.duration)} · отрезок ${fmtT(s)} - ${fmtT(e)} (${(e - s).toFixed(2)} с)`, `total ${fmtT(st.buf.duration)} · segment ${fmtT(s)} - ${fmtT(e)} (${(e - s).toFixed(2)} s)`);
         info.title = info.textContent;
     }
 
@@ -265,17 +266,17 @@ function setupLoaderUI(node) {
     }
 
     function showPosLine() {
-        const T = total();
-        if (!T) { ph.style.display = "none"; return; }
+        const tot = total();
+        if (!tot) { ph.style.display = "none"; return; }
         ph.style.display = "block";
-        ph.style.left = (st.pos / T * 100) + "%";
+        ph.style.left = (st.pos / tot * 100) + "%";
     }
 
     wave.addEventListener("pointerdown", (ev) => {
         if (!st.buf) return;
         const r = wave.getBoundingClientRect();
-        const T = total();
-        const px = (t) => r.left + (t / T) * r.width;
+        const tot = total();
+        const px = (t) => r.left + (t / tot) * r.width;
         const dS = Math.abs(ev.clientX - px(getStart()));
         const dE = Math.abs(ev.clientX - px(getEnd()));
         if (Math.min(dS, dE) <= 8) st.drag = dS <= dE ? "start" : "end";
@@ -288,7 +289,7 @@ function setupLoaderUI(node) {
     function moveDrag(ev) {
         if (!st.drag || !st.buf) return;
         const t = xToTime(ev.clientX);
-        const T = total();
+        const tot = total();
         if (st.drag === "seek") {
             st.pos = t;
             showPosLine();
@@ -298,7 +299,7 @@ function setupLoaderUI(node) {
         if (st.drag === "start") setWidget(startW, Math.min(t, getEnd() - 0.05));
         else {
             const v = Math.max(t, getStart() + 0.05);
-            setWidget(endW, v >= T - 0.01 ? 0 : v);
+            setWidget(endW, v >= tot - 0.01 ? 0 : v);
         }
         drawWave(); showInfo();
     }
@@ -335,11 +336,11 @@ function setupLoaderUI(node) {
     }
 
     function startPlay() {
-        if (!st.buf) { setStatus("Сначала выберите файл", true); return; }
+        if (!st.buf) { setStatus(T("Сначала выберите файл", "Pick a file first"), true); return; }
         const ctx = getCtx();
         if (ctx.state === "suspended") ctx.resume().catch(() => {});
         const s = getStart(), e = getEnd();
-        if (e - s < 0.02) { setStatus("Отрезок пустой: проверьте начало и конец", true); return; }
+        if (e - s < 0.02) { setStatus(T("Отрезок пустой: проверьте начало и конец", "The segment is empty: check start and end"), true); return; }
         // свежая позиция (если уже играло - берём место из выбранной st.pos)
         if (st.play) {
             try { st.play.src.onended = null; st.play.src.stop(); } catch (er) { /* ок */ }
@@ -385,7 +386,7 @@ function setupLoaderUI(node) {
     function restartPlay() { if (st.play) startPlay(); }
 
     playBtn.addEventListener("click", startPlay);
-    stopBtn.addEventListener("click", () => { stopPlay(); setStatus("Пауза: PLAY продолжит с этого места. Клик по волне - перемотка", false); });
+    stopBtn.addEventListener("click", () => { stopPlay(); setStatus(T("Пауза: PLAY продолжит с этого места. Клик по волне - перемотка", "Paused: PLAY continues from here. Click the wave to seek"), false); });
     loopCb.addEventListener("change", restartPlay);
     resetBtn.addEventListener("click", () => {
         setWidget(startW, 0); setWidget(endW, 0);
@@ -419,18 +420,18 @@ function setupLoaderUI(node) {
         const file = fileInput.files && fileInput.files[0];
         fileInput.value = "";
         if (!file) return;
-        setStatus("Загружаю " + file.name + "...", false);
+        setStatus(T("Загружаю ", "Uploading ") + file.name + "...", false);
         try {
             const fd = new FormData();
             fd.append("file", file, file.name);
             const res = await api.fetchApi("/neron/upload_audio", { method: "POST", body: fd });
             const d = await res.json();
-            if (!d.ok) { setStatus("Не удалось загрузить: " + d.error, true); return; }
+            if (!d.ok) { setStatus(T("Не удалось загрузить: ", "Upload failed: ") + d.error, true); return; }
             await refreshList();
             selectFile({ name: d.name, subfolder: d.subfolder, type: d.type });
-            setStatus("Файл загружен: input/" + d.subfolder + "/" + d.name, false);
+            setStatus(T("Файл загружен: input/", "File uploaded: input/") + d.subfolder + "/" + d.name, false);
         } catch (e) {
-            setStatus("Ошибка загрузки: " + e, true);
+            setStatus(T("Ошибка загрузки: ", "Upload error: ") + e, true);
         }
     });
 
@@ -473,7 +474,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupLoaderUI(this);
+            relocalize(this, setupLoaderUI);
             return r;
         };
 

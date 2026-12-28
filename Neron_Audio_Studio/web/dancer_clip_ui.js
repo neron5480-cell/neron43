@@ -1,5 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Dancer (видео)
@@ -246,18 +247,18 @@ function setupClip(node) {
 
     const root = el("div", "nc-root");
     const r1 = el("div", "nc-row");
-    r1.appendChild(el("span", "nc-lbl", "РОЛИК"));
+    r1.appendChild(el("span", "nc-lbl", T("РОЛИК", "CLIP")));
     const sel = el("select", "nc-sel");
-    sel.title = "Ролики из папки input/Neron_Dancers";
+    sel.title = T("Ролики из папки input/Neron_Dancers", "Clips from the input/Neron_Dancers folder");
     const refreshBtn = el("button", "nc-btn", "⟳");
-    refreshBtn.title = "Обновить список роликов";
-    const uploadBtn = el("button", "nc-btn", "ЗАГРУЗИТЬ");
+    refreshBtn.title = T("Обновить список роликов", "Refresh the clip list");
+    const uploadBtn = el("button", "nc-btn", T("ЗАГРУЗИТЬ", "UPLOAD"));
     uploadBtn.style.background = "#3b6fb6";
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = "video/*,.webm,.mp4,.m4v,.mov,.gif";
     fileInput.style.display = "none";
-    [sel, refreshBtn, uploadBtn, fileInput].forEach((x) => r1.appendChild(x));
+    [sel, langSwitcher(), refreshBtn, uploadBtn, fileInput].forEach((x) => r1.appendChild(x));
     const ovl = el("div", "nc-ovl");
     ovl.appendChild(r1);
     const params = el("div", "nc-params");
@@ -275,19 +276,19 @@ function setupClip(node) {
     canvas.style.display = "none";
     const cctx = canvas.getContext("2d", { willReadFrequently: true });
     vwrap.appendChild(video); vwrap.appendChild(canvas);
-    const note = el("div", "nc-note", "Положите ролик с танцем в папку input/Neron_Dancers\nили нажмите ЗАГРУЗИТЬ");
+    const note = el("div", "nc-note", T("Положите ролик с танцем в папку input/Neron_Dancers\nили нажмите ЗАГРУЗИТЬ", "Put a dance clip into the input/Neron_Dancers folder\nor press UPLOAD"));
     note.style.whiteSpace = "pre-line";
     stage.appendChild(bgCanvas); stage.appendChild(glow); stage.appendChild(vwrap); stage.appendChild(note);
     root.appendChild(ovl);
     root.appendChild(stage);
     const gear = el("button", "nc-gear", "⚙");
-    gear.title = "Настройки (закрепить / скрыть)";
+    gear.title = T("Настройки (закрепить / скрыть)", "Settings (pin / hide)");
     root.appendChild(gear);
 
     const status = el("div", "nc-status", "");
     root.appendChild(status);
     function setStatus(t, err) { status.textContent = t; status.title = t; status.className = "nc-status" + (err ? " err" : ""); }
-    const rulesText = () => `Правила: до ${st.rules.mb} МБ, до ${st.rules.sec} с, до ${st.rules.side} px. Лучше webm с прозрачным фоном или однотонный фон + remove_bg`;
+    const rulesText = () => T(`Правила: до ${st.rules.mb} МБ, до ${st.rules.sec} с, до ${st.rules.side} px. Лучше webm с прозрачным фоном или однотонный фон + remove_bg`, `Limits: up to ${st.rules.mb} MB, ${st.rules.sec} s, ${st.rules.side} px. Best: webm with alpha, or a plain background + remove_bg`);
     setStatus(rulesText(), false);
 
     const curFile = () => parseValue(clipW ? clipW.value : "");
@@ -295,7 +296,7 @@ function setupClip(node) {
     function fillSelect() {
         const cur = curFile();
         sel.innerHTML = "";
-        const first = el("option", "", st.files.length ? "- выберите ролик -" : "- роликов пока нет: нажмите ЗАГРУЗИТЬ -");
+        const first = el("option", "", st.files.length ? T("- выберите ролик -", "- pick a clip -") : T("- роликов пока нет: нажмите ЗАГРУЗИТЬ -", "- no clips yet: press UPLOAD -"));
         first.value = "";
         sel.appendChild(first);
         const items = st.files.slice();
@@ -338,10 +339,10 @@ function setupClip(node) {
         if (!f) {
             video.removeAttribute("src"); video.load();
             note.style.display = "flex";
-            note.textContent = "Положите ролик с танцем в папку input/Neron_Dancers\nили нажмите ЗАГРУЗИТЬ";
+            note.textContent = T("Положите ролик с танцем в папку input/Neron_Dancers\nили нажмите ЗАГРУЗИТЬ", "Put a dance clip into the input/Neron_Dancers folder\nor press UPLOAD");
             return;
         }
-        note.style.display = "flex"; note.textContent = "Загружаю ролик...";
+        note.style.display = "flex"; note.textContent = T("Загружаю ролик...", "Loading clip...");
         const q = `filename=${encodeURIComponent(f.name)}&subfolder=${encodeURIComponent(f.subfolder)}&type=${encodeURIComponent(f.type)}`;
         video.src = api.apiURL("/view?" + q);
         video.load();
@@ -351,7 +352,7 @@ function setupClip(node) {
         st.ready = true;
         note.style.display = "none";
         const d = video.duration;
-        if (d > st.rules.sec + 0.5) setStatus(`Ролик длинный (${d.toFixed(1)} с), лучше до ${st.rules.sec} с`, true);
+        if (d > st.rules.sec + 0.5) setStatus(T(`Ролик длинный (${d.toFixed(1)} с), лучше до ${st.rules.sec} с`, `The clip is long (${d.toFixed(1)} s), better up to ${st.rules.sec} s`), true);
         else setStatus(rulesText(), false);
         video.currentTime = 0;
         video.play().then(() => { if (st.rate < 0.07) video.pause(); }).catch(() => {});
@@ -359,7 +360,7 @@ function setupClip(node) {
     video.addEventListener("error", () => {
         st.ready = false;
         note.style.display = "flex";
-        note.textContent = "Браузер не смог открыть этот ролик.\nЛучше всего подходит webm (VP9) или mp4 (h264).";
+        note.textContent = T("Браузер не смог открыть этот ролик.\nЛучше всего подходит webm (VP9) или mp4 (h264).", "The browser could not open this clip.\nBest formats: webm (VP9) or mp4 (h264).");
     });
 
     // ---------- убрать однотонный фон ----------
@@ -495,7 +496,7 @@ function setupClip(node) {
         }
 
         const bpm = Math.round(60 / st.period);
-        const info = playing ? `темп ~${bpm} BPM · скорость x${st.rate.toFixed(2)}${st.measured ? "" : " · ловлю ритм..."}` : "";
+        const info = playing ? T(`темп ~${bpm} BPM · скорость x${st.rate.toFixed(2)}${st.measured ? "" : " · ловлю ритм..."}`, `tempo ~${bpm} BPM · speed x${st.rate.toFixed(2)}${st.measured ? "" : " · catching the beat..."}`) : "";
         if (info !== st.info) {
             st.info = info;
             if (info) setStatus(info, false); else setStatus(rulesText(), false);
@@ -514,18 +515,18 @@ function setupClip(node) {
         const file = fileInput.files && fileInput.files[0];
         fileInput.value = "";
         if (!file) return;
-        setStatus("Загружаю " + file.name + "...", false);
+        setStatus(T("Загружаю ", "Uploading ") + file.name + "...", false);
         try {
             const fd = new FormData();
             fd.append("file", file, file.name);
             const res = await api.fetchApi("/neron/upload_dancer", { method: "POST", body: fd });
             const d = await res.json();
-            if (!d.ok) { setStatus("Не подошло: " + d.error, true); return; }
+            if (!d.ok) { setStatus(T("Не подошло: ", "Rejected: ") + d.error, true); return; }
             await refreshList();
             selectFile({ name: d.name, subfolder: d.subfolder, type: d.type });
-            setStatus("Ролик загружен: input/" + d.subfolder + "/" + d.name + (d.warn ? " (" + d.warn + ")" : ""), false);
+            setStatus(T("Ролик загружен: input/", "Clip uploaded: input/") + d.subfolder + "/" + d.name + (d.warn ? " (" + d.warn + ")" : ""), false);
         } catch (e) {
-            setStatus("Ошибка загрузки: " + e, true);
+            setStatus(T("Ошибка загрузки: ", "Upload error: ") + e, true);
         }
     });
 
@@ -555,35 +556,43 @@ function setupClip(node) {
         l.appendChild(inp); l.appendChild(document.createTextNode(label)); row.appendChild(l);
         ctl.push(() => { if (w) inp.checked = !!w.value; });
     }
-    function mkSelect(row, label, w, fallback) {
+    function mkSelect(row, label, w, fallback, txt) {
         const l = el("label"); l.appendChild(document.createTextNode(label));
         const inp = el("select", "nc-sel"); inp.style.flex = "none"; inp.style.minWidth = "70px";
         const vals = (w && w.options && Array.isArray(w.options.values)) ? w.options.values : fallback;
-        for (const v of vals) { const o = el("option", "", v); o.value = v; inp.appendChild(o); }
+        for (const v of vals) { const o = el("option", "", txt && txt[v] ? T(txt[v][0], txt[v][1]) : v); o.value = v; inp.appendChild(o); }
         inp.addEventListener("change", () => setW(w, inp.value));
         inp.addEventListener("keydown", (e) => e.stopPropagation());
         l.appendChild(inp); row.appendChild(l);
         ctl.push(() => { if (w) inp.value = w.value; });
     }
+    const BG_MODE_TXT = { "нет": ["нет", "none"], "полосы": ["полосы", "stripes"], "сетка": ["сетка", "grid"], "лучи": ["лучи", "rays"] };
+    const BG_COL_TXT = { "розовая": ["розовая", "pink"], "голубая": ["голубая", "blue"], "сиреневая": ["сиреневая", "lilac"], "рыжая": ["рыжая", "ginger"], "серебро": ["серебро", "silver"] };
     const pr1 = addRow();
-    mkSelect(pr1, "ФОН", bgModeW, ["нет", "полосы", "сетка", "лучи"]);
-    mkSelect(pr1, "ЦВЕТ", bgColW, ["розовая", "голубая", "сиреневая", "рыжая", "серебро"]);
+    mkSelect(pr1, T("ФОН", "BACKGROUND"), bgModeW, ["нет", "полосы", "сетка", "лучи"], BG_MODE_TXT);
+    mkSelect(pr1, T("ЦВЕТ", "COLOR"), bgColW, ["розовая", "голубая", "сиреневая", "рыжая", "серебро"], BG_COL_TXT);
     const pr2 = addRow();
-    const bl = el("label"); bl.appendChild(document.createTextNode("УДАРОВ В КРУГЕ"));
-    const bn = document.createElement("input"); bn.type = "number"; bn.min = 1; bn.max = 64; bn.step = 1;
-    bn.addEventListener("change", () => setW(beatsW, clampN(Math.round(Number(bn.value) || 8), 1, 64)));
-    bn.addEventListener("keydown", (e) => e.stopPropagation());
-    bl.appendChild(bn); pr2.appendChild(bl);
-    ctl.push(() => { if (beatsW) bn.value = beatsW.value; });
-    mkRange(pr2, "СДВИГ", shiftW, 0, 1, 0.01);
+    const bl = el("label"); bl.appendChild(document.createTextNode(T("УДАРОВ В КРУГЕ", "BEATS PER LOOP")));
+    // ползунок вместо цифр / a slider instead of digits
+    const bRange = document.createElement("input");
+    bRange.type = "range"; bRange.min = "1"; bRange.max = "32"; bRange.step = "1";
+    const bVal = el("span", "", ""); bVal.style.minWidth = "22px";
+    bRange.addEventListener("input", () => { const n = clampN(Math.round(Number(bRange.value) || 8), 1, 64); bVal.textContent = String(n); setW(beatsW, n); });
+    bRange.addEventListener("keydown", (e) => e.stopPropagation());
+    bl.appendChild(bRange); bl.appendChild(bVal); pr2.appendChild(bl);
+    ctl.push(() => {
+        const n = clampN(Math.round(Number(beatsW ? beatsW.value : bRange.value) || 8), 1, 64);
+        bRange.value = String(clampN(n, 1, 32)); bVal.textContent = String(n);
+    });
+    mkRange(pr2, T("СДВИГ", "SHIFT"), shiftW, 0, 1, 0.01);
     const pr3 = addRow();
-    mkCheck(pr3, "ВЫРЕЗАТЬ ФОН", bgW);
-    mkRange(pr3, "ДОПУСК", tolW, 1, 100, 1);
+    mkCheck(pr3, T("ВЫРЕЗАТЬ ФОН", "REMOVE BACKGROUND"), bgW);
+    mkRange(pr3, T("ДОПУСК", "TOLERANCE"), tolW, 1, 100, 1);
     const pr4 = addRow();
     const cleanLbl = el("label");
     const cleanCb = document.createElement("input"); cleanCb.type = "checkbox";
     cleanLbl.appendChild(cleanCb);
-    cleanLbl.appendChild(document.createTextNode("ЧИСТЫЙ ЭКРАН (прятать рамку и заголовок ноды)"));
+    cleanLbl.appendChild(document.createTextNode(T("ЧИСТЫЙ ЭКРАН (прятать рамку и заголовок ноды)", "CLEAN SCREEN (hide the node frame and title)")));
     pr4.appendChild(cleanLbl);
     const syncCtl = () => ctl.forEach((f) => f());
 
@@ -615,7 +624,7 @@ function setupClip(node) {
     function trySet(obj, key, val) { try { obj[key] = val; } catch (e) { /* ок */ } }
 
     function applyChrome(resize) {
-        try { applyChromeInner(resize); } catch (e) { console.warn("[Neron] чистый экран не применился:", e); }
+        try { applyChromeInner(resize); } catch (e) { console.warn(T("[Neron] чистый экран не применился:", "[Neron] clean screen failed:"), e); }
     }
     function applyChromeInner(resize) {
         const clean = getClean();
@@ -728,7 +737,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupClip(this);
+            relocalize(this, setupClip);
             return r;
         };
 

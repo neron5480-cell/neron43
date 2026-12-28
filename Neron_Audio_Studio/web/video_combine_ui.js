@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { makeUserSized } from "./neron_common.js";
+import { makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Video Combine
@@ -41,10 +41,14 @@ function setupVideoCombine(node) {
     video.loop = true;
     video.playsInline = true;
     video.preload = "auto";
-    const hint = el("div", "nv-hint", "Подключите video (готовое видео) или images (кадры) и нажмите Queue. Результат появится здесь.");
+    const hint = el("div", "nv-hint", T("Подключите video (готовое видео) или images (кадры) и нажмите Queue. Результат появится здесь.", "Wire video (a finished video) or images (frames) and press Queue. The result appears here."));
     box.appendChild(video);
     box.appendChild(hint);
     const info = el("div", "nv-info", "");
+    const bar = el("div", "nv-bar");
+    bar.style.cssText = "display:flex;align-items:center;justify-content:flex-end;flex:none;gap:6px";
+    bar.appendChild(langSwitcher());
+    root.appendChild(bar);
     root.appendChild(box);
     root.appendChild(info);
     // стрелки и пробел внутри плеера не должны управлять схемой
@@ -62,7 +66,7 @@ function setupVideoCombine(node) {
         video.src = typeof api.apiURL === "function" ? api.apiURL(q) : q;
         video.style.display = "block";
         hint.style.display = "none";
-        info.textContent = `Сохранено: output/${f.subfolder ? f.subfolder + "/" : ""}${f.filename}`;
+        info.textContent = T(`Сохранено: output/${f.subfolder ? f.subfolder + "/" : ""}${f.filename}`, `Saved: output/${f.subfolder ? f.subfolder + "/" : ""}${f.filename}`);
         info.title = info.textContent;
         const p = video.play();
         if (p && p.catch) p.catch(() => {});
@@ -81,7 +85,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupVideoCombine(this);
+            relocalize(this, setupVideoCombine);
             return r;
         };
 

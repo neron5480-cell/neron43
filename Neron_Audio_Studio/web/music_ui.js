@@ -1,9 +1,9 @@
 // Neron Music / Музыка — барабаны и пианино в одной ноде (вкладки), общий темп.
 // Drums and piano in one node (tabs), one tempo.
 import { app } from "../../scripts/app.js";
-import { makeUserSized } from "./neron_common.js";
-import { setupNeronUI } from "./drum_ui.js";
-import { setupPianoUI } from "./piano_roll_ui.js";
+import { makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { setupNeronUI, DRUM_PLAY_TXT } from "./drum_ui.js";
+import { setupPianoUI, PIANO_PLAY_TXT } from "./piano_roll_ui.js";
 
 const TAB_H = 40;
 
@@ -53,8 +53,8 @@ function setupMusicUI(node) {
     const mkTab = (key, icon, ru, en, color) => {
         const b = el("button", "nmu-tab");
         b.style.setProperty("--c", color);
-        b.innerHTML = `${icon} ${ru}<i>${en}</i><span class="dot"></span>`;
-        b.title = `${ru} / ${en}`;
+        b.innerHTML = `${icon} ${T(ru, en)}<span class="dot"></span>`;
+        b.title = T(ru, en);
         b.addEventListener("click", () => show(key));
         tabs.appendChild(b);
         return b;
@@ -62,29 +62,30 @@ function setupMusicUI(node) {
     const tabD = mkTab("drums", "🥁", "БАРАБАНЫ", "Drums", "#ff9f43");
     const tabP = mkTab("piano", "🎹", "ПИАНИНО", "Piano", "#54a0ff");
     tabs.appendChild(el("div", "nmu-sp"));
-    const hint = el("div", "nmu-hint", "В Пульт идут 2 канала: барабаны и пианино / 2 channels go to the Pult");
+    const hint = el("div", "nmu-hint", T("В Пульт идут 2 канала: барабаны и пианино", "2 channels go to the Pult: drums and piano"));
     tabs.appendChild(hint);
-    const playAll = el("button", "nmu-btn", "▶ ВСЁ ВМЕСТЕ / ALL");
+    const playAll = el("button", "nmu-btn", "▶ " + T("ВСЁ ВМЕСТЕ", "ALL"));
     playAll.style.background = "#3fa34d";
-    playAll.title = "Играть барабаны и пианино вместе / Play drums and piano together";
+    playAll.title = T("Играть барабаны и пианино вместе", "Play drums and piano together");
     const stopAll = el("button", "nmu-btn", "■");
     stopAll.style.background = "#b3414a";
-    stopAll.title = "Остановить всё / Stop all";
+    stopAll.title = T("Остановить всё", "Stop all");
     const helpBtn = el("button", "nmu-btn", "📖");
     helpBtn.style.background = "#4a4e5a";
-    helpBtn.title = "Помощь / Help";
+    helpBtn.title = T("Помощь", "Help");
+    tabs.appendChild(langSwitcher());
     tabs.appendChild(playAll);
     tabs.appendChild(stopAll);
     tabs.appendChild(helpBtn);
     root.appendChild(tabs);
 
     const help = el("div", "nmu-help");
-    help.innerHTML =
-        "<b>RU:</b> Вкладки сверху — <b>🥁 барабаны</b> и <b>🎹 пианино</b>. Темп общий: поменяли в одной вкладке — поменялся и в другой. "
-        + "<b>▶ ВСЁ ВМЕСТЕ</b> — играть обе части разом. Подключите выход <b>sounds</b> к Пульту: там будет <b>2 канала</b> "
-        + "(у каждого своя громкость, эквалайзер и эхо). Выход <b>audio</b> — всё вместе одним звуком.<br>"
-        + "<b>EN:</b> Tabs on top — <b>🥁 drums</b> and <b>🎹 piano</b>. One tempo for both. <b>▶ ALL</b> plays both parts together. "
-        + "Wire <b>sounds</b> into the Pult: you get <b>2 channels</b> (each with its own volume, EQ and reverb). <b>audio</b> is everything as one sound.";
+    help.innerHTML = LANG.cur === "en"
+        ? ("Tabs on top — <b>🥁 drums</b> and <b>🎹 piano</b>. One tempo for both. <b>▶ ALL</b> plays both parts together. "
+            + "Wire <b>sounds</b> into the Pult: you get <b>2 channels</b> (each with its own volume, EQ and reverb). <b>audio</b> is everything as one sound.")
+        : ("Вкладки сверху — <b>🥁 барабаны</b> и <b>🎹 пианино</b>. Темп общий: поменяли в одной вкладке — поменялся и в другой. "
+            + "<b>▶ ВСЁ ВМЕСТЕ</b> — играть обе части разом. Подключите выход <b>sounds</b> к Пульту: там будет <b>2 канала</b> "
+            + "(у каждого своя громкость, эквалайзер и эхо). Выход <b>audio</b> — всё вместе одним звуком.");
     root.appendChild(help);
     helpBtn.addEventListener("click", () => {
         help.style.display = help.style.display === "block" ? "none" : "block";
@@ -109,8 +110,8 @@ function setupMusicUI(node) {
     const reloadP = node.neronReload, disposeP = node.neronDispose;
 
     const btnIn = (part, text) => [...part.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(text));
-    const playD = () => btnIn(partD, "▶ PLAY"), stopD = () => btnIn(partD, "■ STOP");
-    const playP = () => btnIn(partP, "▶ PLAY"), stopP = () => btnIn(partP, "■ STOP");
+    const playD = () => btnIn(partD, DRUM_PLAY_TXT.play), stopD = () => btnIn(partD, DRUM_PLAY_TXT.stop);
+    const playP = () => btnIn(partP, PIANO_PLAY_TXT.play), stopP = () => btnIn(partP, PIANO_PLAY_TXT.stop);
 
     // игра — видно по точке на вкладке
     const playing = { d: false, p: false };
@@ -172,7 +173,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupMusicUI(this);
+            relocalize(this, setupMusicUI);
             return r;
         };
         const onConfigure = nodeType.prototype.onConfigure;

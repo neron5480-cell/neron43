@@ -1,7 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, createProjectBar, makeUserSized, peakOf, meterStep, drawMeter } from "./neron_common.js";
-import { ROOMS, ROOM_ORDER, ROOM_NAME, roomImpulse, makeKnob } from "./neron_common.js";
+import { neronTap, createProjectBar, makeUserSized, peakOf, meterStep, drawMeter, ROOMS, ROOM_ORDER, roomName, roomImpulse, makeKnob, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Mixer
@@ -38,7 +37,6 @@ const SLOT_OK = (k) => SUB_RE.test(k) || k === VIDEO_SLOT;
 const VIDEO_RE = /\.(mp4|webm|mov|m4v|ogv)(\s*\[\w+\])?$/i;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const T = (ru, en) => `${ru} / ${en}`;
 
 function el(tag, className, text) {
     const e = document.createElement(tag);
@@ -412,7 +410,7 @@ function setupMixerUI(node) {
             const end = Math.max(0, Number(widgetValue(o, "end_sec")) || 0);
             return {
                 originId: o.id, node: o, kind: "file", label: cls === "LoadAudio" ? "LOAD AUDIO" : "AUDIO FILE",
-                sub: f ? f.name : "файл не выбран",
+                sub: f ? f.name : T("файл не выбран", "no file chosen"),
                 spec: f ? { type: "file", name: f.name, subfolder: f.subfolder, kind: f.kind, start, end } : null,
             };
         }
@@ -442,7 +440,7 @@ function setupMixerUI(node) {
         if (cls === "NeronArrange") {
             // поле слышно заранее: сервер сводит его целиком (вместе с его входами)
             const inputs = typeof o.neronArrangeInputs === "function" ? o.neronArrangeInputs() : {};
-            return { originId: o.id, node: o, kind: "arrange", label: "FIELD / ПОЛЕ", sub: title, spec: { type: "arrange", json: String(widgetValue(o, "field_json") || "{}"), inputs } };
+            return { originId: o.id, node: o, kind: "arrange", label: T("ПОЛЕ", "FIELD"), sub: title, spec: { type: "arrange", json: String(widgetValue(o, "field_json") || "{}"), inputs } };
         }
         return { originId: o.id, node: o, kind: "other", label: String(title).toUpperCase(), sub: cls, spec: null };
     }
@@ -468,7 +466,7 @@ function setupMixerUI(node) {
     function resolveSource(linkId) {
         const r = resolveNode(linkId);
         if (!r) return null;
-        if (r.empty) return { originId: r.node.id, node: r.node, kind: "other", label: "REROUTE", sub: "ничего не подключено", spec: null };
+        if (r.empty) return { originId: r.node.id, node: r.node, kind: "other", label: "REROUTE", sub: T("ничего не подключено", "nothing connected"), spec: null };
         return describe(r.node);
     }
 
@@ -574,10 +572,10 @@ function setupMixerUI(node) {
         return b;
     }
     const gT = el("div", "nm-grp");
-    const playBtn = mkBtn("▶ PLAY", "#3fa34d", "Играть все подключённые ноды вместе по кругу (и видео, если оно есть)");
-    const stopBtn = mkBtn("■ STOP", "#b3414a", "Остановить");
-    const saveBtn = mkBtn("SAVE WAV", "#3b6fb6", "Свести в один файл (output/Neron_Loops)");
-    const saveVidBtn = mkBtn("SAVE VIDEO", "#8e44ad", "Склеить подключённое видео со свёденным звуком в mp4 (output/Neron_Videos)");
+    const playBtn = mkBtn("▶ PLAY", "#3fa34d", T("Играть все подключённые ноды вместе по кругу (и видео, если оно есть)", "Play all connected nodes together in a loop (and the video, if any)"));
+    const stopBtn = mkBtn("■ STOP", "#b3414a", T("Остановить", "Stop"));
+    const saveBtn = mkBtn("SAVE WAV", "#3b6fb6", T("Свести в один файл (output/Neron_Loops)", "Mix everything into one file (output/Neron_Loops)"));
+    const saveVidBtn = mkBtn("SAVE VIDEO", "#8e44ad", T("Склеить подключённое видео со свёденным звуком в mp4 (output/Neron_Videos)", "Join the wired video with the mixed sound into an mp4 (output/Neron_Videos)"));
     saveVidBtn.style.display = "none";
     [playBtn, stopBtn, saveBtn, saveVidBtn].forEach((b) => gT.appendChild(b));
     top.appendChild(gT);
@@ -587,27 +585,27 @@ function setupMixerUI(node) {
     const bpmSlider = el("input", "nm-range");
     bpmSlider.type = "range"; bpmSlider.min = "40"; bpmSlider.max = "300"; bpmSlider.step = "1";
     bpmSlider.style.width = "100px";
-    bpmSlider.title = "Общий темп. При включённой СИНХР. меняет BPM у всех подключённых нод";
+    bpmSlider.title = T("Общий темп. При включённой СИНХР. меняет BPM у всех подключённых нод", "Shared tempo. With SYNC on it changes the BPM of all connected nodes");
     const bpmNum = el("input", "nm-num");
     bpmNum.type = "text";
-    bpmNum.title = "Общий темп (введите число и нажмите Enter)";
+    bpmNum.title = T("Общий темп (введите число и нажмите Enter)", "Shared tempo (type a number and press Enter)");
     const syncLbl = el("label", "nm-check");
     const syncCb = el("input");
     syncCb.type = "checkbox";
     syncLbl.appendChild(syncCb);
-    syncLbl.appendChild(document.createTextNode("СИНХР."));
-    syncLbl.title = "Одинаковый BPM у всех подключённых нод. Поменяли темп в любой ноде - остальные подстроятся сами";
+    syncLbl.appendChild(document.createTextNode(T("СИНХР.", "SYNC")));
+    syncLbl.title = T("Одинаковый BPM у всех подключённых нод. Поменяли темп в любой ноде - остальные подстроятся сами", "Same BPM in all connected nodes. Change the tempo in any node - the others follow");
     [bpmSlider, bpmNum, syncLbl].forEach((b) => gB.appendChild(b));
     top.appendChild(gB);
 
     const gR = el("div", "nm-grp");
-    gR.appendChild(el("span", "nm-lbl", "ПОВТОРОВ"));
-    const repMinus = mkBtn("−", null, "Меньше повторов", "sm");
+    gR.appendChild(el("span", "nm-lbl", T("ПОВТОРОВ", "REPEATS")));
+    const repMinus = mkBtn("−", null, T("Меньше повторов", "Fewer repeats"), "sm");
     const repLabel = el("span", "nm-lbl");
     repLabel.style.cssText = "min-width:16px;text-align:center;color:#e6e8ee;font-size:12px";
-    const repPlus = mkBtn("＋", null, "Больше повторов", "sm");
+    const repPlus = mkBtn("＋", null, T("Больше повторов", "More repeats"), "sm");
     [repMinus, repLabel, repPlus].forEach((b) => gR.appendChild(b));
-    gR.title = "Сколько раз самый длинный луп повторится в сохранённом файле (при прослушивании играет бесконечно)";
+    gR.title = T("Сколько раз самый длинный луп повторится в сохранённом файле (при прослушивании играет бесконечно)", "How many times the longest loop repeats in the saved file (playback runs endlessly)");
     top.appendChild(gR);
 
     const gM = el("div", "nm-grp");
@@ -615,10 +613,10 @@ function setupMixerUI(node) {
     const masterSlider = el("input", "nm-range");
     masterSlider.type = "range"; masterSlider.min = "0"; masterSlider.max = "1.2"; masterSlider.step = "0.01";
     masterSlider.style.width = "100px";
-    masterSlider.title = "Общая громкость (двойной клик - сбросить)";
+    masterSlider.title = T("Общая громкость (двойной клик - сбросить)", "Master volume (double-click to reset)");
     gM.appendChild(masterSlider);
     const mMeter = el("canvas", "nm-mmeter");
-    mMeter.title = "Общий уровень: левый и правый канал. Красное - слишком громко / Master level: left and right. Red - too loud";
+    mMeter.title = T("Общий уровень: левый и правый канал. Красное - слишком громко", "Master level: left and right channel. Red - too loud");
     gM.appendChild(mMeter);
     top.appendChild(gM);
 
@@ -632,39 +630,40 @@ function setupMixerUI(node) {
 
     // строка видео
     const vrow = el("div", "nm-vrow");
-    vrow.appendChild(el("span", "nm-lbl", "ВИДЕО"));
+    vrow.appendChild(el("span", "nm-lbl", T("ВИДЕО", "VIDEO")));
     const vSel = el("select", "nm-sel");
-    vSel.title = "Видео для сверки. Обычно берётся с провода (вход video), но можно выбрать файл вручную";
+    vSel.title = T("Видео для сверки. Обычно берётся с провода (вход video), но можно выбрать файл вручную", "Video to match against. Usually comes from the wire (video input), but you can pick a file by hand");
     vrow.appendChild(vSel);
-    const vRefresh = mkBtn("⟳", null, "Обновить список видео", "sm");
+    const vRefresh = mkBtn("⟳", null, T("Обновить список видео", "Refresh the video list"), "sm");
     vrow.appendChild(vRefresh);
     const fitLbl = el("label", "nm-check");
     const fitCb = el("input");
     fitCb.type = "checkbox";
     fitLbl.appendChild(fitCb);
-    fitLbl.appendChild(document.createTextNode("ПО ДЛИНЕ ВИДЕО"));
-    fitLbl.title = "Музыка зациклится ровно под длину видео (и при прослушивании, и в SAVE WAV, и в выходе audio)";
+    fitLbl.appendChild(document.createTextNode(T("ПО ДЛИНЕ ВИДЕО", "FIT TO VIDEO")));
+    fitLbl.title = T("Музыка зациклится ровно под длину видео (и при прослушивании, и в SAVE WAV, и в выходе audio)", "The music loops to exactly the video length (in playback, in SAVE WAV and in the audio output)");
     vrow.appendChild(fitLbl);
     const vInfo = el("div", "nm-vinfo", "");
     vrow.appendChild(vInfo);
     const xBtn = mkBtn("⚙ " + T("ДЛЯ СПЕЦОВ", "EXPERT"), null, T("Тонкие настройки: затухание, темп под видео", "Fine settings: fade, tempo to video"), "sm");
     vrow.appendChild(xBtn);
+    vrow.appendChild(langSwitcher());
     const helpBtn = mkBtn("📖", null, T("Помощь", "Help"), "sm");
     vrow.appendChild(helpBtn);
     root.appendChild(vrow);
     const help = el("div", "nm-empty");
     help.style.display = "none";
-    help.innerHTML =
-        "<b style='color:#ffd166'>RU:</b> Пульт — сердце: сюда приходят кубики. <b>video</b> — «Видео ×24» или Видео-сэмплер (ролики идут подряд, до 24); <b>audio_N</b> — звук, «Звук ×8», сэмплер, «Музыка». "
-        + "У каждого канала: ▶ ■ M S, громкость, баланс, <b>НИЗ / СЕР / ВЕРХ</b>, <b>ЭХО</b> + помещение. "
-        + "<b>ПО ДЛИНЕ ВИДЕО</b> (включено сразу) — музыка ровно под ролик: короткая повторяется, длинная обрезается и мягко затихает в конце. "
-        + "Если трек длиннее ролика, на его волне жёлтая <b>рамка</b> — тяните её, чтобы выбрать, какой кусок трека звучит (например, припев). "
-        + "<b>⚙ ДЛЯ СПЕЦОВ</b>: длина затухания, 🎯 темп под видео (чуть меняет BPM — музыка кончается ровно с роликом). "
-        + "SAVE WAV / SAVE VIDEO или Queue — готовый файл.<br>"
-        + "<b style='color:#ffd166'>EN:</b> The Pult is the heart: cubes plug in here. <b>video</b> — Video ×24 or the Video Sampler (clips play in a row, up to 24); <b>audio_N</b> — sound, Sound ×8, the sampler, Music. "
-        + "Every channel: ▶ ■ M S, volume, pan, <b>LOW / MID / HIGH</b>, <b>REVERB</b> + room. <b>FIT TO VIDEO</b> (on by default) — the music matches the clip: "
-        + "short loops repeat, long tracks are cut and fade out. A track longer than the clip shows a yellow <b>frame</b> on its wave — drag it to choose which part plays. "
-        + "<b>⚙ EXPERT</b>: fade length, 🎯 tempo to video. SAVE WAV / SAVE VIDEO or Queue — the final file.";
+    help.innerHTML = LANG.cur === "en"
+        ? ("<b style='color:#ffd166'>EN:</b> The Pult is the heart: cubes plug in here. <b>video</b> — Video ×24 or the Video Sampler (clips play in a row, up to 24); <b>audio_N</b> — sound, Sound ×8, the sampler, Music. "
+            + "Every channel: ▶ ■ M S, volume, pan, <b>LOW / MID / HIGH</b>, <b>REVERB</b> + room. <b>FIT TO VIDEO</b> (on by default) — the music matches the clip: "
+            + "short loops repeat, long tracks are cut and fade out. A track longer than the clip shows a yellow <b>frame</b> on its wave — drag it to choose which part plays. "
+            + "<b>⚙ EXPERT</b>: fade length, 🎯 tempo to video. SAVE WAV / SAVE VIDEO or Queue — the final file.")
+        : ("<b style='color:#ffd166'>ПУЛЬТ:</b> сердце студии — сюда приходят кубики. <b>video</b> — «Видео ×24» или Видео-сэмплер (ролики идут подряд, до 24); <b>audio_N</b> — звук, «Звук ×8», сэмплер, «Музыка». "
+            + "У каждого канала: ▶ ■ M S, громкость, баланс, <b>НИЗ / СЕР / ВЕРХ</b>, <b>ЭХО</b> + помещение. "
+            + "<b>ПО ДЛИНЕ ВИДЕО</b> (включено сразу) — музыка ровно под ролик: короткая повторяется, длинная обрезается и мягко затихает в конце. "
+            + "Если трек длиннее ролика, на его волне жёлтая <b>рамка</b> — тяните её, чтобы выбрать, какой кусок трека звучит (например, припев). "
+            + "<b>⚙ ДЛЯ СПЕЦОВ</b>: длина затухания, 🎯 темп под видео (чуть меняет BPM — музыка кончается ровно с роликом). "
+            + "SAVE WAV / SAVE VIDEO или Queue — готовый файл.");
     root.appendChild(help);
     helpBtn.addEventListener("click", () => { help.style.display = help.style.display === "none" ? "block" : "none"; relayout(); });
 
@@ -750,13 +749,15 @@ function setupMixerUI(node) {
         for (const t of VS.tiles) { try { t.v.pause(); t.v.removeAttribute("src"); t.v.load(); } catch (e) { /* ок */ } t.wrap.remove(); }
         VS.tiles = [];
         VS.focus = -1;
-        // много роликов — сетка с прокруткой; у длинного списка грузим только заголовки видео
-        // many clips — a scrolling grid; for a long list only video headers are preloaded
+        // много роликов — сетка с прокруткой; у всех роликов грузим только заголовки (длину),
+        // чтобы не тянуть файлы целиком при загрузке клипа — сам ролик догружается при воспроизведении
+        // many clips — a scrolling grid; only video headers (duration) are fetched so whole files are not
+        // pulled when the clip loads — the clip itself buffers when it plays
         vbox.classList.toggle("many", list.length > 4);
         list.forEach((ref, k) => {
             const wrap = el("div", "nm-tile");
             const v = document.createElement("video");
-            v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = list.length > 8 ? "metadata" : "auto"; v.controls = false;
+            v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = "metadata"; v.controls = false;
             v.src = viewUrl(ref);
             const n = el("b", "", String(k + 1));
             n.style.color = VCOLORS[k % VCOLORS.length];
@@ -833,10 +834,10 @@ function setupMixerUI(node) {
 
     // перемотка: бегунок по времени (работает и на паузе, и во время игры)
     const trow = el("div", "nm-trow");
-    const homeBtn = mkBtn("⏮", null, "В начало", "sm");
+    const homeBtn = mkBtn("⏮", null, T("В начало", "To the start"), "sm");
     const tSlider = el("input", "nm-range");
     tSlider.type = "range"; tSlider.min = "0"; tSlider.max = "1"; tSlider.step = "1"; tSlider.value = "0";
-    tSlider.title = "Перемотка: потяните, чтобы выбрать момент (и звук, и видео)";
+    tSlider.title = T("Перемотка: потяните, чтобы выбрать момент (и звук, и видео)", "Seek: drag to pick the moment (both sound and video)");
     const tLabel = el("span", "nm-lbl", "0:00.00 / 0:00.00");
     [homeBtn, tSlider, tLabel].forEach((x) => trow.appendChild(x));
     root.appendChild(trow);
@@ -963,11 +964,11 @@ function setupMixerUI(node) {
         } catch (e) {
             c.error = String(e && e.message ? e.message : e);
             c.failedKey = key;
-            console.warn("[Neron] Микшер: не удалось получить звук от", c.label, e);
+            console.warn("[Neron] Mixer: could not get the sound of", c.label, e);
             const u = ui.get(c.slot);
             if (c.isVideo) {
                 if (u && u.note) { u.note.style.display = "flex"; u.note.textContent = c.error; }
-                setStatus(`Звук видео: ${c.error}`, false);
+                setStatus(T("Звук видео: ", "Video sound: ") + c.error, false);
             } else {
                 setStatus(`${c.label}: ${c.error}`, true);
             }
@@ -1169,7 +1170,7 @@ function setupMixerUI(node) {
         if (!play.raf) play.raf = requestAnimationFrame(drawLoop);
         startMeters();
         const only = play.only ? chs.find((c) => c.slot === play.only) : null;
-        setStatus(only ? `Играет только: ${only.label}` : (play.D ? `Играет под видео (${videoDur.toFixed(2)} с)` : "Играет по кругу"), false);
+        setStatus(only ? T(`Играет только: ${only.label}`, `Playing only: ${only.label}`) : (play.D ? T(`Играет под видео (${videoDur.toFixed(2)} с)`, `Playing to the video (${videoDur.toFixed(2)} s)`) : T("Играет по кругу", "Playing in a loop")), false);
         refreshRowButtons();
     }
 
@@ -1185,7 +1186,7 @@ function setupMixerUI(node) {
         }
         if (token !== play.token) return;
         if (!chs.some((c) => readyBuf(c.slot, c.specKey) && (!play.only || c.slot === play.only))) {
-            setStatus(chs.length ? "Нечего играть: подключённые ноды не поддерживают предпрослушивание" : "Сначала подключите провод от ноды Drum Machine или Piano Roll", true);
+            setStatus(chs.length ? T("Нечего играть: подключённые ноды не поддерживают предпрослушивание", "Nothing to play: the connected nodes cannot be previewed") : T("Сначала подключите провод от ноды Drum Machine или Piano Roll", "Wire a Drum Machine or Piano Roll node first"), true);
             return;
         }
         launch(pos.t);
@@ -1298,7 +1299,7 @@ function setupMixerUI(node) {
     function fillVideoSelect() {
         const want = S.video ? videoKey(S.video) : "";
         vSel.innerHTML = "";
-        const first = el("option", "", "— авто (по проводу video) —");
+        const first = el("option", "", T("— авто (по проводу video) —", "— auto (from the video wire) —"));
         first.value = "";
         vSel.appendChild(first);
         const items = videoList.slice();
@@ -1314,7 +1315,7 @@ function setupMixerUI(node) {
 
     async function refreshVideoList() {
         try {
-            const res = await api.fetchApi(`/neron/list_videos?t=${Date.now()}`);
+            const res = await api.fetchApi(`/neron/list_videos?force=1&t=${Date.now()}`);
             const d = await res.json();
             videoList = d.ok && Array.isArray(d.videos) ? d.videos : [];
         } catch (e) {
@@ -1370,12 +1371,13 @@ function setupMixerUI(node) {
         }
         saveState();
         applyVideo();
+        tick();
     });
     vRefresh.addEventListener("click", () => { refreshVideoList(); });
     fitCb.addEventListener("change", () => {
         S.fit = fitCb.checked;
         saveState();
-        if (S.fit && !fitActive()) setStatus("Подключите видео - тогда музыка подстроится под его длину", true);
+        if (S.fit && !fitActive()) setStatus(T("Подключите видео - тогда музыка подстроится под его длину", "Wire a video - then the music matches its length"), true);
         restartIfPlaying();
     });
 
@@ -1415,7 +1417,7 @@ function setupMixerUI(node) {
         bpmSlider.disabled = locked;
         bpmNum.disabled = locked;
         gB.style.opacity = locked ? "0.75" : "1";
-        gB.title = locked ? "Темп приходит по проводу со входа bpm" : "";
+        gB.title = locked ? T("Темп приходит по проводу со входа bpm", "The tempo comes from the wire on the bpm input") : "";
         if (locked) {
             if (S.bpm !== wb) { S.bpm = wb; saveState(); showBpm(); }
             for (const c of chs) {
@@ -1482,7 +1484,7 @@ function setupMixerUI(node) {
         if (S.syncBpm) {
             if (S.bpm == null) S.bpm = 90;
             pushBpm(Math.round(S.bpm), null);
-            setStatus(`Синхронизация включена: у всех нод ${Math.round(S.bpm)} BPM`, false);
+            setStatus(T(`Синхронизация включена: у всех нод ${Math.round(S.bpm)} BPM`, `Sync on: all nodes now run at ${Math.round(S.bpm)} BPM`), false);
         }
         saveState();
         showBpm();
@@ -1495,9 +1497,12 @@ function setupMixerUI(node) {
         ui.clear();
         if (!chs.length) {
             const e = el("div", "nm-empty");
-            e.textContent = "Подключите провод от выхода audio ноды Neron Drum Machine к входу audio_1 этого микшера. "
+            e.textContent = T("Подключите провод от выхода audio ноды Neron Drum Machine к входу audio_1 этого микшера. "
                 + "Сразу появится следующий вход: туда можно подключить Neron Piano Roll или другую ноду. "
-                + "Для каждого провода здесь появится свой канал с громкостью и балансом.";
+                + "Для каждого провода здесь появится свой канал с громкостью и балансом.",
+                "Wire the audio output of a Neron Drum Machine to the audio_1 input of this mixer. "
+                + "The next input appears right away: plug Neron Piano Roll or any other node there. "
+                + "Every wire gets its own channel here with volume and pan.");
             list.appendChild(e);
         }
         chs.forEach((c) => {
@@ -1508,24 +1513,24 @@ function setupMixerUI(node) {
 
             const name = el("div", "nm-name");
             name.appendChild(el("b", "", c.label));
-            name.appendChild(el("span", "", c.isVideo ? `свой звук видео · ${c.sub}` : `вход ${c.slot}` + (c.sub && c.sub !== c.label ? " · " + c.sub : "")));
+            name.appendChild(el("span", "", c.isVideo ? T(`свой звук видео · ${c.sub}`, `video's own sound · ${c.sub}`) : T(`вход ${c.slot}`, `input ${c.slot}`) + (c.sub && c.sub !== c.label ? " · " + c.sub : "")));
             row.appendChild(name);
             const meter = el("canvas", "nm-meter");
-            meter.title = "Уровень канала / Channel level";
+            meter.title = T("Уровень канала", "Channel level");
             row.appendChild(meter);
 
             const rowPlay = el("button", "nm-ms", "▶");
-            rowPlay.title = "Слушать только этот трек (с текущего места)";
+            rowPlay.title = T("Слушать только этот трек (с текущего места)", "Listen to this track only (from the current spot)");
             const rowStop = el("button", "nm-ms", "■");
-            rowStop.title = "Остановить";
+            rowStop.title = T("Остановить", "Stop");
             rowStop.style.color = "#e58a92";
             row.appendChild(rowPlay);
             row.appendChild(rowStop);
 
             const mBtn = el("button", "nm-ms" + (st.mute ? " on-m" : ""), "M");
-            mBtn.title = c.isVideo ? "Выключить родной звук видео (останется только ваша музыка)" : "Выключить канал (Mute)";
+            mBtn.title = c.isVideo ? T("Выключить родной звук видео (останется только ваша музыка)", "Mute the video's own sound (only your music stays)") : T("Выключить канал (Mute)", "Mute the channel");
             const sBtn = el("button", "nm-ms" + (st.solo ? " on-s" : ""), "S");
-            sBtn.title = "Играть только этот канал (Solo)";
+            sBtn.title = T("Играть только этот канал (Solo)", "Play this channel only (Solo)");
             row.appendChild(mBtn);
             row.appendChild(sBtn);
 
@@ -1533,7 +1538,7 @@ function setupMixerUI(node) {
             vb.appendChild(el("span", "", "VOL"));
             const vol = el("input", "nm-range");
             vol.type = "range"; vol.min = "0"; vol.max = "1.2"; vol.step = "0.01"; vol.value = String(st.vol);
-            vol.title = "Громкость (двойной клик - сбросить)";
+            vol.title = T("Громкость (двойной клик - сбросить)", "Volume (double-click to reset)");
             vb.appendChild(vol);
             row.appendChild(vb);
 
@@ -1541,7 +1546,7 @@ function setupMixerUI(node) {
             pb.appendChild(el("span", "", "PAN"));
             const pan = el("input", "nm-range");
             pan.type = "range"; pan.min = "-1"; pan.max = "1"; pan.step = "0.05"; pan.value = String(st.pan);
-            pan.title = "Баланс лево-право (двойной клик - в центр)";
+            pan.title = T("Баланс лево-право (двойной клик - в центр)", "Left-right pan (double-click to centre)");
             pb.appendChild(pan);
             row.appendChild(pb);
 
@@ -1560,18 +1565,17 @@ function setupMixerUI(node) {
                 });
                 fx.appendChild(knobs[key]);
             };
-            band("low", "НИЗ", T("НИЗ — бас, 200 Гц", "LOW — bass, 200 Hz"));
-            band("mid", "СЕР", T("СЕРЕДИНА — голос, 1 кГц", "MID — voice, 1 kHz"));
-            band("high", "ВЕРХ", T("ВЕРХ — блеск, 4 кГц", "HIGH — brightness, 4 kHz"));
+            band("low", T("НИЗ", "LOW"), T("НИЗ — бас, 200 Гц", "LOW — bass, 200 Hz"));
+            band("mid", T("СЕР", "MID"), T("СЕРЕДИНА — голос, 1 кГц", "MID — voice, 1 kHz"));
+            band("high", T("ВЕРХ", "HIGH"), T("ВЕРХ — блеск, 4 кГц", "HIGH — brightness, 4 kHz"));
             const roomBtn = el("button", "nm-room");
             const showRoom = () => {
-                roomBtn.textContent = ROOM_NAME[st.room || "hall"][0];
+                roomBtn.textContent = roomName(st.room || "hall");
                 roomBtn.classList.toggle("on", (st.rev || 0) > 0.005);
-                roomBtn.title = T("Где звучит эхо: комната → зал → собор (клик — сменить)", "Where the echo sounds: room → hall → cathedral (click to change)")
-                    + "\n" + ROOM_NAME[st.room || "hall"].join(" / ");
+                roomBtn.title = T("Где звучит эхо: комната → зал → собор (клик — сменить)", "Where the echo sounds: room → hall → cathedral (click to change)");
             };
             knobs.rev = makeKnob({
-                label: "ЭХО", title: T("ЭХО — сколько", "REVERB — amount"), min: 0, max: 1, def: 0, step: 0.01, wheel: 0.05, color: "#b197fc", value: st.rev || 0,
+                label: T("ЭХО", "REVERB"), title: T("ЭХО — сколько", "REVERB — amount"), min: 0, max: 1, def: 0, step: 0.01, wheel: 0.05, color: "#b197fc", value: st.rev || 0,
                 fmt: (x) => Math.round(x * 100) + "%",
                 onChange: (x) => { st.rev = x; applyFx(c.slot, false); showRoom(); showReset(); },
                 onEnd: () => saveState(),
@@ -1601,7 +1605,7 @@ function setupMixerUI(node) {
             frame.appendChild(frameLbl);
             frame.title = T("Этот кусок трека звучит под роликом — тяните рамку влево-вправо", "This part of the track plays under the clip — drag the frame left/right");
             const note = el("div", "nm-note");
-            note.textContent = c.isVideo ? "Достаю звук из видео..." : (c.spec ? "Готовлю звук..." : "Эту ноду не слышно заранее: звук появится после Queue");
+            note.textContent = c.isVideo ? T("Достаю звук из видео...", "Extracting the video sound...") : (c.spec ? T("Готовлю звук...", "Preparing the sound...") : T("Эту ноду не слышно заранее: звук появится после Queue", "This node cannot be previewed: the sound appears after Queue"));
             wave.appendChild(canvas);
             wave.appendChild(note);
             wave.appendChild(ph);
@@ -1614,7 +1618,7 @@ function setupMixerUI(node) {
                 play.only = c.slot;
                 startPlayback();
             });
-            rowStop.addEventListener("click", () => { stopPlayback(); setStatus("Пауза: PLAY продолжит с этого места", false); });
+            rowStop.addEventListener("click", () => { stopPlayback(); setStatus(T("Пауза: PLAY продолжит с этого места", "Paused: PLAY continues from here"), false); });
             const waveSeek = (ev) => {
                 const b = readyBuf(c.slot, c.specKey);
                 if (!b) return;
@@ -1623,7 +1627,7 @@ function setupMixerUI(node) {
                 seekTo(frac * b.duration, true);
             };
             wave.style.cursor = "pointer";
-            wave.title = "Клик - перемотать на это место";
+            wave.title = T("Клик - перемотать на это место", "Click to jump to this spot");
             let fd = null;       // тянем рамку
             wave.addEventListener("pointerdown", (ev) => {
                 wave.setPointerCapture(ev.pointerId);
@@ -1702,7 +1706,7 @@ function setupMixerUI(node) {
         if (ev0.videos.length && !ev0.mute) {
             cur.unshift({
                 slot: VIDEO_SLOT, n: 0, originId: "video", node: null, kind: "video", isVideo: true,
-                label: "ЗВУК ВИДЕО", sub: ev0.videos.map((v) => v.label || v.name).join(" → "), spec: null, vsrc: ev0.videos.slice(0, MAX_VIDEOS),
+                label: T("ЗВУК ВИДЕО", "VIDEO SOUND"), sub: ev0.videos.map((v) => v.label || v.name).join(" → "), spec: null, vsrc: ev0.videos.slice(0, MAX_VIDEOS),
                 specKey: ev0.videos.map(videoKey).join("||"),
             });
         }
@@ -1718,7 +1722,7 @@ function setupMixerUI(node) {
             buildList();
             showSummary();
             if (play.on || play.starting) restartIfPlaying();
-            setStatus(chs.length ? `Подключено нод: ${chs.length}` : "Подключите ноды проводами к входам audio_N", false);
+            setStatus(chs.length ? T(`Подключено нод: ${chs.length}`, `Nodes connected: ${chs.length}`) : T("Подключите ноды проводами к входам audio_N", "Wire nodes into the audio_N inputs"), false);
         } else {
             for (const n of cur) {
                 const c = chs.find((x) => x.slot === n.slot);
@@ -1743,7 +1747,7 @@ function setupMixerUI(node) {
                 loadChannel(c).then(() => {
                     c.loading = false;
                     if (wasUpdate && readyBuf(c.slot, c.specKey)) {
-                        setStatus(`${c.label}: звук обновлён`, false);
+                        setStatus(T(`${c.label}: звук обновлён`, `${c.label}: sound updated`), false);
                         if (play.on) restartIfPlaying();
                     }
                 });
@@ -1769,7 +1773,7 @@ function setupMixerUI(node) {
         play.only = null;
         startPlayback();
     });
-    stopBtn.addEventListener("click", () => { stopPlayback(); setStatus("Пауза: PLAY продолжит с этого места, ⏮ - в начало", false); });
+    stopBtn.addEventListener("click", () => { stopPlayback(); setStatus(T("Пауза: PLAY продолжит с этого места, ⏮ - в начало", "Paused: PLAY continues from here, ⏮ goes to the start"), false); });
     homeBtn.addEventListener("click", () => seekTo(0, true));
     tSlider.addEventListener("pointerdown", () => { scrub.active = true; });
     const endScrub = () => {
@@ -1785,10 +1789,10 @@ function setupMixerUI(node) {
     async function doSave(withVideo) {
         const live = chs.filter((c) => c.spec);
         if (!live.length && !(curVideos.length && !chs.find((c) => c.isVideo && c.error))) {
-            setStatus("Нечего сводить: подключите Drum Machine или Piano Roll (другие ноды сводятся через Queue)", true);
+            setStatus(T("Нечего сводить: подключите Drum Machine или Piano Roll (другие ноды сводятся через Queue)", "Nothing to mix: connect Drum Machine or Piano Roll (other nodes are rendered via Queue)"), true);
             return;
         }
-        setStatus("Свожу...", false);
+        setStatus(T("Свожу...", "Mixing..."), false);
         try {
             const res = await api.fetchApi("/neron/mixer_render", {
                 method: "POST",
@@ -1810,12 +1814,12 @@ function setupMixerUI(node) {
                 }),
             });
             const data = await res.json();
-            if (!data.ok) setStatus("Ошибка: " + data.error, true);
-            else if (withVideo && data.video_path) setStatus("Видео сохранено: " + data.video_path, false);
-            else if (withVideo) setStatus(data.video_error || "Видео не удалось склеить", true);
-            else setStatus("Сохранено: " + data.path, false);
+            if (!data.ok) setStatus(T("Ошибка: ", "Error: ") + data.error, true);
+            else if (withVideo && data.video_path) setStatus(T("Видео сохранено: ", "Video saved: ") + data.video_path, false);
+            else if (withVideo) setStatus(data.video_error || T("Видео не удалось склеить", "Could not join the video"), true);
+            else setStatus(T("Сохранено: ", "Saved: ") + data.path, false);
         } catch (e) {
-            setStatus("Ошибка сохранения: " + e, true);
+            setStatus(T("Ошибка сохранения: ", "Save error: ") + e, true);
         }
     }
     saveBtn.addEventListener("click", () => doSave(false));
@@ -1893,7 +1897,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupMixerUI(this);
+            relocalize(this, setupMixerUI);
             return r;
         };
 

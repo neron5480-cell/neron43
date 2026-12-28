@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, makeUserSized, peakOf, meterStep, drawMeter, meterTap } from "./neron_common.js";
+import { neronTap, makeUserSized, peakOf, meterStep, drawMeter, meterTap, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Sampler / Сэмплер
@@ -21,7 +21,6 @@ const COLORS = ["#ff9f43", "#54a0ff", "#1dd1a1", "#ff6b81", "#feca57", "#a29bfe"
 const LCOLORS = ["#ffd166", "#4dabf7", "#69db7c", "#f783ac"];
 const SNAPS = [["bar", 4], ["1/2", 2], ["1/4", 1], ["1/8", 0.5], ["1/16", 0.25], ["off", 0]];
 const SRC_H = 36, HEAD_W = 190, RULER_H = 20, PEAK_BLOCK = 256, HANDLE = 10;
-const T = (ru, en) => `${ru} / ${en}`;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const fmt = (t) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(2).padStart(5, "0")}`; };
 
@@ -102,7 +101,7 @@ function injectStyles() {
     document.head.appendChild(s);
 }
 
-const HELP = `NERON SAMPLER
+const HELP_ALL = `NERON SAMPLER
 ===================================================
 Sits between "Sound ×8" and the Pult (Neron Mixer).
 
@@ -113,7 +112,7 @@ SOURCES (top) — every sound in full
   • Drag the mouse along a waveform — select a piece "from — to".
   • Double click — select the whole sound. A click without dragging — clear.
   • ▶ in the row — listen to the piece (or the whole sound).
-  • ➜ — put the piece into the FIELD, right after the last brick of the
+  • ＋ — put the piece into the FIELD, right after the last brick of the
     current layer. Or just drag the selected piece down into the field.
 
 FIELD (bottom) — the result, a bar grid with 4 layers
@@ -144,7 +143,7 @@ The field plays in whole bars, so it loops evenly in the Pult.
   • Ведите мышкой по волне — выделяется кусок «откуда — докуда».
   • Двойной клик — выделить весь звук. Просто клик — снять выделение.
   • ▶ в строке — послушать кусок (или весь звук).
-  • ➜ — положить кусок в ПОЛЕ, сразу за последним кирпичиком текущего слоя.
+  • ＋ — положить кусок в ПОЛЕ, сразу за последним кирпичиком текущего слоя.
     Или просто перетащите выделенный кусок вниз, в поле.
 
 ПОЛЕ (внизу) — результат, сетка по тактам, 4 слоя
@@ -163,6 +162,10 @@ The field plays in whole bars, so it loops evenly in the Pult.
 
 Поле играет целыми тактами, поэтому в Пульте повторяется ровно.
 `;
+// справка на текущем языке интерфейса / help in the current UI language
+const _helpHi = HELP_ALL.indexOf("\n===================================================\n🇷🇺 РУССКИЙ");
+const HELP_EN = _helpHi > 0 ? HELP_ALL.slice(0, _helpHi).trim() : HELP_ALL;
+const HELP_RU = _helpHi > 0 ? HELP_ALL.slice(_helpHi).replace(/^\n=+\n🇷🇺 РУССКИЙ\n=+\n/, "").trim() : HELP_ALL;
 
 function showHelp() {
     const overlay = el("div");
@@ -170,8 +173,8 @@ function showHelp() {
     const box = el("div");
     box.style.cssText = "background:#1a1a1a;color:#e0e0e0;border:1px solid #444;border-radius:8px;padding:20px;max-width:820px;max-height:85vh;" +
         "overflow-y:auto;font:13px/1.5 monospace;white-space:pre-wrap;box-shadow:0 8px 32px rgba(0,0,0,0.8);";
-    box.textContent = HELP;
-    const btn = el("button", "", "Close / Закрыть");
+    box.textContent = LANG.cur === "en" ? HELP_EN : HELP_RU;
+    const btn = el("button", "", T("Закрыть", "Close"));
     btn.style.cssText = "display:block;margin:16px auto 0;padding:8px 24px;background:#2a5d9c;color:#fff;border:none;border-radius:4px;cursor:pointer;font:13px sans-serif;";
     btn.onclick = () => overlay.remove();
     box.append(btn);
@@ -306,7 +309,9 @@ function setupSampler(node) {
     const bar = el("div", "nsp-bar");
     const byp = mk("⏭ " + T("ПРОПУСТИТЬ", "BYPASS"), null, T("Нажата — все звуки идут в Пульт как есть. Отжата — Пульт слышит только ПОЛЕ.",
         "On — all sounds go to the Pult as they are. Off — the Pult hears only the FIELD."), "nsp-byp");
-    const playB = mk("▶", "#3fa34d", T("Играть поле по кругу (Пробел)", "Play the field in a loop (Space)"));
+    const PLAY_TXT = () => "▶ " + T("СЛУШАТЬ", "PLAY");
+    const PAUSE_TXT = () => "❚❚ " + T("ПАУЗА", "PAUSE");
+    const playB = mk(PLAY_TXT(), "#3fa34d", T("Играть поле по кругу (Пробел)", "Play the field in a loop (Space)"));
     const stopB = mk("■", "#b3414a", T("Стоп", "Stop"));
     const gB = el("div", "nsp-g");
     gB.appendChild(document.createTextNode("BPM"));
@@ -324,12 +329,12 @@ function setupSampler(node) {
     const mMeter = el("canvas", "nsp-mm");
     mMeter.title = T("Общий уровень L/R. Красное — перегруз", "Overall level L/R. Red — clipping");
     const helpB = mk("📖", null, T("Справка", "Help"), "sm");
-    [byp, playB, stopB, gB, gS, fitB, status, mMeter, helpB].forEach((x) => bar.appendChild(x));
+    [byp, playB, stopB, gB, gS, fitB, status, mMeter, langSwitcher(), helpB].forEach((x) => bar.appendChild(x));
     root.appendChild(bar);
 
     const cap1 = el("div", "nsp-cap");
     cap1.appendChild(document.createTextNode("① " + T("ИСТОЧНИКИ", "SOURCES")));
-    cap1.appendChild(el("i", "", T("ведите мышкой по волне — выделится кусок; ➜ или перетащите его вниз", "drag along a wave to select a piece; ➜ or drag it down")));
+    cap1.appendChild(el("i", "", T("выделите кусок мышкой по волне; «＋» или перетащите его вниз в поле", "drag along a wave to select a piece; press ＋ or drag it down into the field")));
     root.appendChild(cap1);
     const srcBox = el("div", "nsp-srcs");
     root.appendChild(srcBox);
@@ -442,7 +447,7 @@ function setupSampler(node) {
         if (S.bypass) { setStatus(T("Включена ⏭ ПРОПУСТИТЬ: слушайте в Пульте", "⏭ BYPASS is on: listen in the Pult")); return; }
         if (P.on) return;
         stopPreview();
-        if (!S.bricks.length) { setStatus(T("Поле пустое: выделите кусок в источнике и нажмите ➜", "The field is empty: select a piece in a source and press ➜"), true); return; }
+        if (!S.bricks.length) { setStatus(T("Поле пустое: выделите кусок в источнике и нажмите ＋", "The field is empty: select a piece in a source and press ＋"), true); return; }
         const waits = items.map((s) => loadSound(s)).filter((e) => e.state === "loading").map((e) => e.p);
         if (waits.length) { setStatus(T("Готовлю звук...", "Preparing sound...")); await Promise.all(waits); }
         if (disposed || P.on) return;
@@ -456,6 +461,7 @@ function setupSampler(node) {
         P.timer = setInterval(pump, 100);
         startLoop();
         playB.style.background = "#2e8b3d";
+        playB.textContent = PAUSE_TXT();
         setStatus(T("Играет по кругу — можно править прямо во время игры", "Playing in a loop — you can edit while it plays"));
     }
     function stopField() {
@@ -465,6 +471,7 @@ function setupSampler(node) {
         P.srcs = [];
         if (P.timer) { clearInterval(P.timer); P.timer = null; }
         playB.style.background = "#3fa34d";
+        playB.textContent = PLAY_TXT();
         P.only = -1;
         mix();
         showLayerPlay();
@@ -619,7 +626,8 @@ function setupSampler(node) {
             const wave = el("canvas", "nsp-wave");
             wave.title = T("Клик — играть отсюда · вбок — выделить · края выделения тянутся · выделенное вниз — в поле · колёсико — приблизить",
                 "Click — play from here · sideways — select · drag selection edges · drag the selection down — into the field · wheel — zoom");
-            const go = mk("➜", "#6b4fb3", T("Положить кусок в поле (за последним кирпичиком слоя)", "Put the piece into the field (after the last brick of the layer)"), "sm");
+            const go = mk("＋", "#6b4fb3", T("Добавить в поле (за последним кирпичиком слоя)", "Add to the field (after the last brick of the layer)"), "sm");
+    go.style.fontWeight = "900";
             go.addEventListener("click", () => toField(i));
             [nm, pl, meter, wave, go].forEach((x) => row.appendChild(x));
             srcBox.appendChild(row);
@@ -1175,8 +1183,8 @@ function setupSampler(node) {
         selp.appendChild(nm);
         selp.appendChild(rng(T("Громкость", "Volume"), 0, 2, 0.01, c.gain, (x) => Math.round(x * 100) + "%", (x) => { c.gain = x; }));
         const fm = Math.max(0.01, Math.min(10, c.len));
-        selp.appendChild(rng(T("Появление", "Fade in"), 0, fm, 0.01, c.fin, (x) => x.toFixed(2) + " с/s", (x) => { c.fin = Math.min(x, c.len - c.fout); }));
-        selp.appendChild(rng(T("Затухание", "Fade out"), 0, fm, 0.01, c.fout, (x) => x.toFixed(2) + " с/s", (x) => { c.fout = Math.min(x, c.len - c.fin); }));
+        selp.appendChild(rng(T("Появление", "Fade in"), 0, fm, 0.01, c.fin, (x) => x.toFixed(2) + T(" с", " s"), (x) => { c.fin = Math.min(x, c.len - c.fout); }));
+        selp.appendChild(rng(T("Затухание", "Fade out"), 0, fm, 0.01, c.fout, (x) => x.toFixed(2) + T(" с", " s"), (x) => { c.fout = Math.min(x, c.len - c.fin); }));
         const b1 = mk("✂", null, T("Разрезать по курсору (S)", "Split at the cursor (S)"), "sm"); b1.addEventListener("click", splitSel);
         const b2 = mk("⧉", null, T("Копия сразу после (Ctrl+D)", "Copy right after (Ctrl+D)"), "sm"); b2.addEventListener("click", dupSel);
         const b3 = mk("🗑", "#7a3b3b", T("Удалить (Delete)", "Delete (Delete)"), "sm"); b3.addEventListener("click", deleteSel);
@@ -1204,8 +1212,10 @@ function setupSampler(node) {
         if (S.bypass) stopField();
         save(); showTop(); buildSel(); draw();
         setStatus(S.bypass ? T("Пульт видит все звуки по отдельности", "The Pult sees every sound separately")
-            : T("Пульт слышит только поле. Выделите кусок в источнике и нажмите ➜", "The Pult hears only the field. Select a piece in a source and press ➜"));
+            : T("Пульт слышит только поле. Выделите кусок в источнике и нажмите ＋", "The Pult hears only the field. Select a piece in a source and press ＋"));
     });
+    byOver.title = T("Нажмите, чтобы собрать поле", "Click to build the field");
+    byOver.addEventListener("click", () => { if (S.bypass) byp.click(); });
     // верхний ▶ — всё поле; если играл один слой — переключиться на всё поле
     playB.addEventListener("click", () => {
         if (P.on && P.only >= 0) { P.only = -1; mix(); showLayerPlay(); setStatus(T("Играет всё поле", "Playing the whole field")); return; }
@@ -1263,7 +1273,7 @@ app.registerExtension({
     async beforeRegisterNodeDef(nodeType, nodeData) {
         if (nodeData.name !== NODE) return;
         const created = nodeType.prototype.onNodeCreated;
-        nodeType.prototype.onNodeCreated = function () { const r = created ? created.apply(this, arguments) : undefined; setupSampler(this); return r; };
+        nodeType.prototype.onNodeCreated = function () { const r = created ? created.apply(this, arguments) : undefined; relocalize(this, setupSampler); return r; };
         const conf = nodeType.prototype.onConfigure;
         nodeType.prototype.onConfigure = function () { const r = conf ? conf.apply(this, arguments) : undefined; const self = this; setTimeout(() => { if (self.neronReload) self.neronReload(); }, 0); return r; };
         const rem = nodeType.prototype.onRemoved;

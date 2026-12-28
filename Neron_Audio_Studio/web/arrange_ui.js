@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, createProjectBar } from "./neron_common.js";
+import { neronTap, createProjectBar, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Field / Поле
@@ -34,7 +34,6 @@ const CARD_MIN = 120, CARD_DEF = 260;
 const PEAK_BLOCK = 256;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const T = (ru, en) => `${ru} / ${en}`;
 
 function el(tag, className, text) {
     const e = document.createElement(tag);
@@ -176,7 +175,7 @@ function injectStyles() {
 //  Справка
 // ----------------------------------------------------------------------------
 
-const HELP_TEXT = `NERON FIELD
+const HELP_ALL = `NERON FIELD
 ===================================================
 One field for video and sound, in the spirit of the FL Studio Playlist.
 
@@ -278,6 +277,10 @@ EXPERT
   Точные числа для кусков и сдвигов, длина наплыва, общая громкость,
   проекты (сохранить / открыть).
 `;
+// справка на текущем языке интерфейса / help in the current UI language
+const _helpHi = HELP_ALL.indexOf("\n===================================================\n🇷🇺 РУССКИЙ");
+const HELP_EN = _helpHi > 0 ? HELP_ALL.slice(0, _helpHi).trim() : HELP_ALL;
+const HELP_RU = _helpHi > 0 ? HELP_ALL.slice(_helpHi).replace(/^\n=+\n🇷🇺 РУССКИЙ\n=+\n/, "").trim() : HELP_ALL;
 
 function showHelp() {
     const overlay = el("div");
@@ -285,8 +288,8 @@ function showHelp() {
     const box = el("div");
     box.style.cssText = "background:#1a1a1a;color:#e0e0e0;border:1px solid #444;border-radius:8px;padding:20px;max-width:820px;max-height:85vh;" +
         "overflow-y:auto;font:13px/1.5 monospace;white-space:pre-wrap;box-shadow:0 8px 32px rgba(0,0,0,0.8);";
-    box.textContent = HELP_TEXT;
-    const btn = el("button", "", "Close / Закрыть");
+    box.textContent = LANG.cur === "en" ? HELP_EN : HELP_RU;
+    const btn = el("button", "", T("Закрыть", "Close"));
     btn.style.cssText = "display:block;margin:16px auto 0;padding:8px 24px;background:#2a5d9c;color:#fff;border:none;border-radius:4px;cursor:pointer;font:13px sans-serif;";
     btn.onclick = () => overlay.remove();
     box.append(btn);
@@ -765,7 +768,7 @@ function setupFieldUI(node) {
     const cTime = el("span", "nf-time", "0:00.00");
     const cOpen = mk("🎬 " + T("ОТКРЫТЬ ПОЛЕ", "OPEN FIELD"), "#6b4fb3", T("Открыть большое окно поля", "Open the big field window"));
     const cHelp = mk("📖", null, T("Справка", "Help"), "sm");
-    [cPlay, cStop, cTime, cOpen, cHelp].forEach((b) => bar.appendChild(b));
+    [cPlay, cStop, cTime, cOpen, langSwitcher(), cHelp].forEach((b) => bar.appendChild(b));
     card.appendChild(bar);
     const status = el("div", "nf-status", "");
     card.appendChild(status);
@@ -1766,7 +1769,7 @@ function setupFieldUI(node) {
         g.strokeStyle = isSel ? "#ffffff" : col; g.lineWidth = isSel ? 2 : 1;
         g.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, h - 1);
         g.fillStyle = "rgba(0,0,0,0.55)";
-        const label = `${r.k + 1}. ${c.src.name}` + (c.offset ? `  (${c.offset > 0 ? "+" : ""}${c.offset.toFixed(2)} с/s)` : "");
+        const label = `${r.k + 1}. ${c.src.name}` + (c.offset ? T(`  (сдвиг ${c.offset > 0 ? "+" : ""}${c.offset.toFixed(2)} с)`, `  (shift ${c.offset > 0 ? "+" : ""}${c.offset.toFixed(2)} s)`) : "");
         g.font = "bold 10px Segoe UI, Arial";
         const lw = g.measureText(label).width + 8;
         const lx = clamp(x0 + 2, 2, Math.max(2, x1 - lw - 2));
@@ -2630,7 +2633,8 @@ function setupFieldUI(node) {
             app.graph?.setDirtyCanvas(true, true);
         }
     }
-    const onResize0 = node.onResize;
+    const onResize0 = node.__neronBaseOnResize || node.onResize;
+    node.__neronBaseOnResize = onResize0;
     node.onResize = function () {
         const r = onResize0 ? onResize0.apply(this, arguments) : undefined;
         if (!fitting && app.canvas?.resizing_node === node) {
@@ -2720,7 +2724,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupFieldUI(this);
+            relocalize(this, setupFieldUI);
             return r;
         };
         const onConnectionsChange = nodeType.prototype.onConnectionsChange;

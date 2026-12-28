@@ -2,9 +2,12 @@ import io
 import os
 import re
 import json
+import time
 import asyncio
 import shutil
 import subprocess
+import threading
+from collections import OrderedDict
 import numpy as np
 from ._deps import sf
 import torch
@@ -26,6 +29,25 @@ AUDIO_EXTS = (".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wma", 
 SLOT_RE = re.compile(r"^audio_(\d+)(?:/(\d+))?$")
 VIDEO_SLOT = "video_audio"   # канал со звуком самого видео
 PREVIEW_SR = 22050
+
+# Кеш звука видео: одно и то же видео не декодируем дважды (предпросмотр в Пульте, волна,
+# сведение, «Сохранить видео» берут готовое). Ключ — путь + время изменения + размер.
+_DECODE_CACHE_BYTES = 256 * 1024 * 1024      # декод 44.1 кГц (float32)
+_PREVIEW_CACHE_BYTES = 160 * 1024 * 1024     # WAV-предпросмотр 22.05 кГц (PCM-16)
+_decode_cache = OrderedDict()
+_decode_cache_bytes = 0
+_decode_lock = threading.Lock()
+_preview_cache = OrderedDict()
+_preview_cache_bytes = 0
+_preview_lock = threading.Lock()
+
+
+def _file_key(path):
+    try:
+        st = os.stat(path)
+        return (os.path.realpath(path), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (os.path.realpath(path), 0, 0)
 
 
 # ----------------------------------------------------------------------------
@@ -237,6 +259,101 @@ def decode_video_audio(path):
             return None
 
 
+def decode_video_audio_cached(path):
+    """Как decode_video_audio, но с общим кешем по файлу (путь, mtime, размер)."""
+    global _decode_cache_bytes
+    key = _file_key(path)
+    with _decode_lock:
+        hit = _decode_cache.get(key)
+        if hit is not None:
+            _decode_cache.move_to_end(key)
+            return hit[0]
+    data = decode_video_audio(path)
+    if data is not None and len(data):
+        nbytes = int(data.nbytes)
+        if nbytes <= _DECODE_CACHE_BYTES:
+            with _decode_lock:
+                old = _decode_cache.pop(key, None)
+                if old is not None:
+                    _decode_cache_bytes -= old[1]
+                _decode_cache[key] = (data, nbytes)
+                _decode_cache_bytes += nbytes
+                while _decode_cache_bytes > _DECODE_CACHE_BYTES and len(_decode_cache) > 1:
+                    _, evicted = _decode_cache.popitem(last=False)
+                    _decode_cache_bytes -= evicted[1]
+    return data
+
+
+def _preview_put(key, body):
+    global _preview_cache_bytes
+    if not body or len(body) > _PREVIEW_CACHE_BYTES:
+        return
+    with _preview_lock:
+        old = _preview_cache.pop(key, None)
+        if old is not None:
+            _preview_cache_bytes -= len(old)
+        _preview_cache[key] = body
+        _preview_cache_bytes += len(body)
+        while _preview_cache_bytes > _PREVIEW_CACHE_BYTES and len(_preview_cache) > 1:
+            _, evicted = _preview_cache.popitem(last=False)
+            _preview_cache_bytes -= len(evicted)
+
+
+def _preview_from_wave(wave):
+    """Волна 44.1 кГц -> лёгкая 22.05 кГц для прослушивания в Пульте."""
+    return _resample(wave, SAMPLE_RATE, PREVIEW_SR)
+
+
+def video_preview_bytes(path):
+    """WAV-предпросмотр звука видео (22.05 кГц, PCM-16) с кешем или None."""
+    key = ("one",) + _file_key(path)
+    with _preview_lock:
+        body = _preview_cache.get(key)
+        if body is not None:
+            _preview_cache.move_to_end(key)
+            return body
+    wave = decode_video_audio_cached(path)
+    if wave is None or len(wave) == 0:
+        return None
+    body = _wav_bytes_sr(_preview_from_wave(wave), PREVIEW_SR)
+    _preview_put(key, body)
+    return body
+
+
+def videos_preview_bytes(videos):
+    """WAV-предпросмотр нескольких роликов подряд (где нет звука — тишина его длины)."""
+    paths = [p for p in (video_path(v) for v in videos or []) if p]
+    if not paths:
+        return None
+    if len(paths) == 1:
+        return video_preview_bytes(paths[0])
+    ckey = ("list",) + tuple(_file_key(p) for p in paths)
+    with _preview_lock:
+        body = _preview_cache.get(ckey)
+        if body is not None:
+            _preview_cache.move_to_end(ckey)
+            return body
+    parts = []
+    for path in paths:
+        wave = decode_video_audio_cached(path)
+        light = _preview_from_wave(wave) if wave is not None and len(wave) else None
+        n = int(round(_clip_len(path) * PREVIEW_SR))
+        if n <= 0:
+            n = len(light) if light is not None else 0
+        if n <= 0:
+            continue
+        piece = np.zeros((n, 2), dtype=np.float32)
+        if light is not None and len(light):
+            k = min(len(light), n)
+            piece[:k] = light[:k]
+        parts.append(piece)
+    if not parts:
+        return None
+    body = _wav_bytes_sr(np.ascontiguousarray(np.concatenate(parts, axis=0)), PREVIEW_SR)
+    _preview_put(ckey, body)
+    return body
+
+
 def load_audio_file(path):
     """Любой звуковой файл -> массив (отсчёты, 2) на 44100 Гц."""
     data = None
@@ -405,11 +522,9 @@ async def neron_video_audio(request):
         if not path:
             return web.Response(status=404, text="видеофайл не найден")
         loop = asyncio.get_running_loop()
-        data = await loop.run_in_executor(None, decode_video_audio, path)
-        if data is None or len(data) == 0:
-            return web.Response(status=404, text="в видео нет звуковой дорожки")
-        light = _resample(data, SAMPLE_RATE, PREVIEW_SR)
-        body = await loop.run_in_executor(None, lambda: _wav_bytes_sr(light, PREVIEW_SR))
+        body = await loop.run_in_executor(None, video_preview_bytes, path)
+        if not body:
+            return web.Response(status=404, text="в видео нет звуковой дорожки / the video has no sound track")
         return web.Response(body=body, content_type="audio/wav", headers={"Cache-Control": "no-store"})
     except Exception as e:
         return web.Response(status=500, text=str(e))
@@ -420,7 +535,7 @@ def _video_channel(video, st):
     path = video_path(video)
     if not path:
         return None
-    wave = decode_video_audio(path)
+    wave = decode_video_audio_cached(path)
     if wave is None or len(wave) == 0:
         return None
     st = st if isinstance(st, dict) else {}
@@ -448,7 +563,7 @@ def videos_wave(videos):
         if not path:
             continue
         n = int(round(_clip_len(path) * SAMPLE_RATE))
-        w = decode_video_audio(path)
+        w = decode_video_audio_cached(path)
         if n <= 0:
             n = len(w) if w is not None else 0
         piece = np.zeros((n, 2), dtype=np.float32)
@@ -464,7 +579,8 @@ def videos_wave(videos):
 def _videos_channel(videos, st):
     if not videos:
         return None
-    wave = decode_video_audio(video_path(videos[0])) if len(videos) == 1 and video_path(videos[0]) else videos_wave(videos)
+    p0 = video_path(videos[0])
+    wave = decode_video_audio_cached(p0) if len(videos) == 1 and p0 else videos_wave(videos)
     if wave is None or len(wave) == 0:
         return None
     st = st if isinstance(st, dict) else {}
@@ -516,11 +632,9 @@ async def neron_videos_audio(request):
         data = await request.json()
         vids = [v for v in (data.get("videos") or [])[:MAX_VIDEOS] if isinstance(v, dict)]
         loop = asyncio.get_running_loop()
-        wave = await loop.run_in_executor(None, videos_wave, vids)
-        if wave is None or len(wave) == 0:
+        body = await loop.run_in_executor(None, videos_preview_bytes, vids)
+        if not body:
             return web.Response(status=404, text="в роликах нет звука / the clips have no sound")
-        light = _resample(wave, SAMPLE_RATE, PREVIEW_SR)
-        body = await loop.run_in_executor(None, lambda: _wav_bytes_sr(light, PREVIEW_SR))
         return web.Response(body=body, content_type="audio/wav", headers={"Cache-Control": "no-store"})
     except Exception as e:
         return web.Response(status=500, text=str(e))
@@ -572,9 +686,11 @@ async def neron_mixer_render(request):
         return web.json_response({"ok": False, "error": str(e)}, status=500)
 
 
-@routes.get("/neron/list_videos")
-async def neron_list_videos(request):
-    """Видеофайлы из папок input и output ComfyUI - для плеера в микшере."""
+_videos_list_cache = {"t": 0.0, "videos": []}
+_VIDEOS_LIST_TTL = 8.0
+
+
+def _scan_videos():
     items = []
     for kind, base in (("input", folder_paths.get_input_directory()), ("output", folder_paths.get_output_directory())):
         base_depth = base.rstrip("\\/").count(os.sep)
@@ -594,7 +710,18 @@ async def neron_list_videos(request):
             if len(items) > 600:
                 break
     items.sort(key=lambda x: x[0], reverse=True)
-    return web.json_response({"ok": True, "videos": [i for _, i in items[:300]]})
+    return [i for _, i in items[:300]]
+
+
+@routes.get("/neron/list_videos")
+async def neron_list_videos(request):
+    """Видеофайлы из папок input и output ComfyUI - для плеера в микшере (список кешируется на несколько секунд)."""
+    force = request.query.get("force") == "1"
+    now = time.monotonic()
+    if force or now - _videos_list_cache["t"] > _VIDEOS_LIST_TTL:
+        _videos_list_cache["videos"] = await asyncio.get_running_loop().run_in_executor(None, _scan_videos)
+        _videos_list_cache["t"] = now
+    return web.json_response({"ok": True, "videos": _videos_list_cache["videos"]})
 
 
 # ----------------------------------------------------------------------------

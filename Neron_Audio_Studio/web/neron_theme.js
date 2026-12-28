@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Theme / Тема 🎨
@@ -11,13 +12,13 @@ import { app } from "../../scripts/app.js";
 // ============================================================================
 
 const NODE = "NeronTheme";
-const T = (ru, en) => `${ru} / ${en}`;
 
 // ноды студии и их «семья» (цвет кубика)
 const FAMILY = {
     NeronVideoCube: "video", NeronVideoSampler: "video", NeronVideoCombine: "video",
     NeronSoundCube: "sound", NeronSampler: "sound", NeronAudioLoader: "sound",
     NeronMusic: "music", NeronStudio: "music", NeronDrumMachine: "music", NeronPianoRoll: "music", NeronArrange: "music",
+    NeronSongGenerator: "music",
     NeronMixer: "pult",
     NeronDancer: "fun", NeronDancerClip: "fun",
     NeronTheme: "theme",
@@ -68,7 +69,7 @@ function rgba(c, a) { const [r, g, b] = hex(c); return `rgba(${r},${g},${b},${a}
 // ---------------------------------------------------------------------------
 //  Текущая тема: берётся с первой ноды «Тема» на столе
 // ---------------------------------------------------------------------------
-const STATE = { key: "graphite", life: 0, sig: "", node: null };
+const STATE = { key: "graphite", life: 0, sig: "", node: null, active: false };
 
 function readTheme() {
     const g = app.graph;
@@ -157,12 +158,16 @@ function applyGroups(th, on, key) {
 
 function refresh(force) {
     const t = readTheme();
+    // старая нода v1.0 не вмешивается, пока её нет на столе: в v2.0 тему ведёт Neron Audio Theme,
+    // и этот файл не должен трогать цвета проводов и групп, когда ноды NeronTheme нет
+    if (!STATE.node && !STATE.active) return;
     const nodesN = ((app.graph && app.graph._nodes) || []).length;
     const sig = `${t.key}|${t.life}`;
     const on = t.key !== "graphite";
     const th = THEMES[t.key];
     const changed = sig !== STATE.sig;
     STATE.key = t.key; STATE.life = t.life; STATE.sig = sig;
+    STATE.active = !!STATE.node || on;
     if (changed || force) {
         applyCss(th, on);
         applyWires(th, on || !!STATE.node);
@@ -422,7 +427,10 @@ function setupThemeNode(node) {
     root.className = "nth-root";
     const head = document.createElement("div");
     head.className = "nth-head";
-    head.innerHTML = `<b>🎨 ТЕМА / THEME</b><span>${T("ни к чему не подключается", "not wired to anything")}</span>`;
+    head.innerHTML = `<b>🎨 ${T("ТЕМА", "THEME")}</b><span>${T("ни к чему не подключается", "not wired to anything")}</span>`;
+    const langSeg = langSwitcher();
+    langSeg.style.flex = "none";
+    head.appendChild(langSeg);
     const helpBtn = document.createElement("button");
     helpBtn.className = "nth-btn"; helpBtn.textContent = "📖";
     head.appendChild(helpBtn);
@@ -476,7 +484,7 @@ function setupThemeNode(node) {
     seg.className = "nth-seg";
     const segBtns = LIFE.map((nm, i) => {
         const b = document.createElement("button");
-        b.textContent = nm[0];
+        b.textContent = T(nm[0], nm[1]);
         b.title = T(["Без анимации", "Огонёк ползёт спокойно, искры — когда играет музыка", "Огни бегут всегда, искры по проводам, вспышки на ударах"][i],
             ["No animation", "A calm light, sparks while music plays", "Running lights, wire sparks, flashes on the beat"][i]);
         b.addEventListener("click", () => { const o = get(); set({ theme: THEMES[o.theme] ? o.theme : "brown", life: i }); });
@@ -492,14 +500,15 @@ function setupThemeNode(node) {
     root.appendChild(note);
     const help = document.createElement("div");
     help.className = "nth-help";
-    help.innerHTML = "<b>RU:</b> Выберите тему карточкой. <b>Графит</b> — спокойный серый. <b>Neron Brown</b> — фирменная тёплая. <b>Неон</b> — яркая, светящаяся. "
-        + "У каждого кубика свой цвет: видео — синий, звук — зелёный, музыка — оранжевый, Пульт — фиолетовый; так же окрашены провода. "
-        + "<b>✨ Живость</b>: ВЫКЛ — без анимации; СПОКОЙНО — огонёк медленно ползёт по рамкам, искры по проводам, пока играет музыка; "
-        + "НА ПОЛНУЮ — огни бегут всегда и вспыхивают на каждом ударе. На слабом компьютере выберите ВЫКЛ или СПОКОЙНО.<br>"
-        + "<b>EN:</b> Pick a theme card. <b>Graphite</b> — calm grey. <b>Neron Brown</b> — the warm signature one. <b>Neon</b> — bright and glowing. "
-        + "Every cube has its colour (video blue, sound green, music orange, Pult purple) and so do the wires. "
-        + "<b>✨ Life</b>: OFF — no animation; CALM — a slow light on the frames and wire sparks while music plays; FULL — lights always run and flash on every beat. "
-        + "On a slow computer pick OFF or CALM.";
+    help.innerHTML = LANG.cur === "en"
+        ? ("Pick a theme card. <b>Graphite</b> — calm grey. <b>Neron Brown</b> — the warm signature one. <b>Neon</b> — bright and glowing. "
+            + "Every cube has its colour (video blue, sound green, music orange, Pult purple) and so do the wires. "
+            + "<b>✨ Life</b>: OFF — no animation; CALM — a slow light on the frames and wire sparks while music plays; FULL — lights always run and flash on every beat. "
+            + "On a slow computer pick OFF or CALM.")
+        : ("Выберите тему карточкой. <b>Графит</b> — спокойный серый. <b>Neron Brown</b> — фирменная тёплая. <b>Неон</b> — яркая, светящаяся. "
+            + "У каждого кубика свой цвет: видео — синий, звук — зелёный, музыка — оранжевый, Пульт — фиолетовый; так же окрашены провода. "
+            + "<b>✨ Живость</b>: ВЫКЛ — без анимации; СПОКОЙНО — огонёк медленно ползёт по рамкам, искры по проводам, пока играет музыка; "
+            + "НА ПОЛНУЮ — огни бегут всегда и вспыхивают на каждом ударе. На слабом компьютере выберите ВЫКЛ или СПОКОЙНО.");
     root.appendChild(help);
     helpBtn.addEventListener("click", () => { help.style.display = help.style.display === "block" ? "none" : "block"; fit(); });
 
@@ -536,7 +545,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupThemeNode(this);
+            relocalize(this, setupThemeNode);
             return r;
         };
         const onConfigure = nodeType.prototype.onConfigure;

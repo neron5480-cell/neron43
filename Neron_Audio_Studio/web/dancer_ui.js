@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Dancer
@@ -260,8 +261,11 @@ function setupDancer(node) {
     root.innerHTML = buildMarkup(uid);
     const hint = document.createElement("div");
     hint.className = "nd-hint";
-    hint.textContent = "включите любую Neron-ноду, и она станцует · клик по ней - поздороваться";
+    hint.textContent = T("включите любую Neron-ноду, и она станцует · клик по ней - поздороваться", "turn on any Neron node and she will dance · click her to say hi");
     root.appendChild(hint);
+    const ls = langSwitcher();
+    ls.style.cssText = "position:absolute;right:8px;top:8px;z-index:2";
+    root.appendChild(ls);
     const svg = root.querySelector("svg");
     const q = (c) => svg.querySelector("." + c);
     const P = {};
@@ -480,7 +484,7 @@ app.registerExtension({
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = onNodeCreated ? onNodeCreated.apply(this, arguments) : undefined;
-            setupDancer(this);
+            relocalize(this, setupDancer);
             return r;
         };
 

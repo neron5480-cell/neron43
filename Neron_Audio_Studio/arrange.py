@@ -37,7 +37,7 @@ from server import PromptServer
 
 from .drum_machine import SAMPLE_RATE, _num
 from .mixer import (
-    AUDIO_EXTS, VIDEO_EXTS, media_path, video_path, load_audio_file, decode_video_audio,
+    AUDIO_EXTS, VIDEO_EXTS, media_path, video_path, load_audio_file, decode_video_audio, decode_video_audio_cached,
     audio_to_stereo, render_source, _ffmpeg_exe, VideoFromFile, VIDEO_OUT_TYPE, MAX_VIDEOS,
 )
 
@@ -164,11 +164,11 @@ def file_wave(src):
 
 
 def clip_video_wave(vsrc):
-    """Звук ролика (или None, если звука нет)."""
+    """Звук ролика (или None, если звука нет). Общий кеш с Пультом (mixer.decode_video_audio_cached)."""
     path = video_path(vsrc)
     if not path:
         return None
-    return _cached(("video",) + _file_key(path), lambda: decode_video_audio(path))
+    return decode_video_audio_cached(path)
 
 
 # ----------------------------------------------------------------------------
