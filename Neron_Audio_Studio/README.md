@@ -7,7 +7,9 @@
 <a id="install"></a>
 ## Установка и первый звук
 
-1. Установите актуальную версию ComfyUI. Скачайте архив студии и распакуйте папку `Neron_Audio_Studio` в `ComfyUI/custom_nodes/`. Если скачали весь репозиторий с GitHub, скопируйте из него только эту папку. Проверьте путь: `ComfyUI/custom_nodes/Neron_Audio_Studio/__init__.py`.
+1. Установите актуальную версию ComfyUI. Установить студию можно двумя способами.
+   - **Через реестр ComfyUI (проще всего):** откройте **ComfyUI Manager → Custom Nodes Manager** (в Comfy Desktop он встроен), найдите **Neron Audio Studio** (издатель `neron`, Comfy Registry) → **Install** → перезапустите ComfyUI. Если открыть готовый процесс с нашими нодами, ComfyUI сам предложит доустановить недостающие — согласитесь и перезапустите.
+   - **Вручную:** скачайте архив студии и распакуйте папку `Neron_Audio_Studio` в `ComfyUI/custom_nodes/`. Если скачали весь репозиторий с GitHub, скопируйте из него только эту папку. Проверьте путь: `ComfyUI/custom_nodes/Neron_Audio_Studio/__init__.py`.
 2. В окружении Python, с которым работает ComfyUI, установите зависимости (обычно студия ставит недостающие `soundfile` и `imageio-ffmpeg` сама при запуске — этот шаг нужен, только если pip недоступен). Из папки `ComfyUI` выполните:
 
    ```sh
@@ -141,7 +143,7 @@
 <a id="english"></a>
 ## English
 
-**Setup.** Copy `Neron_Audio_Studio` into `ComfyUI/custom_nodes/`. Missing `soundfile` and `imageio-ffmpeg` are installed automatically on start; `requirements.txt` is there for manual install if pip is unavailable (see [commands above](#install)). Restart ComfyUI, refresh the page and drag [Full Studio](workflow/Neron_Audio_Studio_v3.0_Full_Studio.json) onto the canvas. Press **Play** on the main mixer. The demo works without models or other Neron packages. Use **EN** for English controls and **Help** for instructions on each node.
+**Setup.** Install from the **ComfyUI Registry**: open **ComfyUI Manager → Custom Nodes Manager** (built into Comfy Desktop), find **Neron Audio Studio** (publisher `neron`) → **Install** → restart ComfyUI. Opening a supplied workflow with our nodes, ComfyUI also offers to install the missing ones. Or copy `Neron_Audio_Studio` into `ComfyUI/custom_nodes/` manually. Missing `soundfile` and `imageio-ffmpeg` are installed automatically on start; `requirements.txt` is there for manual install if pip is unavailable (see [commands above](#install)). Restart ComfyUI, refresh the page and drag [Full Studio](workflow/Neron_Audio_Studio_v3.0_Full_Studio.json) onto the canvas. Press **Play** on the main mixer. The demo works without models or other Neron packages. Use **EN** for English controls and **Help** for instructions on each node.
 
 **Mixer inputs.** Music → Studio feeds `audio_1`, the sampler feeds `audio_2`, the two audio loaders feed DJ → `audio_3`, and Song Generator feeds `audio_4`. **M** mutes a channel. **S** solos it. The first generated song is soloed automatically. Turn S off to hear the other tracks. For video, use Video ×24 → Video Sampler → Main Mixer → Video Output. Dance Clip is a separate preview; hover for controls.
 
