@@ -566,14 +566,14 @@ function setupNeronUI(node, host) {
             + "<li>У дорожки: название, папка со звуками, файл, громкость и баланс. <b>＋ ДОРОЖКА</b> — добавить свою.</li>"
             + "<li><b>BPM</b> — темп; двойной клик возвращает 90. В ноде «Музыка» темп общий с пианино.</li>"
             + "<li><b>▶ ИГРАТЬ / ■ СТОП</b> — слушать, <b>СОХР. WAV</b> — сохранить файл в output/Neron_Loops.</li>"
-            + "<li><b>ПАПКА ЗВУКОВ</b> — открыть библиотеку для своих сэмплов, <b>⟳</b> — перечитать папки.</li>"
+            + "<li><b>ПАПКА ЗВУКОВ</b> — открыть библиотеку для своих сэмплов, <b>⟳</b> — перечитать папки. Папка = инструмент: кладите WAV/FLAC/OGG/MP3 в <b>input/Neron_Drums/&lt;кит&gt;/&lt;папка&gt;/</b> (пакеты — можно с вложенными папками).</li>"
             + "<li><b>↺ Сброс</b> — кит default, 90 BPM и стандартный бит.</li></ul>",
         helpEn: "<b>🥁 Drums</b><br>A beat from samples: click steps to switch them on — the sound plays right in the browser."
             + "<ul><li>Grid: 16 steps = 1 bar. Bar buttons and <b>＋ − ×2</b> change the beat length.</li>"
             + "<li>Each track has a name, sound folder, file, volume and pan. <b>＋ TRACK</b> adds your own.</li>"
             + "<li><b>BPM</b> — tempo; double-click returns 90. In the Music node the tempo is shared with piano.</li>"
             + "<li><b>▶ PLAY / ■ STOP</b> — listen, <b>SAVE WAV</b> — save the file to output/Neron_Loops.</li>"
-            + "<li><b>SOUND FOLDER</b> opens the library for your own samples, <b>⟳</b> re-reads the folders.</li>"
+            + "<li><b>SOUND FOLDER</b> opens the library for your own samples, <b>⟳</b> re-reads the folders. One folder = one instrument: put WAV/FLAC/OGG/MP3 files into <b>input/Neron_Drums/&lt;kit&gt;/&lt;folder&gt;/</b> (packs with nested folders work too).</li>"
             + "<li><b>↺ Reset</b> — the default kit, 90 BPM and the standard beat.</li></ul>",
         resetTitleRu: "Сброс: кит default, 90 BPM, стандартный бит",
         resetTitleEn: "Reset: default kit, 90 BPM, standard beat",

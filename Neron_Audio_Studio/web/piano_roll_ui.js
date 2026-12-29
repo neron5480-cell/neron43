@@ -443,14 +443,14 @@ function setupPianoUI(node, host) {
         titleEn: "🎹 Piano Roll",
         helpRu: "<b>🎹 Пианино (Piano Roll)</b><br>Мелодия нотами: слева дорожки и инструменты, справа сетка."
             + "<ul><li>Клик по сетке — поставить ноту. Тяните ноту мышкой, правый клик — стереть.</li>"
-            + "<li>У дорожки свой инструмент (синтезатор piano, e-piano, organ, synth, bass… или сэмпл из кита), громкость, баланс, M/S.</li>"
+            + "<li>У дорожки свой инструмент (синтезатор piano, e-piano, organ, synth, bass… или сэмпл из кита), громкость, баланс, M/S. Свои папки со звуками (WAV/FLAC/OGG/MP3) в <b>input/Neron_Drums/&lt;кит&gt;/</b> появляются в списке «Сэмплы из папок» — нота играется сэмплом с транспонированием от ноты записи (root); «по длине» обрезает сэмпл под длину ноты.</li>"
             + "<li><b>BPM</b>, <b>ТАКТЫ</b>, <b>СЕТКА</b>, <b>ЗУМ</b> — темп, длина, шаг привязки и масштаб.</li>"
             + "<li><b>▶ ИГРАТЬ / ■ СТОП</b> (или пробел) — слушать по кругу, <b>СОХР. WAV</b> — сохранить файл.</li>"
             + "<li><b>↶</b> — отменить действие (Ctrl+Z), <b>ОЧИСТИТЬ</b> — стереть ноты дорожки (нажать дважды).</li>"
             + "<li><b>↺ Сброс</b> — кит default, 90 BPM и пустая партия (1 дорожка, 2 такта).</li></ul>",
         helpEn: "<b>🎹 Piano Roll</b><br>A melody made of notes: tracks and instruments on the left, the grid on the right."
             + "<ul><li>Click the grid to add a note. Drag a note with the mouse, right-click to erase.</li>"
-            + "<li>Each track has its own instrument (piano, e-piano, organ, synth, bass synths… or a sample from the kit), volume, pan, M/S.</li>"
+            + "<li>Each track has its own instrument (piano, e-piano, organ, synth, bass synths… or a sample from the kit), volume, pan, M/S. Your own sound folders (WAV/FLAC/OGG/MP3) in <b>input/Neron_Drums/&lt;kit&gt;/</b> appear in “Samples from folders” — notes play the sample pitched from the root note; “by length” trims it to the note length.</li>"
             + "<li><b>BPM</b>, <b>BARS</b>, <b>GRID</b>, <b>ZOOM</b> — tempo, length, snap step and scale.</li>"
             + "<li><b>▶ PLAY / ■ STOP</b> (or Space) — listen in a loop, <b>SAVE WAV</b> — save the file.</li>"
             + "<li><b>↶</b> — undo (Ctrl+Z), <b>CLEAR</b> — erase the track's notes (click twice).</li>"

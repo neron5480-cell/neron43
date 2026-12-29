@@ -40,6 +40,25 @@
 
 В **Теме** меняется оформление. Кнопки **RU / EN** переключают язык интерфейса. **Справка** объясняет текущую ноду, **Сброс** возвращает её настройки. Дополнительные регуляторы находятся в **Эксперте**.
 
+<a id="samples"></a>
+## Свои звуки: сэмплы для барабанов и пианино
+
+Барабаны и пианино умеют играть **любые ваши сэмплы**, не только встроенные. Модели и интернет для этого не нужны.
+
+**Где лежит библиотека.** `input/Neron_Drums/<кит>/<папка>/` (в ComfyUI Desktop это `ComfyUI-Shared\input\Neron_Drums\`). Внутри кита **каждая папка — это отдельный инструмент (дорожка)**: например, встроенный кит `default` состоит из папок `KICKS`, `SNARES`, `CLAPS`, `HIHATS`, `OPEN HATS`, `PERC`, `TOMS`. Форматы файлов: **WAV, FLAC, OGG, MP3**. Можно класть готовые паки с вложенными папками — путь вроде `Packs/808/Kicks` тоже станет инструментом.
+
+**Барабаны.** В ноде «Музыка» (вкладка 🥁 **Барабаны**) или в отдельной ноде «Барабаны»:
+
+1. Нажмите **＋ ДОРОЖКА** → выберите папку со звуками (или «＋ новая папка с таким названием» — папка создастся в ките).
+2. **ПАПКА ЗВУКОВ** откроет библиотеку в проводнике — положите туда свои файлы.
+3. **⟳** перечитает папки (новые папки и файлы подхватываются и сами). В дорожке выберите нужный файл из папки, громкость и баланс — и расставляйте шаги. Звук барабанов играет как записан, без изменения высоты.
+
+**Пианино.** В дорожке пианино откройте список инструментов: кроме встроенных синтезаторов там есть группа **«Сэмплы из папок»** — это все папки кита, в которых есть звуки. Положите, например, свои `PIANO`, `STRINGS`, `GUITAR`, `ORGAN` в `input/Neron_Drums/<кит>/` — они появятся в списке, и ноты будут играть вашим сэмплом с транспонированием по высоте. Если в папке несколько файлов, выберите нужный; **нота записи (root)** — та, которой записан сэмпл (если в имени файла есть нота, например `organ_A3.wav`, она подставится сама); галочка **«по длине»** обрезает сэмпл по длине ноты (выключена — сэмпл всегда звучит целиком).
+
+**Свой кит.** Впишите новое имя в поле `kit_name` у ноды «Музыка» / «Барабаны» / «Пианино» (например, `my_kit`) — студия будет искать папки в `input/Neron_Drums/my_kit/`; можно указать и полный путь к папке. Встроенный кит `default` лежит внутри пакета, а ваши файлы для него кладите в `input/Neron_Drums/default/<папка>/` — папка из `input` главнее встроенной.
+
+**Звук ×8** — ещё один способ: до 8 любых файлов в одной ноде, каждый становится своим каналом Пульта (или идёт в Сэмплер / пэды DJ).
+
 <a id="models"></a>
 ## Какие модели скачать
 
@@ -109,6 +128,8 @@
 **Setup.** Copy `Neron_Audio_Studio` into `ComfyUI/custom_nodes/`. Missing `soundfile` and `imageio-ffmpeg` are installed automatically on start; `requirements.txt` is there for manual install if pip is unavailable (see [commands above](#install)). Restart ComfyUI, refresh the page and drag [Full Studio](workflow/Neron_Audio_Studio_v3.0_Full_Studio.json) onto the canvas. Press **Play** on the main mixer. The demo works without models or other Neron packages. Use **EN** for English controls and **Help** for instructions on each node.
 
 **Mixer inputs.** Music → Studio feeds `audio_1`, the sampler feeds `audio_2`, the two audio loaders feed DJ → `audio_3`, and Song Generator feeds `audio_4`. **M** mutes a channel. **S** solos it. The first generated song is soloed automatically. Turn S off to hear the other tracks. For video, use Video ×24 → Video Sampler → Main Mixer → Video Output. Dance Clip is a separate preview; hover for controls.
+
+**Your own sounds: samples for drums and piano.** Drums and piano can play **any of your samples** — no models or internet needed. The library lives in `input/Neron_Drums/<kit>/<folder>/` (in ComfyUI Desktop: `ComfyUI-Shared\input\Neron_Drums\`). Inside a kit, **every folder is an instrument (track)**: the built-in `default` kit has `KICKS`, `SNARES`, `CLAPS`, `HIHATS`, `OPEN HATS`, `PERC`, `TOMS`. Supported files: **WAV, FLAC, OGG, MP3**; nested pack folders such as `Packs/808/Kicks` work too. **Drums:** in Music → 🥁 Drums (or the Drum Machine node) press **＋ TRACK** and pick a folder (or “＋ new folder with this name”), press **SOUND FOLDER** to open the library in Explorer and drop your files in, then **⟳** re-reads the folders (new folders and files are also picked up automatically); each track has its own file, volume and pan, and drum samples play at their original pitch. **Piano:** the instrument list of a track has a **“Samples from folders”** group — every kit folder with sounds appears there. Put your own `PIANO`, `STRINGS`, `GUITAR`, `ORGAN` folders into `input/Neron_Drums/<kit>/` and notes will play your sample pitched across the keyboard: choose the file, the **root** note the sample is recorded at (auto-detected from names like `organ_A3.wav`) and **by length** to trim the sample to the note length (off = the sample always plays in full). **Custom kit:** type a new name into the `kit_name` field of the Music / Drums / Piano node (e.g. `my_kit`) — folders are read from `input/Neron_Drums/my_kit/` (an absolute path also works). Your files for the default kit go to `input/Neron_Drums/default/<folder>/` — the `input` copy wins over the built-in one.
 
 **Models.** Models download **automatically** on first use: press **Create Song**, **Write lyrics** or **Continue** — the studio checks the folders, shows the progress and carries on when the download is done. Running the workflow with Queue also starts the check and download in the background. The **Models** button in the Song Generator is kept for manual download and resuming interrupted downloads. Flash uses 6.92 GB, XL uses 15.21 GB, and the shared Qwen assistant uses 5.68 GB plus its runtime. Allow about 28 GB for all components. Use a local ComfyUI connection. Downloads from Hugging Face and GitHub are SHA-256 checked. Click Models again to resume interrupted downloads. Windows x64 installs `llama-server` automatically. On other platforms, install a compatible executable and its libraries in `Neron_Audio_Studio/runtime/` first.
 
