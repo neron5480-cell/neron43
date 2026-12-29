@@ -33,6 +33,14 @@ async def prepare(request):
         bars = int(data.get("bars", 8))
         if bars not in (4, 8, 16):
             raise ValueError("4, 8 или 16 тактов / 4, 8 or 16 bars")
+        from . import model_setup
+        st = model_setup.ensure(xl=True)
+        if st in ("started", "running"):
+            return web.json_response({"ok": False, "code": "downloading", "pending": "xl",
+                                      "job": dict(model_setup.state)}, status=202)
+        if st == "failed":
+            return web.json_response({"ok": False, "code": "download_error",
+                                      "error": "Не удалось скачать модель XL: " + str(model_setup.state.get("error") or "?")}, status=503)
         graph = continue_graph(mix, bpm, bars, secrets.randbits(48))
         return web.json_response({"ok": True, "prompt": graph})
     except (KeyError, TypeError, ValueError) as exc:

@@ -94,9 +94,14 @@ def parse_mixer(mixer_json):
     videos = [x for x in (vref(v) for v in (raw.get("videos") or [])[:MAX_VIDEOS]) if x]
     if not videos and video:
         videos = [video]
+    # куда подстраивается Пульт: "video" — музыка под длину ролика; "sound" — ролик зацикливается под длину звука
+    fit_to = raw.get("fit_to")
+    if fit_to not in ("video", "sound", "none"):
+        fit_to = "video" if raw.get("fit") else "none"
     return {
         "video": video,
         "videos": videos,
+        "fit_to": fit_to,
         "repeats": int(_num(raw.get("repeats", 1), 1, 1, MAX_REPEATS)),
         "master": _num(raw.get("master", 0.9), 0.9, 0.0, 1.5),
         "bpm": int(_num(raw.get("bpm", 90), 90, 40, 300)),
@@ -460,18 +465,22 @@ def video_fps(path):
     return 24.0
 
 
-def mux_video(vpath, wav_path, out_path):
-    """Видео + готовый звук -> mp4 (картинка без перекодирования, звук AAC). True, если получилось."""
+def mux_video(vpath, wav_path, out_path, target_sec=0.0):
+    """Видео + готовый звук -> mp4 (картинка без перекодирования, звук AAC). True, если получилось.
+    target_sec > 0: итог ровно такой длины; ролик при необходимости зацикливается (-stream_loop -1),
+    например режим «по длине звука» — ролик короче музыки повторяется, пока не кончится звук."""
     exe = _ffmpeg_exe()
     if not exe:
         return False
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    base = [exe, "-nostdin", "-y", "-v", "error", "-i", vpath, "-i", wav_path, "-map", "0:v:0", "-map", "1:a:0"]
-    # Длина задаётся явно (-t длина видео). Связка apad + -shortest при копировании картинки
+    target = _num(target_sec, 0.0, 0.0, MAX_FIT_SECONDS) if target_sec else 0.0
+    src = ["-stream_loop", "-1", "-i", vpath] if target > 0 else ["-i", vpath]
+    base = [exe, "-nostdin", "-y", "-v", "error"] + src + ["-i", wav_path, "-map", "0:v:0", "-map", "1:a:0"]
+    # Длина задаётся явно (-t длина). Связка apad + -shortest при копировании картинки
     # в ffmpeg 7 зависает навсегда — Пульт «висел» на сохранении клипа.
-    # Length is set explicitly (-t = video length). apad + -shortest with a copied video stream
+    # Length is set explicitly (-t). apad + -shortest with a copied video stream
     # hangs forever in ffmpeg 7 — that is what froze the Pult while saving the clip.
-    dur = _clip_len(vpath)
+    dur = target if target > 0 else _clip_len(vpath)
     tail = ["-af", "apad", "-c:a", "aac", "-b:a", "192k"] + (["-t", f"{dur:.3f}"] if dur > 0 else ["-shortest"]) + [out_path]
     for vcodec in (["-c:v", "copy"], ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18"]):
         r = subprocess.run(base + vcodec + tail, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -489,13 +498,13 @@ def save_mix_wav(mix, save_name):
     return path, clean
 
 
-def make_video_file(video, wav_path, clean):
+def make_video_file(video, wav_path, clean, target_sec=0.0):
     """Склеивает видео с готовым звуком. Возвращает путь к mp4 или None."""
     vp = video_path(video)
     if not vp:
         return None
     out = os.path.join(folder_paths.get_output_directory(), "Neron_Videos", clean + ".mp4")
-    return out if mux_video(vp, wav_path, out) else None
+    return out if mux_video(vp, wav_path, out, target_sec) else None
 
 
 def render_source(src):
@@ -653,13 +662,14 @@ def videos_length(videos):
     return total
 
 
-def make_videos_file(videos, wav_path, clean):
-    """1 ролик — как раньше (картинка без перекодирования). Несколько — подряд, точно по кадрам."""
+def make_videos_file(videos, wav_path, clean, target_sec=0.0):
+    """1 ролик — как раньше (картинка без перекодирования). Несколько — подряд, точно по кадрам.
+    target_sec > 0 — итог ровно такой длины: ролик/монтаж зацикливается, пока не кончится звук."""
     videos = [v for v in videos if video_path(v)]
     if not videos:
         return None
     if len(videos) == 1:
-        return make_video_file(videos[0], wav_path, clean)
+        return make_video_file(videos[0], wav_path, clean, target_sec)
     from .arrange import video_plan, build_video
     field = {"video": {"clips": [{"src": v, "offset": 0.0} for v in videos], "cuts": [], "trans": "cut", "trans_dur": 0.5}}
     off = 0.0
@@ -669,6 +679,17 @@ def make_videos_file(videos, wav_path, clean):
     plan = video_plan(field)
     out = os.path.join(folder_paths.get_output_directory(), "Neron_Videos", clean + ".mp4")
     try:
+        if target_sec and target_sec > 0:
+            # сначала собираем один проход монтажа (стыки/переходы), потом зацикливаем его под длину звука
+            seq = os.path.splitext(out)[0] + ".seq.mp4"
+            try:
+                build_video(plan, wav_path, seq)
+                return out if mux_video(seq, wav_path, out, target_sec) else None
+            finally:
+                try:
+                    os.remove(seq)
+                except OSError:
+                    pass
         return build_video(plan, wav_path, out)
     except Exception as e:
         print("[Neron] Пульт: не удалось склеить ролики / could not join the clips:", e)
@@ -727,7 +748,10 @@ async def neron_mixer_render(request):
         resp = {"ok": True, "path": path}
         if data.get("with_video"):
             vids = [v for v in (data.get("videos") or []) if isinstance(v, dict)][:MAX_VIDEOS] or ([data["video"]] if isinstance(data.get("video"), dict) else [])
-            vout = await loop.run_in_executor(None, make_videos_file, vids, path, clean)
+            fit_to = str(data.get("fit_to") or ("video" if data.get("fit_sec") else "none"))
+            # «по длине звука»: ролик зацикливается на длину получившегося микса
+            target = len(mix) / float(SAMPLE_RATE) if fit_to == "sound" else 0.0
+            vout = await loop.run_in_executor(None, make_videos_file, vids, path, clean, target)
             if vout:
                 resp["video_path"] = vout
             else:
@@ -869,7 +893,9 @@ class NeronMixer:
         fps = video_fps(vp) if vp else 24.0
         video_out = None
         if vp:
-            vout = make_videos_file(videos, out_path, clean)
+            # «по длине звука»: ролик/монтаж зацикливается, пока не кончится звук
+            loop_target = len(mix) / float(SAMPLE_RATE) if (videos and proj.get("fit_to") == "sound") else 0.0
+            vout = make_videos_file(videos, out_path, clean, loop_target)
             if vout:
                 video_out = VideoFromFile(vout) if VideoFromFile is not None else vout
             else:

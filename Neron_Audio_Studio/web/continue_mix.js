@@ -87,8 +87,36 @@ export function continuation(node, button, host, snapshot, stop, layout) {
                 if (!r.ok || j.error) throw Error(j.error?.message || j.error || `HTTP ${r.status}`);
                 return j;
             };
-            const {prompt} = await post("/neron_audio/continue", {mix:source,bpm,bars:Number(length.value)});
+            // Модель XL нужна для продолжения: если её нет, сервер сам начнёт загрузку (202),
+            // покажем проценты и повторим запрос, когда всё скачается.
+            let prompt = null;
+            const ask = {mix:source, bpm, bars:Number(length.value)};
+            for (let attempt = 0; attempt < 40; attempt++) {
+                const r = await api.fetchApi("/neron_audio/continue", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(ask)});
+                const j = await r.json();
+                if (job !== current) return;
+                if (r.status === 202 && j.code === "downloading") {
+                    current.phase = "download";
+                    cancel.disabled = false;
+                    let st = j.job || {};
+                    while (st && st.running && job === current) {
+                        status.textContent = T("Скачиваю модель XL: ", "Downloading XL model: ") + (st.file || "") + " · " + (st.percent ?? 0) + "%";
+                        await new Promise(res => setTimeout(res, 1200));
+                        if (job !== current) return;
+                        try { st = await (await api.fetchApi("/neron_audio/setup?t=" + Date.now())).json(); } catch (e) { st = null; }
+                    }
+                    if (job !== current) return;
+                    if (st && st.error) throw Error(st.error);
+                    continue;
+                }
+                if (!r.ok || j.error) throw Error(j.error?.message || j.error || `HTTP ${r.status}`);
+                prompt = j.prompt;
+                break;
+            }
+            if (!prompt) throw Error(T("Не удалось подготовить продолжение", "Could not prepare the continuation"));
             if (job !== current) return;
+            current.phase = "run";
+            cancel.disabled = true;
             on("execution_error", e => finish(e.exception_message || T("Ошибка ИИ", "AI error")));
             on("execution_interrupted", () => finish(T("Остановлено", "Stopped")));
             on("progress", e => { status.textContent = T("Продолжение: ", "Continuing: ") + `${e.value}/${e.max}`; });
@@ -108,6 +136,7 @@ export function continuation(node, button, host, snapshot, stop, layout) {
     cancel.onclick = async () => {
         const current = job;
         if (!current) return;
+        if (current.phase === "download") { finish(T("Остановлено", "Stopped")); return; }
         try {
             const r = await api.fetchApi("/jobs/" + encodeURIComponent(current.pid) + "/cancel",{method:"POST"});
             if (!r.ok) throw Error(`HTTP ${r.status}`);

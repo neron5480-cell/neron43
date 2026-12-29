@@ -18,6 +18,8 @@ import { neronTap, createProjectBar, makeHelpReset, makeUserSized, peakOf, meter
 //  * ВИДЕО: к входу video подключается любой загрузчик видео - в микшере
 //    появляется плеер. Видео играет вместе с музыкой, чтобы сверять звук с
 //    картинкой. "ПО ДЛИНЕ ВИДЕО" - музыка зацикливается ровно под длину ролика.
+//    "ПО ДЛИНЕ ЗВУКА" - наоборот: ролик зацикливается, пока не кончится звук
+//    (в прослушивании, СОХР. ВИДЕО и на выходе video / Queue).
 // ============================================================================
 
 const MAX_CHANNELS = 8;
@@ -262,7 +264,7 @@ function setupMixerUI(node) {
     // ---------- состояние ----------
 
     // S.ch["audio_1"] = { vol, pan, mute, solo, color }
-    const S = { repeats: 1, master: 0.9, ch: {}, bpm: null, syncBpm: true, fit: false, video: null };
+    const S = { repeats: 1, master: 0.9, ch: {}, bpm: null, syncBpm: true, fit: false, fitSound: false, video: null };
     let chs = [];
     let structSig = "";
     let audio = null;
@@ -290,12 +292,24 @@ function setupMixerUI(node) {
 
     const fxOf = (st) => ({ low: st.low || 0, mid: st.mid || 0, high: st.high || 0, rev: st.rev || 0, room: st.room || "hall", off: st.off || 0, clips: st.clips });
     const fitActive = () => S.fit && videoDur > 0 && videoShown;
+    const fitSound = () => S.fitSound === true;
+    const fitTo = () => (S.fit ? "video" : (S.fitSound ? "sound" : "none"));
+    // длина звука в режиме «по длине звука»: самый длинный канал × повторы (как посчитает сервер)
+    function soundDur() {
+        let one = 0;
+        for (const c of chs) {
+            const b = readyBuf(c.slot, c.specKey);
+            if (b && b.duration > one) one = b.duration;
+        }
+        return one * S.repeats;
+    }
 
     function serialize() {
         return JSON.stringify({
             version: 3, repeats: S.repeats, master: S.master,
             bpm: Math.round(S.bpm == null ? 90 : S.bpm), bpm_set: S.bpm != null, sync_bpm: S.syncBpm,
-            fit: S.fit, fade: S.fade, fit_sec: fitActive() ? Math.round(videoDur * 1000) / 1000 : 0,
+            fit: S.fit, fit_sound: S.fitSound, fit_to: fitTo(), fade: S.fade,
+            fit_sec: fitActive() ? Math.round(videoDur * 1000) / 1000 : 0,
             video: curVideos[0] || null, videos: curVideos, video_manual: S.video,
             tracks: Object.keys(S.ch).map((slot) => ({
                 slot, vol: S.ch[slot].vol, pan: S.ch[slot].pan, mute: S.ch[slot].mute, solo: S.ch[slot].solo, ...fxOf(S.ch[slot]),
@@ -311,7 +325,10 @@ function setupMixerUI(node) {
         S.master = typeof o.master === "number" ? clamp(o.master, 0, 1.5) : 0.9;
         S.bpm = o.bpm_set === true && typeof o.bpm === "number" ? clamp(o.bpm, 40, 300) : null;
         S.syncBpm = o.sync_bpm !== false;
-        S.fit = o.fit !== false;          // новые Пульты: «по длине видео» включено сразу
+        if (o.fit_to === "sound") { S.fitSound = true; S.fit = false; }
+        else if (o.fit_to === "video") { S.fitSound = false; S.fit = true; }
+        else if (o.fit_to === "none") { S.fitSound = false; S.fit = false; }
+        else { S.fitSound = o.fit_sound === true; S.fit = o.fit !== false && !S.fitSound; }
         S.fade = typeof o.fade === "number" ? clamp(o.fade, 0, 10) : 1.5;
         const v = o.video_manual;
         S.video = v && typeof v === "object" && typeof v.name === "string"
@@ -597,7 +614,7 @@ function setupMixerUI(node) {
         const nV = curVideos.length;
         const audioCh = chs.filter((c) => !c.isVideo);
         const fmt = (t) => { const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(1).padStart(4, "0")}`; };
-        let len = videoDur > 0 ? videoDur : 0;
+        let len = fitSound() ? soundDur() : (videoDur > 0 ? videoDur : 0);
         if (!len) for (const c of audioCh) { const b = readyBuf(c.slot, c.specKey); if (b && b.duration > len) len = b.duration; }
         const parts = [
             `🎬 ${T("Видео", "Video")}: ${nV}${nV ? ` <i>(${nV > 1 ? T("подряд", "in a row") : T("ролик", "clip")})</i>` : ""}`,
@@ -686,6 +703,13 @@ function setupMixerUI(node) {
     fitLbl.appendChild(document.createTextNode(T("ПО ДЛИНЕ ВИДЕО", "FIT TO VIDEO")));
     fitLbl.title = T("Музыка повторяется по длине видео при прослушивании, сохранении WAV и на выходе audio", "The music loops to exactly the video length (in playback, in SAVE WAV and in the audio output)");
     vrow.appendChild(fitLbl);
+    const fitSoundLbl = el("label", "nm-check");
+    const fitSoundCb = el("input");
+    fitSoundCb.type = "checkbox";
+    fitSoundLbl.appendChild(fitSoundCb);
+    fitSoundLbl.appendChild(document.createTextNode(T("ПО ДЛИНЕ ЗВУКА", "FIT TO SOUND")));
+    fitSoundLbl.title = T("Ролик повторяется по длине звука при сохранении видео и на выходе video: музыка не обрезается, а короткий ролик зацикливается", "The clip loops to the sound length in SAVE VIDEO and in the video output: the music is not cut, a short clip repeats");
+    vrow.appendChild(fitSoundLbl);
     const vInfo = el("div", "nm-vinfo", "");
     vrow.appendChild(vInfo);
     const xBtn = mkBtn(T("Эксперт", "Expert"), null, T("Баланс, эквалайзер, эффекты, повторы, видео и проекты", "Pan, EQ, effects, repeats, video and projects"), "sm");
@@ -701,7 +725,7 @@ function setupMixerUI(node) {
             if (!extension.reset()) { setStatus(T("Сначала остановите ИИ.", "Stop AI first."), true); return false; }
             node.properties.neron_expert = false;
             stopPlayback();
-            S.repeats = 1; S.master = 0.9; S.bpm = null; S.syncBpm = true; S.fit = true; S.fade = 1.5; S.video = null;
+            S.repeats = 1; S.master = 0.9; S.bpm = null; S.syncBpm = true; S.fit = true; S.fitSound = false; S.fade = 1.5; S.video = null;
             const slots = new Set([...Object.keys(S.ch), ...chs.map((c) => c.slot)]);
             S.ch = {};
             for (const slot of slots) settingFor(slot);
@@ -719,11 +743,13 @@ function setupMixerUI(node) {
         ? ("<b style='color:#ffd166'>EN:</b> The Pult is the heart: cubes plug in here. <b>video</b> — Video ×24 or the Video Sampler (clips play in a row, up to 24); <b>audio_N</b> — sound, Sound ×8, the sampler, Music. "
             + "Every channel: ▶ ■ M S, volume, pan, <b>LOW / MID / HIGH</b>, <b>REVERB</b> + room. <b>FIT TO VIDEO</b> (on by default) — the music matches the clip: "
             + "short loops repeat, long tracks are cut and fade out. A track longer than the clip shows a yellow <b>frame</b> on its wave — drag it to choose which part plays. "
+            + "<b>FIT TO SOUND</b> — the opposite: the music is not cut, a short clip repeats to cover the sound length (in SAVE VIDEO and the video output). "
             + "<b>⚙ EXPERT</b>: fade length, 🎯 tempo to video. SAVE WAV / SAVE VIDEO or Queue — the final file.")
         : ("<b style='color:#ffd166'>ПУЛЬТ:</b> сердце студии — сюда приходят кубики. <b>video</b> — «Видео ×24» или Видео-сэмплер (ролики идут подряд, до 24); <b>audio_N</b> — звук, «Звук ×8», сэмплер, «Музыка». "
             + "У каждого канала: ▶ ■ M S, громкость, баланс, <b>НИЗ / СЕР / ВЕРХ</b>, <b>ЭХО</b> + помещение. "
             + "<b>ПО ДЛИНЕ ВИДЕО</b> (включено сразу) — музыка ровно под ролик: короткая повторяется, длинная обрезается и мягко затихает в конце. "
             + "Если трек длиннее ролика, на его волне жёлтая <b>рамка</b> — тяните её, чтобы выбрать, какой кусок трека звучит (например, припев). "
+            + "<b>ПО ДЛИНЕ ЗВУКА</b> — наоборот: музыка не обрезается, а короткий ролик зацикливается, пока не кончится звук (в СОХР. ВИДЕО и на выходе video). "
             + "<b>⚙ ДЛЯ СПЕЦОВ</b>: длина затухания, 🎯 темп под видео (чуть меняет BPM — музыка кончается ровно с роликом). "
             + "СОХР. WAV / СОХР. ВИДЕО или Queue — готовый файл.");
     help.insertAdjacentHTML("afterbegin", quickStart("NeronMixer"));
@@ -1256,7 +1282,7 @@ function setupMixerUI(node) {
         if (!play.raf) play.raf = requestAnimationFrame(drawLoop);
         startMeters();
         const only = play.only ? chs.find((c) => c.slot === play.only) : null;
-        setStatus(only ? T(`Играет только: ${only.label}`, `Playing only: ${only.label}`) : (play.D ? T(`Играет под видео (${videoDur.toFixed(2)} с)`, `Playing to the video (${videoDur.toFixed(2)} s)`) : T("Играет по кругу", "Playing in a loop")), false);
+        setStatus(only ? T(`Играет только: ${only.label}`, `Playing only: ${only.label}`) : (play.D ? T(`Играет под видео (${videoDur.toFixed(2)} с)`, `Playing to the video (${videoDur.toFixed(2)} s)`) : (fitSound() && soundDur() > 0 ? T(`Играет по длине звука (${soundDur().toFixed(2)} с)`, `Playing to the sound (${soundDur().toFixed(2)} s)`) : T("Играет по кругу", "Playing in a loop"))), false);
         refreshRowButtons();
     }
 
@@ -1461,10 +1487,29 @@ function setupMixerUI(node) {
         tick();
     });
     vRefresh.addEventListener("click", () => { refreshVideoList(); });
+    function fitNote(showOk) {
+        const sd = soundDur();
+        if (S.fit && !fitActive()) setStatus(T("Подключите видео - тогда музыка подстроится под его длину", "Wire a video - then the music matches its length"), true);
+        else if (S.fitSound && !(sd > 0)) setStatus(T("Подключите звук - тогда ролик подстроится под его длину", "Wire a sound - then the clip matches its length"), true);
+        else if (showOk && S.fitSound) setStatus(T("По длине звука: ролик зациклится на ", "Fit to sound: the clip loops for ") + sd.toFixed(2) + T(" с", " s"), false);
+        else if (showOk && S.fit) setStatus(T("По длине видео: музыка ровно под ролик", "Fit to video: the music matches the clip"), false);
+    }
     fitCb.addEventListener("change", () => {
         S.fit = fitCb.checked;
+        if (S.fit) S.fitSound = false;
+        fitSoundCb.checked = S.fitSound;
         saveState();
-        if (S.fit && !fitActive()) setStatus(T("Подключите видео - тогда музыка подстроится под его длину", "Wire a video - then the music matches its length"), true);
+        showSummary();
+        fitNote(true);
+        restartIfPlaying();
+    });
+    fitSoundCb.addEventListener("change", () => {
+        S.fitSound = fitSoundCb.checked;
+        if (S.fitSound) S.fit = false;
+        fitCb.checked = S.fit;
+        saveState();
+        showSummary();
+        fitNote(true);
         restartIfPlaying();
     });
 
@@ -1476,6 +1521,7 @@ function setupMixerUI(node) {
         if (document.activeElement !== bpmNum) bpmNum.value = String(v);
         syncCb.checked = S.syncBpm;
         fitCb.checked = S.fit;
+        fitSoundCb.checked = S.fitSound;
     }
 
     function pushBpm(value, exceptSlot) {
@@ -1894,7 +1940,7 @@ function setupMixerUI(node) {
                 const st = settingFor(c.slot);
                 return {src:c.spec, vol:st.vol, pan:st.pan, mute:st.mute, solo:st.solo, ...fxOf(st)};
             }),
-            repeats: S.repeats, master: S.master, fit_sec: fitActive() ? videoDur : 0, fade: S.fade,
+            repeats: S.repeats, master: S.master, fit_sec: fitActive() ? videoDur : 0, fit_to: fitTo(), fade: S.fade,
             video: curVideos[0] || null, videos: curVideos,
             video_audio: curVideos.length ? { ...settingFor(VIDEO_SLOT), ...fxOf(settingFor(VIDEO_SLOT)),
                 mute: effectiveVideo().mute || settingFor(VIDEO_SLOT).mute } : null,

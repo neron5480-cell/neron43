@@ -585,9 +585,15 @@ async def neron_song_direct(request):
         data = await request.json()
     except Exception:
         data = {}
-    loop = asyncio.get_running_loop()
+    data = data if isinstance(data, dict) else {}
     try:
-        res = await loop.run_in_executor(None, _direct_sync, data if isinstance(data, dict) else {})
+        # LLM-директор: Qwen + llama-server (+ CUDA) — если чего-то нет, качаем сами
+        st = model_setup.ensure(llm=True)
+        if st in ("started", "running"):
+            return web.json_response({"ok": False, "code": "downloading", "pending": "llm",
+                                      "job": dict(model_setup.state)}, status=202)
+        loop = asyncio.get_running_loop()
+        res = await loop.run_in_executor(None, _direct_sync, data)
         return web.json_response({"ok": True, **res})
     except Exception as e:
         return web.json_response({"ok": False, "error": str(e)}, status=500)
@@ -608,6 +614,14 @@ async def neron_song_graph(request):
         return web.json_response({"ok": False, "code": "empty_lyrics",
                                   "error": "Нет текста песни: впишите слова или включите «Без вокала». / Enter lyrics or select Instrumental."}, status=400)
     xl = data.get("engine") == "xl"
+    # Модель выбранного движка: если её нет — запускаем фоновую загрузку сами
+    st = model_setup.ensure(flash=not xl, xl=xl)
+    if st in ("started", "running"):
+        return web.json_response({"ok": False, "code": "downloading", "pending": "xl" if xl else "flash",
+                                  "job": dict(model_setup.state)}, status=202)
+    if st == "failed":
+        return web.json_response({"ok": False, "code": "download_error",
+                                  "error": "Не удалось скачать модель: " + str(model_setup.state.get("error") or "?")}, status=503)
     models = _ace_models()
     if not xl and not models:
         return web.json_response({"ok": False, "code": "no_model", "model": ACE_MODEL_NAME, "url": ACE_MODEL_URL,
@@ -659,6 +673,13 @@ class NeronSongGenerator:
 
     def generate(self, song_json):
         st = _parse_song(song_json)
+        # Запуск процесса (Queue): сканируем папки и в фоне докачиваем всё, чего не хватает
+        try:
+            ui = st.get("state") if isinstance(st.get("state"), dict) else {}
+            xl = str(ui.get("engine") or "flash").lower() == "xl"
+            model_setup.ensure(flash=not xl, xl=xl, llm=True)
+        except Exception as e:
+            print("[Neron Song] автозагрузка моделей:", e)
         lf = st.get("last_file") if isinstance(st.get("last_file"), dict) else {}
         if not lf.get("name"):
             # A prewired generator is an empty channel until the first take.
