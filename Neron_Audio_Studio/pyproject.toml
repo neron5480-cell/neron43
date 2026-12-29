@@ -1,7 +1,7 @@
 [project]
 name = "neron-audio-studio"
 description = "🎚 Neron Audio Studio — музыкальная студия прямо в ComfyUI: генератор песен (ACE Music v1 Flash или ACE-Step 1.5 XL + LLM-директор), продолжение своей записи («Продолжить»), барабаны, пианино, сэмплер, «Студия» со сборкой трека, Видео-сэмплер с переходами, Пульт (эквалайзер, эхо, монтаж, видео под музыку), DJ-пульт, встроенная тема и RU/EN. Всё слушается на нодах без Queue. A music studio inside ComfyUI: song generator (ACE Music v1 Flash or ACE-Step 1.5 XL + LLM director), music continuation, drums, piano, sampler, arrange studio, Video Sampler with transitions, Pult mixer with EQ and reverb, DJ controller, built-in theme and RU/EN. Everything plays right on the nodes, no Queue needed."
-version = "3.0.1"
+version = "3.0.2"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = ["soundfile", "imageio-ffmpeg"]

@@ -24,14 +24,18 @@ const guides = {
         ["Выберите набор default. В первой строке KICKS включите шаги 1, 5, 9 и 13. Нажмите ▶.",
          "Choose the default kit. In the KICKS row, turn on steps 1, 5, 9 and 13. Press ▶."],
         ["Добавьте хлопок на шагах 5 и 13. Чем выше BPM, тем быстрее ритм. Подключите audio к Пульту или сохраните WAV в output/Neron_Loops.",
-         "Add claps on steps 5 and 13. Higher BPM means a faster beat. Connect audio to the mixer or save a WAV in output/Neron_Loops."]
+         "Add claps on steps 5 and 13. Higher BPM means a faster beat. Connect audio to the mixer or save a WAV in output/Neron_Loops."],
+        ["Свои звуки: папка = инструмент. Положите WAV/FLAC/OGG/MP3 в input/Neron_Drums/<кит>/<папка>/ (кнопка ПАПКА ЗВУКОВ), нажмите ⟳ и добавьте дорожку кнопкой ＋ ДОРОЖКА.",
+         "Your own sounds: one folder = one instrument. Put WAV/FLAC/OGG/MP3 files into input/Neron_Drums/<kit>/<folder>/ (SOUND FOLDER button), press ⟳ and add a track with ＋ TRACK."]
     ],
     NeronPianoRoll: [
         ["Сетка, масштаб и проекты доступны через «Эксперт».", "Expert reveals grid, zoom and projects."],
         ["Выберите встроенный инструмент. Нарисуйте три ноты подряд: до, ми, соль. Слева направо идёт время, снизу вверх растёт высота звука.",
          "Choose a built-in instrument. Draw C, E and G one after another. Time runs from left to right; higher notes sit higher on the grid."],
         ["Нажмите ▶. Если мелодия отстаёт от бита, выровняйте BPM. Выход audio подключите к свободному входу audio_N на Пульте.",
-         "Press ▶. If the melody drifts away from the beat, match their BPM. Connect audio to a free audio_N input on the mixer."]
+         "Press ▶. If the melody drifts away from the beat, match their BPM. Connect audio to a free audio_N input on the mixer."],
+        ["Свои сэмплы: папки со звуками из input/Neron_Drums/<кит>/ появляются в списке инструментов («Сэмплы из папок»). Выберите файл, ноту записи (root) и «по длине» при необходимости.",
+         "Your own samples: sound folders from input/Neron_Drums/<kit>/ appear in the instrument list (“Samples from folders”). Choose the file, the root note and “by length” if needed."]
     ],
     NeronMusic: [
         ["В готовом примере откройте «Пианино» и выберите BASS (бас), PAD (аккорды) или LEAD (соло).",
@@ -40,6 +44,8 @@ const guides = {
          "Expert reveals drum samples or the piano grid. Press Continue on the main mixer to develop your idea with AI."],
         ["Выход drums даёт только барабаны. В готовой схеме все партии уже идут через Студию на Главный пульт.",
          "The drums output isolates percussion. In the supplied workflow all parts already reach the main mixer through Studio."],
+        ["Свои звуки для барабанов и пианино: папки в input/Neron_Drums/<кит>/ (WAV/FLAC/OGG/MP3). В барабанах — ＋ ДОРОЖКА и ПАПКА ЗВУКОВ, в пианино — группа «Сэмплы из папок».",
+         "Your own samples for drums and piano: folders in input/Neron_Drums/<kit>/ (WAV/FLAC/OGG/MP3). Drums: ＋ TRACK and SOUND FOLDER; Piano: the “Samples from folders” group."],
         ["На первой вкладке соберите бит, на второй добавьте мелодию. Нажмите «Всё вместе», чтобы услышать обе партии.",
          "Create a beat on the first tab and add a melody on the second. Press All to hear both parts."],
         ["Для обработки по дорожкам ведите sounds в Студию. Для одного готового сигнала используйте audio. Оба выхода на одном Пульте удвоят звучание.",
