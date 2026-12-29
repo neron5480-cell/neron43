@@ -1,6 +1,8 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
+import { quickStart } from "./studio_help.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { neronTap, makeUserSized, makeHelpReset, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Кубики для Пульта / Cubes for the Pult
@@ -32,11 +34,11 @@ function viewUrl(v) {
     return typeof api.apiURL === "function" ? api.apiURL(p) : p;
 }
 function getCtx() {
-    if (!window.__neronAudioCtx) {
+    if (!window.__nasAudioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        window.__neronAudioCtx = new AC();
+        window.__nasAudioCtx = new AC();
     }
-    return window.__neronAudioCtx;
+    return window.__nasAudioCtx;
 }
 
 function injectStyles() {
@@ -144,7 +146,7 @@ function showHelp(text) {
 
 async function fetchList(kind) {
     try {
-        const res = await api.fetchApi(kind === "video" ? `/neron/list_videos?t=${Date.now()}` : `/neron/list_audio?t=${Date.now()}`);
+        const res = await api.fetchApi(kind === "video" ? `/neron_audio/list_videos?t=${Date.now()}` : `/neron_audio/list_audio?t=${Date.now()}`);
         const d = await res.json();
         return d.ok ? (kind === "video" ? d.videos : d.files) || [] : [];
     } catch (e) {
@@ -155,7 +157,7 @@ async function fetchList(kind) {
 async function upload(file, kind) {
     const fd = new FormData();
     fd.append("file", file, file.name);
-    const res = await api.fetchApi(kind === "video" ? "/neron/upload_video" : "/neron/upload_audio", { method: "POST", body: fd });
+    const res = await api.fetchApi(kind === "video" ? "/neron_audio/upload_video" : "/neron_audio/upload_audio", { method: "POST", body: fd });
     const d = await res.json();
     if (!d.ok) throw new Error(d.error || "upload error");
     return { name: d.name, subfolder: d.subfolder, type: d.type };
@@ -196,10 +198,23 @@ function setupCube(node, kind) {
     const title = el("b", "", isV ? "🎬 " + T("ВИДЕО ×24", "VIDEO ×24") : "🎵 " + T("ЗВУК ×8", "SOUND ×8"));
     title.style.color = isV ? "#4dabf7" : "#ff9f43";
     const status = el("div", "ncb-status", "");
-    const help = el("button", "ncb-btn", "📖");
+    const help = el("button", "ncb-btn", T("Справка", "Help"));
     help.title = T("Справка", "Help");
-    help.addEventListener("click", () => showHelp(HELP[kind][LANG.cur === "en" ? "en" : "ru"]));
-    [title, status, langSwitcher(), help].forEach((x) => top.appendChild(x));
+    help.addEventListener("click", () => showHelp(quickStart(isV ? "NeronVideoCube" : "NeronSoundCube", true)
+        + HELP[kind][LANG.cur === "en" ? "en" : "ru"]));
+    const resetBtn = makeHelpReset({
+        resetTitleRu: isV ? "Сброс: убрать все ролики из кубика" : "Сброс: убрать все звуки из кубика",
+        resetTitleEn: isV ? "Reset: remove all clips from the cube" : "Reset: remove all sounds from the cube",
+        onReset: () => {
+            if (!items.length) { setStatus(T("Кубик уже пуст", "The cube is already empty"), false); return; }
+            stopSound();
+            items = [];
+            save();
+            build();
+            setStatus(T("Кубик очищен", "The cube is cleared"), false);
+        },
+    });
+    [title, status, langSwitcher(), resetBtn, help].forEach((x) => top.appendChild(x));
     root.appendChild(top);
     const box = el("div", isV ? "ncb-grid" : "ncb-list");
     root.appendChild(box);
@@ -305,7 +320,7 @@ function setupCube(node, kind) {
     async function bufFor(v) {
         const k = refKey(v);
         if (snd.bufs.has(k)) return snd.bufs.get(k);
-        const res = await api.fetchApi("/neron/preview_wav", {
+        const res = await api.fetchApi("/neron_audio/preview_wav", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ type: "file", name: v.name, subfolder: v.subfolder || "", kind: v.type || "input", start: 0, end: 0 }),
         });
@@ -438,7 +453,7 @@ function setupCube(node, kind) {
         if (sizer) sizer.fit();
     }
 
-    const domWidget = node.addDOMWidget(isV ? "neron_video_cube" : "neron_sound_cube", "neron_cube", outer, { serialize: false, hideOnZoom: false });
+    const domWidget = addStudioWidget(node, isV ? "neron_video_cube" : "neron_sound_cube", "neron_cube", outer, { serialize: false, hideOnZoom: false });
     let sizer = null;
     sizer = makeUserSized(node, domWidget, outer, { minH: isV ? 200 : 80, autoH: () => natH, margin: 4, grow: true });
     outer.style.overflow = "hidden";

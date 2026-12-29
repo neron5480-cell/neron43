@@ -1,6 +1,7 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { neronTap, makeUserSized, makeHelpReset, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Audio Loader
@@ -53,11 +54,11 @@ let sharedCtx = null;
 // один звуковой движок на всю страницу (общий для всех нод Neron)
 function getCtx() {
     if (!sharedCtx) {
-        if (!window.__neronAudioCtx) {
+        if (!window.__nasAudioCtx) {
             const AC = window.AudioContext || window.webkitAudioContext;
-            window.__neronAudioCtx = new AC();
+            window.__nasAudioCtx = new AC();
         }
-        sharedCtx = window.__neronAudioCtx;
+        sharedCtx = window.__nasAudioCtx;
     }
     return sharedCtx;
 }
@@ -99,6 +100,32 @@ function setupLoaderUI(node) {
     const sel = el("select", "na-sel");
     sel.title = T("Звуковые файлы из папок input и output ComfyUI", "Sound files from the ComfyUI input and output folders");
     r1.appendChild(sel);
+    r1.appendChild(makeHelpReset({
+        guide: "NeronAudioLoader",
+        titleRu: "🎼 Аудио-загрузчик",
+        titleEn: "🎼 Audio Loader",
+        helpRu: "<b>🎼 Аудио-загрузчик</b><br>Берёт готовый звук или песню из файла и отдаёт его в Пульт, DJ-пульт или Поле."
+            + "<ul><li>Выберите файл в списке или нажмите <b>ЗАГРУЗИТЬ</b> и укажите свой.</li>"
+            + "<li><b>▶ PLAY / ■ STOP</b> — послушать прямо здесь.</li>"
+            + "<li>Клик по волне — перемотка. Жёлтые края отрезка можно тянуть мышкой.</li>"
+            + "<li><b>СБРОС ОБРЕЗКИ</b> — играть файл целиком. <b>ПО КРУГУ</b> — повторять отрезок.</li>"
+            + "<li>Выход <b>audio</b> подключите к входу audio_N Пульта или к деке DJ-пульта.</li></ul>",
+        helpEn: "<b>🎼 Audio Loader</b><br>Takes a ready sound or song from a file and passes it to the Pult, DJ controller or Field."
+            + "<ul><li>Pick a file from the list or press <b>UPLOAD</b> and choose your own.</li>"
+            + "<li><b>▶ PLAY / ■ STOP</b> — listen right here.</li>"
+            + "<li>Click the wave to seek. Drag the yellow trim edges with the mouse.</li>"
+            + "<li><b>RESET TRIM</b> — play the whole file. <b>LOOP</b> — repeat the segment.</li>"
+            + "<li>Wire the <b>audio</b> output into an audio_N input of the Pult or into a deck of the DJ controller.</li></ul>",
+        resetTitleRu: "Сброс: убрать выбранный файл, обрезку и повтор",
+        resetTitleEn: "Reset: clear the selected file, trim and loop",
+        onReset: () => {
+            loopCb.checked = false;
+            fileInput.value = "";
+            selectFile(null);
+            showPosLine();
+            setStatus(T("Настройки сброшены. Выберите файл.", "Settings reset. Choose a file."), false);
+        },
+    }));
     r1.appendChild(langSwitcher());
     const refreshBtn = el("button", "na-btn", "⟳");
     refreshBtn.title = T("Обновить список файлов", "Refresh the file list");
@@ -123,9 +150,9 @@ function setupLoaderUI(node) {
     root.appendChild(wave);
 
     const r3 = el("div", "na-row");
-    const playBtn = el("button", "na-btn", "▶ PLAY");
+    const playBtn = el("button", "na-btn", T("▶ ИГРАТЬ", "▶ PLAY"));
     playBtn.style.background = "#3fa34d";
-    const stopBtn = el("button", "na-btn", "■ STOP");
+    const stopBtn = el("button", "na-btn", T("■ СТОП", "■ STOP"));
     stopBtn.style.background = "#b3414a";
     const resetBtn = el("button", "na-btn", T("СБРОС ОБРЕЗКИ", "RESET TRIM"));
     resetBtn.title = T("Играть и отдавать файл целиком", "Play and pass the whole file");
@@ -178,7 +205,7 @@ function setupLoaderUI(node) {
 
     async function refreshList() {
         try {
-            const res = await api.fetchApi(`/neron/list_audio?t=${Date.now()}`);
+            const res = await api.fetchApi(`/neron_audio/list_audio?t=${Date.now()}`);
             const d = await res.json();
             st.files = d.ok && Array.isArray(d.files) ? d.files : [];
         } catch (e) { st.files = []; }
@@ -200,7 +227,7 @@ function setupLoaderUI(node) {
         st.loading = true;
         note.style.display = "flex"; note.textContent = T("Загружаю звук...", "Loading sound...");
         try {
-            const res = await api.fetchApi("/neron/preview_wav", {
+            const res = await api.fetchApi("/neron_audio/preview_wav", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ type: "file", name: f.name, subfolder: f.subfolder, kind: f.type, start: 0, end: 0 }),
@@ -208,13 +235,16 @@ function setupLoaderUI(node) {
             });
             if (!res.ok) throw new Error((await res.text()) || ("HTTP " + res.status));
             const data = await res.arrayBuffer();
-            st.buf = await getCtx().decodeAudioData(data);
+            const decoded = await getCtx().decodeAudioData(data);
+            if (!curFile() || keyOf(curFile()) !== key) return;
+            st.buf = decoded;
             st.loadedKey = key;
             st.failedKey = "";
             note.style.display = "none";
             setStatus(T("Файл загружен. Клик по волне - перемотка, жёлтые края отрезка можно тянуть", "File loaded. Click the wave to seek, drag the yellow trim edges"), false);
             showPosLine();
         } catch (e) {
+            if (!curFile() || keyOf(curFile()) !== key) return;
             st.buf = null; st.loadedKey = ""; st.failedKey = key;
             note.style.display = "flex"; note.textContent = String(e && e.message ? e.message : e);
             setStatus(T("Не удалось загрузить файл: ", "Could not load the file: ") + (e && e.message ? e.message : e), true);
@@ -388,11 +418,12 @@ function setupLoaderUI(node) {
     playBtn.addEventListener("click", startPlay);
     stopBtn.addEventListener("click", () => { stopPlay(); setStatus(T("Пауза: PLAY продолжит с этого места. Клик по волне - перемотка", "Paused: PLAY continues from here. Click the wave to seek"), false); });
     loopCb.addEventListener("change", restartPlay);
-    resetBtn.addEventListener("click", () => {
+    function resetTrim() {
         setWidget(startW, 0); setWidget(endW, 0);
         st.pos = 0;
         drawWave(); showInfo(); showPosLine(); restartPlay();
-    });
+    }
+    resetBtn.addEventListener("click", resetTrim);
 
     // ---------- выбор и загрузка файла ----------
 
@@ -424,7 +455,7 @@ function setupLoaderUI(node) {
         try {
             const fd = new FormData();
             fd.append("file", file, file.name);
-            const res = await api.fetchApi("/neron/upload_audio", { method: "POST", body: fd });
+            const res = await api.fetchApi("/neron_audio/upload_audio", { method: "POST", body: fd });
             const d = await res.json();
             if (!d.ok) { setStatus(T("Не удалось загрузить: ", "Upload failed: ") + d.error, true); return; }
             await refreshList();
@@ -449,7 +480,7 @@ function setupLoaderUI(node) {
         }
     }, 400);
 
-    const domWidget = node.addDOMWidget("neron_audio_loader", "neron_audio_loader", root, {
+    const domWidget = addStudioWidget(node, "neron_audio_loader", "neron_audio_loader", root, {
         serialize: false,
         hideOnZoom: false,
     });

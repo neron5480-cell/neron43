@@ -10,6 +10,7 @@ import threading
 from collections import OrderedDict
 import numpy as np
 from ._deps import sf
+from .exports import write_wav
 import torch
 import folder_paths
 from aiohttp import web
@@ -81,6 +82,7 @@ def parse_mixer(mixer_json):
             "mute": bool(t.get("mute", False)),
             "solo": bool(t.get("solo", False)),
             "fx": parse_fx(t),
+            "clips": t.get("clips"),
             # с какого места трека начинается звук под роликом (секунды)
             "off": _num(t.get("off", 0), 0.0, 0.0, 36000.0),
         }
@@ -130,6 +132,35 @@ def audio_to_stereo(audio):
     return np.ascontiguousarray(data, dtype=np.float32)
 
 
+def _clip_plan(clips, source_length):
+    if not isinstance(clips, list):
+        return None
+    def frames(value):
+        return round(_num(value, 0, 0, MAX_FIT_SECONDS) * SAMPLE_RATE)
+    plan = []
+    for clip in clips:
+        if not isinstance(clip, dict):
+            continue
+        start, at = frames(clip.get("start")), frames(clip.get("at"))
+        count = min(frames(clip.get("length")), source_length - start)
+        if count > 0:
+            plan.append((at, start, count, _num(clip.get("gain"), 1, 0, 2),
+                         min(count, frames(clip.get("fadeIn"))), min(count, frames(clip.get("fadeOut")))))
+    return plan
+
+
+def _place_clips(wave, plan, length):
+    track = np.zeros((length, 2), dtype=np.float32)
+    for at, start, count, gain, fin, fout in plan:
+        part = wave[start:start + count] * gain
+        if fin:
+            part[:fin] *= np.linspace(0, 1, fin, dtype=np.float32)[:, None]
+        if fout:
+            part[-fout:] *= np.linspace(1, 0, fout, dtype=np.float32)[:, None]
+        track[at:at + count] += part
+    return track
+
+
 def mix_channels(channels, repeats, master, fit_sec=0.0, fade_sec=0.0):
     """channels: список {wave (отсчёты, 2), vol, pan, mute, solo}.
     fit_sec > 0: итоговая длина ровно столько секунд (короткие лупы повторяются, длинные обрезаются)."""
@@ -142,17 +173,23 @@ def mix_channels(channels, repeats, master, fit_sec=0.0, fade_sec=0.0):
             [c["vol"] * min(1.0, 1.0 - c["pan"]), c["vol"] * min(1.0, 1.0 + c["pan"])],
             dtype=np.float32,
         )
-        waves.append((c["wave"], gains, c.get("fx"), int(round(float(c.get("off") or 0.0) * SAMPLE_RATE))))
+        plan = _clip_plan(c.get("clips"), len(c["wave"]))
+        waves.append((c["wave"], gains, c.get("fx"), int(round(float(c.get("off") or 0.0) * SAMPLE_RATE)), plan))
 
     if not waves:
-        raise RuntimeError("[Neron] Микшер: нет ни одного звучащего канала (подключите ноды к входам audio_N или снимите Mute)")
+        raise RuntimeError("[Neron] Микшер: нет ни одного звучащего канала (подключите ноды к входам audio_N или снимите Mute) / Mixer: connect audio_N or unmute a channel")
 
-    one_pass = max(len(w[0]) for w in waves)
+    one_pass = max(len(w) if plan is None else max((p[0] + p[2] for p in plan), default=0)
+                   for w, _, _, _, plan in waves)
+    if not one_pass:
+        raise ValueError("Нет фрагментов для воспроизведения / No audible clips")
     total = one_pass * repeats
     if fit_sec and fit_sec > 0:
         total = max(1, int(round(fit_sec * SAMPLE_RATE)))
     mix = np.zeros((total, 2), dtype=np.float32)
-    for w, gains, fx, off in waves:
+    for w, gains, fx, off, plan in waves:
+        if plan is not None:
+            w = _place_clips(w, plan, max(one_pass, total if fit_sec else 0))
         tiled = w[(np.arange(total) + off) % len(w)]
         # эквалайзер и эхо канала (после повторов — хвост эха переходит в следующий круг)
         tiled = apply_fx(tiled, fx) if fx else tiled
@@ -237,7 +274,7 @@ def _decode_with_ffmpeg(path):
         except Exception:
             exe = None
     if not exe:
-        raise RuntimeError("не найден ни модуль av, ни ffmpeg - звук из видео достать нельзя")
+        raise RuntimeError("не найден ни модуль av, ни ffmpeg - звук из видео достать нельзя / Install PyAV or ffmpeg to extract audio")
     probe = subprocess.run([exe, "-v", "error", "-i", path, "-vn", "-f", "f32le", "-ac", "2", "-ar", str(SAMPLE_RATE), "-"],
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     data = np.frombuffer(probe.stdout, dtype=np.float32)
@@ -369,7 +406,7 @@ def load_audio_file(path):
     except Exception:
         data = decode_video_audio(path)
     if data is None or len(data) == 0:
-        raise RuntimeError("не удалось прочитать звуковой файл (формат не поддерживается?)")
+        raise RuntimeError("не удалось прочитать звуковой файл (формат не поддерживается?) / Cannot read this audio file. Try WAV or FLAC")
     return data
 
 
@@ -378,14 +415,14 @@ def trim_audio(data, start, end):
     b = int(float(end) * SAMPLE_RATE) if end and float(end) > 0 else len(data)
     b = min(len(data), b)
     if b - a < 64:
-        raise RuntimeError("пустой отрезок: проверьте начало и конец")
+        raise RuntimeError("пустой отрезок: проверьте начало и конец / Empty selection. Check the start and end points")
     return data[a:b]
 
 
 def render_file(src):
     path = media_path({"name": src.get("name", ""), "subfolder": src.get("subfolder", ""), "type": src.get("kind", "input")}, AUDIO_EXTS)
     if not path:
-        raise RuntimeError("звуковой файл не найден: " + str(src.get("name")))
+        raise RuntimeError("звуковой файл не найден / Audio file not found: " + str(src.get("name")))
     return trim_audio(load_audio_file(path), src.get("start", 0), src.get("end", 0))
 
 
@@ -448,7 +485,7 @@ def save_mix_wav(mix, save_name):
     os.makedirs(d, exist_ok=True)
     clean = re.sub(r"[^\w\-. ]", "_", str(save_name or "")).strip(" .") or "neron_mix"
     path = os.path.join(d, clean + ".wav")
-    sf.write(path, mix, SAMPLE_RATE, subtype="PCM_16")
+    write_wav(path, mix, SAMPLE_RATE)
     return path, clean
 
 
@@ -472,6 +509,19 @@ def render_source(src):
         return render_project(kit, bpm, src.get("json", "{}"))
     if kind == "file":
         return render_file(src)
+    if kind == "dj":
+        from .dj_pult import auto_mix, load_recording, parse_dj
+        dj = parse_dj(src)
+        if dj["rec"]:
+            recording, _ = load_recording(dj["rec"])
+            if recording is not None:
+                return recording
+        decks = list(src.get("decks") or [])[:2]
+        a, b = [render_file(d) if isinstance(d, dict) else None for d in decks + [None] * (2 - len(decks))]
+        result = auto_mix(a, b, dj["xfade"])
+        if result is None:
+            raise ValueError("Выберите трек для DJ / Load a DJ track")
+        return result
     if kind == "sampler":
         from .sampler import render_sampler_spec   # поздний импорт
         return render_sampler_spec(src)
@@ -481,7 +531,7 @@ def render_source(src):
     if kind == "arrange":
         from .arrange import render_arrange_spec   # поздний импорт: arrange сам опирается на mixer
         return render_arrange_spec(src)
-    raise RuntimeError("Неизвестный источник: " + str(kind))
+    raise RuntimeError("Неизвестный источник / Unknown source: " + str(kind))
 
 
 # ----------------------------------------------------------------------------
@@ -501,7 +551,7 @@ def _wav_bytes(mix):
     return _wav_bytes_sr(mix, SAMPLE_RATE)
 
 
-@routes.post("/neron/preview_wav")
+@routes.post("/neron_audio/preview_wav")
 async def neron_preview_wav(request):
     try:
         src = await request.json()
@@ -513,7 +563,7 @@ async def neron_preview_wav(request):
         return web.Response(status=500, text=str(e))
 
 
-@routes.get("/neron/video_audio")
+@routes.get("/neron_audio/video_audio")
 async def neron_video_audio(request):
     """Звук видео для предпрослушивания в микшере (WAV, облегчённый)."""
     try:
@@ -625,7 +675,7 @@ def make_videos_file(videos, wav_path, clean):
         return None
 
 
-@routes.post("/neron/videos_audio")
+@routes.post("/neron_audio/videos_audio")
 async def neron_videos_audio(request):
     """Звук нескольких роликов подряд — для прослушивания в Пульте."""
     try:
@@ -648,6 +698,7 @@ def _render_from_request(data):
             continue
         channels.append({
             "wave": render_source(src),
+            "clips": c.get("clips"),
             "vol": _num(c.get("vol", 0.8), 0.8, 0.0, 1.5),
             "pan": _num(c.get("pan", 0.0), 0.0, -1.0, 1.0),
             "mute": bool(c.get("mute", False)),
@@ -666,7 +717,7 @@ def _render_from_request(data):
     return mix_channels(channels, repeats, master, fit_sec, fade)
 
 
-@routes.post("/neron/mixer_render")
+@routes.post("/neron_audio/mixer_render")
 async def neron_mixer_render(request):
     try:
         data = await request.json()
@@ -713,7 +764,7 @@ def _scan_videos():
     return [i for _, i in items[:300]]
 
 
-@routes.get("/neron/list_videos")
+@routes.get("/neron_audio/list_videos")
 async def neron_list_videos(request):
     """Видеофайлы из папок input и output ComfyUI - для плеера в микшере (список кешируется на несколько секунд)."""
     force = request.query.get("force") == "1"
@@ -779,12 +830,16 @@ class NeronMixer:
                                      "start": snd.get("start", 0), "end": snd.get("end", 0)})
                     if snd.get("wave") is not None and len(val.get("sounds") or []) == 1:
                         st = proj["settings"].get(slot, st)      # канал Сэмплера в Пульте — audio_N
-                    channels.append({"wave": wave,
+                    channels.append({"wave": wave, "clips": st.get("clips"),
                                      "vol": st["vol"], "pan": st["pan"], "mute": st["mute"], "solo": st["solo"], "fx": st.get("fx"), "off": st.get("off", 0.0)})
                 continue
             st = proj["settings"].get(slot, _default_setting())
+            wave = audio_to_stereo(val)
+            if not len(wave):
+                continue  # Empty prewired channels must not activate Solo.
             channels.append({
-                "wave": audio_to_stereo(val),
+                "wave": wave,
+                "clips": st.get("clips"),
                 "vol": st["vol"], "pan": st["pan"], "mute": st["mute"], "solo": st["solo"], "fx": st.get("fx"), "off": st.get("off", 0.0),
             })
         # видео: кубик «Видео ×24» по проводу, иначе то, что выбрано в Пульте

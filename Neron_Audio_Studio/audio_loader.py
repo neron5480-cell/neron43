@@ -36,7 +36,7 @@ def _parse_name(value):
     return {"name": name, "subfolder": sub, "type": kind if kind in ("input", "output", "temp") else "input"}
 
 
-@routes.get("/neron/list_audio")
+@routes.get("/neron_audio/list_audio")
 async def neron_list_audio(request):
     items = []
     for kind, base in (("input", folder_paths.get_input_directory()), ("output", folder_paths.get_output_directory())):
@@ -63,19 +63,19 @@ async def neron_list_audio(request):
     return web.json_response({"ok": True, "files": [i for _, i in items[:300]]})
 
 
-@routes.post("/neron/upload_audio")
+@routes.post("/neron_audio/upload_audio")
 async def neron_upload_audio(request):
     """Загрузка звукового файла с компьютера пользователя в input/Neron_Audio."""
     try:
         reader = await request.multipart()
         field = await reader.next()
         if field is None or field.name != "file":
-            return web.json_response({"ok": False, "error": "файл не получен"}, status=400)
+            return web.json_response({"ok": False, "error": "файл не получен / No file received"}, status=400)
         raw_name = os.path.basename(str(field.filename or "audio.wav").replace("\\", "/"))
         stem, ext = os.path.splitext(raw_name)
         ext = ext.lower()
         if ext not in AUDIO_EXTS:
-            return web.json_response({"ok": False, "error": "это не звуковой файл: " + ext}, status=400)
+            return web.json_response({"ok": False, "error": "это не звуковой файл / Choose an audio file: " + ext}, status=400)
         stem = re.sub(r"[^\w\-. ]", "_", stem).strip(" .") or "audio"
         folder = os.path.join(folder_paths.get_input_directory(), UPLOAD_SUBDIR)
         os.makedirs(folder, exist_ok=True)
@@ -95,7 +95,7 @@ async def neron_upload_audio(request):
                 if size > MAX_UPLOAD_BYTES:
                     f.close()
                     os.remove(path)
-                    return web.json_response({"ok": False, "error": "файл больше 400 МБ"}, status=400)
+                    return web.json_response({"ok": False, "error": "файл больше 400 МБ / File exceeds 400 MB"}, status=400)
                 f.write(chunk)
         return web.json_response({"ok": True, "name": name, "subfolder": UPLOAD_SUBDIR, "type": "input"})
     except Exception as e:
@@ -120,10 +120,12 @@ class NeronAudioLoader:
     CATEGORY = "NeronAudio"
 
     def load(self, audio_file, start_sec, end_sec):
+        if not str(audio_file or "").strip():
+            return ({"waveform": torch.zeros((1, 2, 0)), "sample_rate": SAMPLE_RATE}, 0.0)
         v = _parse_name(audio_file)
         path = media_path(v, AUDIO_EXTS)
         if not path:
-            raise RuntimeError("[Neron] Audio Loader: файл не выбран или не найден: " + str(audio_file))
+            raise RuntimeError("[Neron] Audio Loader: файл не выбран или не найден / Select an existing audio file: " + str(audio_file))
         data = trim_audio(load_audio_file(path), _num(start_sec, 0, 0, 36000), _num(end_sec, 0, 0, 36000))
         waveform = torch.from_numpy(np.ascontiguousarray(data.T)).float().unsqueeze(0)
         return ({"waveform": waveform, "sample_rate": SAMPLE_RATE}, float(len(data)) / SAMPLE_RATE)

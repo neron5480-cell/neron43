@@ -9,7 +9,7 @@
 // ============================================================================
 
 // Язык интерфейса: один на все ноды темы. Хранится в браузере (localStorage). / UI language: one for all theme nodes.
-const LANG_KEY = "neron-theme-lang";
+const LANG_KEY = "neron-audio-theme-lang";
 function readLang() {
     try {
         const s = localStorage.getItem(LANG_KEY);

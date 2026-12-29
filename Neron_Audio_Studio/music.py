@@ -81,12 +81,13 @@ class NeronMusic:
             }
         }
 
-    RETURN_TYPES = ("NERON_SOUNDS", "AUDIO", "INT")
-    RETURN_NAMES = ("sounds", "audio", "bpm")
+    RETURN_TYPES = ("NERON_SOUNDS", "AUDIO", "INT", "AUDIO")
+    RETURN_NAMES = ("sounds", "audio", "bpm", "drums")
     OUTPUT_TOOLTIPS = (
         "В Пульт (вход audio_N): два канала — барабаны и пианино / To the Pult (audio_N): two channels — drums and piano",
         "Всё вместе одним звуком / Everything as one sound",
         "Темп / Tempo",
+        "Только ударные для монтажа в Поле / Drums only for editing in Field",
     )
     FUNCTION = "generate"
     CATEGORY = "NeronAudio"
@@ -103,7 +104,9 @@ class NeronMusic:
             # каждая дорожка отдельно — для Студии (Пульт их не трогает)
             "stems": music_stems(kit_name, bpm, pattern_json, project_json)}
         waveform = torch.from_numpy(np.ascontiguousarray(mix.T)).float().unsqueeze(0)
-        return (sounds, {"waveform": waveform, "sample_rate": SAMPLE_RATE}, int(_num(bpm, 90, 40, 300)))
+        beat = torch.from_numpy(np.ascontiguousarray(drums.T)).float().unsqueeze(0)
+        return (sounds, {"waveform": waveform, "sample_rate": SAMPLE_RATE}, int(_num(bpm, 90, 40, 300)),
+                {"waveform": beat, "sample_rate": SAMPLE_RATE})
 
 
 NODE_CLASS_MAPPINGS = {"NeronMusic": NeronMusic}

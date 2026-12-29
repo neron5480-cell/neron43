@@ -5,6 +5,7 @@ import json
 import subprocess
 import numpy as np
 from ._deps import sf
+from .exports import write_wav
 import torch
 import folder_paths
 from server import PromptServer
@@ -288,7 +289,7 @@ def save_wav(mix, save_name):
     if not clean:
         clean = "neron_beat_01"
     out_path = os.path.join(loops_dir, clean + ".wav")
-    sf.write(out_path, mix, SAMPLE_RATE, subtype="PCM_16")
+    write_wav(out_path, mix, SAMPLE_RATE)
     return out_path
 
 
@@ -299,7 +300,7 @@ def save_wav(mix, save_name):
 routes = PromptServer.instance.routes
 
 
-@routes.get("/neron/list_samples")
+@routes.get("/neron_audio/list_samples")
 async def neron_list_samples(request):
     kit_dir, searched = find_kit_dir(request.query.get("kit", "default"))
     if kit_dir is None:
@@ -312,7 +313,7 @@ async def neron_list_samples(request):
     )
 
 
-@routes.get("/neron/get_sample")
+@routes.get("/neron_audio/get_sample")
 async def neron_get_sample(request):
     kit_dir, _ = find_kit_dir(request.query.get("kit", "default"))
     inst = _safe_rel(request.query.get("inst", ""))
@@ -329,7 +330,7 @@ async def neron_get_sample(request):
     return web.FileResponse(os.path.join(folder, name))
 
 
-@routes.post("/neron/render")
+@routes.post("/neron_audio/render")
 async def neron_render(request):
     try:
         data = await request.json()
@@ -344,18 +345,18 @@ async def neron_render(request):
         return web.json_response({"ok": False, "error": str(e)}, status=500)
 
 
-@routes.post("/neron/add_instrument")
+@routes.post("/neron_audio/add_instrument")
 async def neron_add_instrument(request):
     try:
         data = await request.json()
         name = _clean_folder_name(data.get("name", ""))
         if name is None:
-            return web.json_response({"ok": False, "error": "Недопустимое имя папки"}, status=400)
+            return web.json_response({"ok": False, "error": "Недопустимое имя папки / Invalid folder name"}, status=400)
         kit_name = (data.get("kit_name") or "default").strip() or "default"
         kit_dir, candidates = find_kit_dir(kit_name)
         if kit_dir is None:
             if not candidates:
-                return web.json_response({"ok": False, "error": "Недопустимое имя кита"}, status=400)
+                return web.json_response({"ok": False, "error": "Недопустимое имя кита / Invalid kit name"}, status=400)
             kit_dir = candidates[0]
         path = os.path.join(kit_dir, name)
         os.makedirs(path, exist_ok=True)
@@ -364,7 +365,7 @@ async def neron_add_instrument(request):
         return web.json_response({"ok": False, "error": str(e)}, status=500)
 
 
-@routes.post("/neron/open_folder")
+@routes.post("/neron_audio/open_folder")
 async def neron_open_folder(request):
     """Открыть папку с сэмплами в проводнике (ComfyUI работает на вашем компьютере)."""
     target = None
@@ -374,7 +375,7 @@ async def neron_open_folder(request):
         kit_dir, candidates = find_kit_dir(kit_name)
         if kit_dir is None:
             if not candidates:
-                return web.json_response({"ok": False, "error": "Недопустимое имя кита"}, status=400)
+                return web.json_response({"ok": False, "error": "Недопустимое имя кита / Invalid kit name"}, status=400)
             kit_dir = candidates[0]
             os.makedirs(kit_dir, exist_ok=True)
         target = kit_dir

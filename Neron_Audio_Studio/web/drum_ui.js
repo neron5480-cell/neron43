@@ -1,6 +1,7 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, createProjectBar, makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { neronTap, createProjectBar, makeHelpReset, makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Drum Machine - интерфейс
@@ -38,7 +39,7 @@ const PALETTE = ["#ff9f43", "#54a0ff", "#1dd1a1", "#feca57", "#ff6b81", "#48dbfb
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // тексты кнопок «играть / стоп» — их ищет вкладка «Музыка» / play & stop captions, looked up by the Music tabs
-const DRUM_PLAY_TXT = { play: "▶ PLAY", stop: "■ STOP" };
+const DRUM_PLAY_TXT = { get play() { return T("▶ ИГРАТЬ", "▶ PLAY"); }, get stop() { return T("■ СТОП", "■ STOP"); } };
 
 function el(tag, className, text) {
     const e = document.createElement(tag);
@@ -96,6 +97,9 @@ function injectStyles() {
 .neron-rows{display:flex;flex-direction:column;gap:4px;flex:none}
 .neron-row{display:grid;grid-template-columns:150px 112px 100px 56px 56px repeat(16,minmax(0,1fr));column-gap:4px;
   align-items:center;height:24px;flex:none}
+.neron-root.nas-basic .neron-row{grid-template-columns:130px 68px repeat(16,minmax(0,1fr))}
+.neron-root.nas-basic .neron-row>:is(:nth-child(2),:nth-child(3),:nth-child(5)),
+.neron-root.nas-basic :is(.neron-rm,.neron-color,.nas-advanced){display:none!important}
 .neron-head{height:14px;font-size:9px;color:#7d8290;letter-spacing:.5px}
 .neron-head div{overflow:hidden;white-space:nowrap}
 .neron-labelbox{display:flex;align-items:center;gap:4px;min-width:0}
@@ -162,11 +166,11 @@ const bufferReady = new Map();
 // один звуковой движок на всю страницу (общий для всех нод Neron)
 function getCtx() {
     if (!sharedCtx) {
-        if (!window.__neronAudioCtx) {
+        if (!window.__nasAudioCtx) {
             const AC = window.AudioContext || window.webkitAudioContext;
-            window.__neronAudioCtx = new AC();
+            window.__nasAudioCtx = new AC();
         }
-        sharedCtx = window.__neronAudioCtx;
+        sharedCtx = window.__nasAudioCtx;
     }
     return sharedCtx;
 }
@@ -190,7 +194,7 @@ function loadBuffer(kit, folder, file) {
 
     const promise = (async () => {
         try {
-            const url = `/neron/get_sample?kit=${encodeURIComponent(kit)}&inst=${encodeURIComponent(folder)}&file=${encodeURIComponent(file)}`;
+            const url = `/neron_audio/get_sample?kit=${encodeURIComponent(kit)}&inst=${encodeURIComponent(folder)}&file=${encodeURIComponent(file)}`;
             const res = await api.fetchApi(url, { cache: "no-store" });
             if (!res.ok) throw new Error("HTTP " + res.status);
             const data = await res.arrayBuffer();
@@ -380,8 +384,8 @@ function setupNeronUI(node, host) {
         if (typeof patternWidget.callback === "function") {
             try { patternWidget.callback(patternWidget.value); } catch (e) { /* не страшно */ }
         }
+        clearTimeout(autoTimer);
         if (state.auto) {
-            if (autoTimer) clearTimeout(autoTimer);
             autoTimer = setTimeout(() => { renderToFile(true); }, 1500);
         }
     }
@@ -498,7 +502,7 @@ function setupNeronUI(node, host) {
 
     // шапка
     const head = el("div", "neron-row neron-head");
-    [T("ДОРОЖКА", "TRACK"), T("ПАПКА", "FOLDER"), T("ЗВУК", "SOUND"), "VOL", "PAN"].forEach((t) => head.appendChild(el("div", "", t)));
+    [T("ДОРОЖКА", "TRACK"), T("ПАПКА", "FOLDER"), T("ЗВУК", "SOUND"), T("ГРОМ.", "VOL"), T("БАЛ.", "PAN")].forEach((t) => head.appendChild(el("div", "", t)));
     for (let i = 0; i < STEPS; i++) {
         const d = el("div", "", i % 4 === 0 ? String(i / 4 + 1) : "·");
         d.style.textAlign = "center";
@@ -519,7 +523,7 @@ function setupNeronUI(node, host) {
     }
     const playBtn = makeButton(DRUM_PLAY_TXT.play, "#3fa34d", T("Играть бит по кругу", "Play the beat in a loop"));
     const stopBtn = makeButton(DRUM_PLAY_TXT.stop, "#b3414a", T("Остановить", "Stop"));
-    const saveBtn = makeButton("SAVE WAV", "#3b6fb6", T("Сохранить бит в файл (папка output/Neron_Loops)", "Save the beat to a file (output/Neron_Loops folder)"));
+    const saveBtn = makeButton(T("СОХР. WAV", "SAVE WAV"), "#3b6fb6", T("Сохранить бит в файл (папка output/Neron_Loops)", "Save the beat to a file (output/Neron_Loops folder)"));
     const reloadBtn = makeButton("⟳", "#4a4e5a", T("Заново прочитать папки с сэмплами", "Re-read the sample folders"));
     const folderBtn = makeButton(T("ПАПКА ЗВУКОВ", "SOUND FOLDER"), "#4a4e5a", T("Открыть библиотеку звуков в проводнике: сюда кладите скачанные сэмплы", "Open the sound library in Explorer: put downloaded samples here"));
     const addBtn = makeButton("＋ " + T("ДОРОЖКА", "TRACK"), "#6b4fb3", T("Добавить дорожку: название, папка со звуками", "Add a track: name, folder with sounds"));
@@ -543,6 +547,38 @@ function setupNeronUI(node, host) {
     bar.appendChild(reloadBtn);
     bar.appendChild(folderBtn);
     bar.appendChild(addBtn);
+    const expert = makeButton(T("Эксперт", "Expert"), "#484e5c");
+    expert.title = T("Сэмплы, баланс, дорожки и проекты", "Samples, pan, tracks and projects");
+    for (const item of [projBar.root, reloadBtn, folderBtn, addBtn, addForm]) item.classList.add("nas-advanced");
+    root.classList.add("nas-basic");
+    expert.onclick = () => {
+        const simple = root.classList.toggle("nas-basic");
+        expert.textContent = simple ? T("Эксперт", "Expert") : T("Просто", "Simple");
+    };
+    bpmRow.appendChild(expert);
+    bar.appendChild(makeHelpReset({
+        guide: "NeronDrumMachine",
+        node: host ? null : node,
+        titleRu: "🥁 Барабаны",
+        titleEn: "🥁 Drums",
+        helpRu: "<b>🥁 Барабаны</b><br>Ритм из сэмплов: включайте шаги мышкой — звук сразу играет в браузере."
+            + "<ul><li>Сетка: 16 шагов = 1 такт. Кнопки тактов и <b>＋ − ×2</b> меняют длину бита.</li>"
+            + "<li>У дорожки: название, папка со звуками, файл, громкость и баланс. <b>＋ ДОРОЖКА</b> — добавить свою.</li>"
+            + "<li><b>BPM</b> — темп; двойной клик возвращает 90. В ноде «Музыка» темп общий с пианино.</li>"
+            + "<li><b>▶ ИГРАТЬ / ■ СТОП</b> — слушать, <b>СОХР. WAV</b> — сохранить файл в output/Neron_Loops.</li>"
+            + "<li><b>ПАПКА ЗВУКОВ</b> — открыть библиотеку для своих сэмплов, <b>⟳</b> — перечитать папки.</li>"
+            + "<li><b>↺ Сброс</b> — кит default, 90 BPM и стандартный бит.</li></ul>",
+        helpEn: "<b>🥁 Drums</b><br>A beat from samples: click steps to switch them on — the sound plays right in the browser."
+            + "<ul><li>Grid: 16 steps = 1 bar. Bar buttons and <b>＋ − ×2</b> change the beat length.</li>"
+            + "<li>Each track has a name, sound folder, file, volume and pan. <b>＋ TRACK</b> adds your own.</li>"
+            + "<li><b>BPM</b> — tempo; double-click returns 90. In the Music node the tempo is shared with piano.</li>"
+            + "<li><b>▶ PLAY / ■ STOP</b> — listen, <b>SAVE WAV</b> — save the file to output/Neron_Loops.</li>"
+            + "<li><b>SOUND FOLDER</b> opens the library for your own samples, <b>⟳</b> re-reads the folders.</li>"
+            + "<li><b>↺ Reset</b> — the default kit, 90 BPM and the standard beat.</li></ul>",
+        resetTitleRu: "Сброс: кит default, 90 BPM, стандартный бит",
+        resetTitleEn: "Reset: default kit, 90 BPM, standard beat",
+        onReset: () => resetDefaults(),
+    }));
     if (!host) bar.appendChild(langSwitcher());
     bar.appendChild(status);
     bar.appendChild(addForm);
@@ -938,7 +974,7 @@ function setupNeronUI(node, host) {
 
     async function fetchKit() {
         try {
-            const res = await api.fetchApi(`/neron/list_samples?kit=${encodeURIComponent(currentKit())}&t=${Date.now()}`);
+            const res = await api.fetchApi(`/neron_audio/list_samples?kit=${encodeURIComponent(currentKit())}&t=${Date.now()}`);
             return await res.json();
         } catch (e) {
             return { ok: false, instruments: {}, searched: [] };
@@ -1063,7 +1099,7 @@ function setupNeronUI(node, host) {
                 return;
             }
             try {
-                const res = await api.fetchApi("/neron/add_instrument", {
+                const res = await api.fetchApi("/neron_audio/add_instrument", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ kit_name: currentKit(), name }),
@@ -1107,7 +1143,7 @@ function setupNeronUI(node, host) {
 
     folderBtn.addEventListener("click", async () => {
         try {
-            const res = await api.fetchApi("/neron/open_folder", {
+            const res = await api.fetchApi("/neron_audio/open_folder", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ kit_name: currentKit() }),
@@ -1128,16 +1164,22 @@ function setupNeronUI(node, host) {
     saveBtn.addEventListener("click", () => { renderToFile(false); });
 
     async function renderToFile(silent) {
+        clearTimeout(autoTimer);
+        if (saveBtn.disabled) {
+            if (silent && state.auto) autoTimer = setTimeout(() => renderToFile(true), 1500);
+            return;
+        }
+        saveBtn.disabled = true;
         if (!silent) setStatus(T("Сохраняю...", "Saving..."), false);
         try {
-            const res = await api.fetchApi("/neron/render", {
+            const res = await api.fetchApi("/neron_audio/render", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     kit_name: currentKit(),
                     bpm: getBpm(),
                     pattern_json: buildJson(),
-                    save_name: getWidget("save_name")?.value || "neron_beat_01",
+                    save_name: (getWidget("save_name")?.value || "neron_beat_01") + (host ? "_drums" : ""),
                 }),
             });
             const data = await res.json();
@@ -1148,6 +1190,8 @@ function setupNeronUI(node, host) {
             }
         } catch (e) {
             setStatus(T("Ошибка сохранения: ", "Save error: ") + e, true);
+        } finally {
+            saveBtn.disabled = false;
         }
     }
 
@@ -1197,6 +1241,32 @@ function setupNeronUI(node, host) {
         afterStateReplaced();
     }
 
+    // Сброс к значениям по умолчанию: кит default, 90 BPM, стандартный бит / Reset to defaults
+    function resetDefaults() {
+        stopPlayback();
+        const kitW = getWidget("kit_name");
+        const wasKit = currentKit();
+        if (kitW) kitW.value = "default";
+        setBpmFromUser(DEFAULT_BPM);
+        state.tracks = [];
+        state.bars = 1;
+        state.auto = false;
+        state.seeded = false;
+        page = 0;
+        autoChk.checked = false;
+        const msg = T("Сброс: кит default, 90 BPM, стандартный бит", "Reset: default kit, 90 BPM, standard beat");
+        if (currentKit() !== wasKit) {
+            saveState();
+            paintTabs();
+            rebuildRows(0);
+            Promise.resolve(reloadKit(false)).then(() => setStatus(msg, false));
+        } else {
+            if (kitInfo.ok) seedTracks(true);
+            afterStateReplaced();
+            setStatus(msg, false);
+        }
+    }
+
     function applyProject(d) {
         const kitWidget2 = getWidget("kit_name");
         const newKit = d && typeof d.kit === "string" && d.kit.trim() ? d.kit.trim() : currentKit();
@@ -1236,7 +1306,7 @@ function setupNeronUI(node, host) {
         host.mount(root, () => panelH);
         sizer = host;
     } else {
-        domWidget = node.addDOMWidget("neron_sequencer", "neron_sequencer", root, {
+        domWidget = addStudioWidget(node, "neron_sequencer", "neron_sequencer", root, {
             serialize: false,
             hideOnZoom: false,
         });
@@ -1246,6 +1316,7 @@ function setupNeronUI(node, host) {
         node.setSize([Math.max(wanted[0], 900), Math.max(wanted[1], BASE_NODE_HEIGHT + panelH)]);
     }
 
+    node.__neronDrumReset = resetDefaults;
     node.neronReload = () => {
         loadState(patternWidget ? patternWidget.value : "");
         showBpm(getBpm());

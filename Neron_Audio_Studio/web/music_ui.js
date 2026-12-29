@@ -1,7 +1,9 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
 // Neron Music / Музыка — барабаны и пианино в одной ноде (вкладки), общий темп.
 // Drums and piano in one node (tabs), one tempo.
+import { quickStart } from "./studio_help.js";
 import { app } from "../../scripts/app.js";
-import { makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { makeUserSized, makeHelpReset, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 import { setupNeronUI, DRUM_PLAY_TXT } from "./drum_ui.js";
 import { setupPianoUI, PIANO_PLAY_TXT } from "./piano_roll_ui.js";
 
@@ -62,7 +64,7 @@ function setupMusicUI(node) {
     const tabD = mkTab("drums", "🥁", "БАРАБАНЫ", "Drums", "#ff9f43");
     const tabP = mkTab("piano", "🎹", "ПИАНИНО", "Piano", "#54a0ff");
     tabs.appendChild(el("div", "nmu-sp"));
-    const hint = el("div", "nmu-hint", T("В Пульт идут 2 канала: барабаны и пианино", "2 channels go to the Pult: drums and piano"));
+    const hint = el("div", "nmu-hint", T("Бас, аккорды и соло — во вкладке «Пианино»", "Bass, chords and lead are in the Piano tab"));
     tabs.appendChild(hint);
     const playAll = el("button", "nmu-btn", "▶ " + T("ВСЁ ВМЕСТЕ", "ALL"));
     playAll.style.background = "#3fa34d";
@@ -70,12 +72,24 @@ function setupMusicUI(node) {
     const stopAll = el("button", "nmu-btn", "■");
     stopAll.style.background = "#b3414a";
     stopAll.title = T("Остановить всё", "Stop all");
-    const helpBtn = el("button", "nmu-btn", "📖");
+    const helpBtn = el("button", "nmu-btn", T("Справка", "Help"));
     helpBtn.style.background = "#4a4e5a";
     helpBtn.title = T("Помощь", "Help");
     tabs.appendChild(langSwitcher());
     tabs.appendChild(playAll);
     tabs.appendChild(stopAll);
+    tabs.appendChild(makeHelpReset({
+        node,
+        resetTitleRu: "Сброс: барабаны и пианино — кит default, 90 BPM, стандартные партии",
+        resetTitleEn: "Reset: drums and piano — default kit, 90 BPM, standard parts",
+        onReset: () => {
+            if (typeof node.__neronDrumReset === "function") node.__neronDrumReset();
+            if (typeof node.__neronPianoReset === "function") node.__neronPianoReset();
+            playing.d = false; playing.p = false;
+            show("drums");
+            paintDots();
+        },
+    }));
     tabs.appendChild(helpBtn);
     root.appendChild(tabs);
 
@@ -86,6 +100,7 @@ function setupMusicUI(node) {
         : ("Вкладки сверху — <b>🥁 барабаны</b> и <b>🎹 пианино</b>. Темп общий: поменяли в одной вкладке — поменялся и в другой. "
             + "<b>▶ ВСЁ ВМЕСТЕ</b> — играть обе части разом. Подключите выход <b>sounds</b> к Пульту: там будет <b>2 канала</b> "
             + "(у каждого своя громкость, эквалайзер и эхо). Выход <b>audio</b> — всё вместе одним звуком.");
+    help.insertAdjacentHTML("afterbegin", quickStart("NeronMusic"));
     root.appendChild(help);
     helpBtn.addEventListener("click", () => {
         help.style.display = help.style.display === "block" ? "none" : "block";
@@ -134,6 +149,9 @@ function setupMusicUI(node) {
         node.properties.neron_music_tab = key;
         partD.style.display = key === "drums" ? "flex" : "none";
         partP.style.display = key === "piano" ? "flex" : "none";
+        for (const group of help.querySelectorAll(".nhr")) {
+            group.style.display = group.classList.contains("nas-" + key) ? "inline-flex" : "none";
+        }
         tabD.classList.toggle("on", key === "drums");
         tabP.classList.toggle("on", key === "piano");
         // части меряют себя по ширине — дать им пересчитаться
@@ -143,7 +161,17 @@ function setupMusicUI(node) {
         });
     }
 
-    const dom = node.addDOMWidget("neron_music", "neron_music", root, { serialize: false, hideOnZoom: false });
+    const dom = addStudioWidget(node, "neron_music", "neron_music", root, { serialize: false, hideOnZoom: false });
+    help.appendChild(document.createElement("br"));
+    for (const [part, label] of [[partD, T("ударные", "drums")], [partP, T("пианино", "piano")]]) {
+        const actions = part.querySelector(".nhr");
+        if (!actions) continue;
+        actions.firstElementChild.textContent = T("Справка: ", "Help: ") + label;
+        actions.lastElementChild.setAttribute("data-reset-label", T("Сброс: ", "Reset: ") + label);
+        actions.lastElementChild.textContent = actions.lastElementChild.dataset.resetLabel;
+        actions.classList.add(part === partD ? "nas-drums" : "nas-piano");
+        help.appendChild(actions);
+    }
     const helpH = () => (help.style.display === "block" ? help.offsetHeight + 6 : 0);
     sizer = makeUserSized(node, dom, root, {
         minH: 240,

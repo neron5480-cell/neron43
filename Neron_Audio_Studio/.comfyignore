@@ -4,6 +4,7 @@ __pycache__/
 *.log
 last_selection.json
 vendor/
+runtime/
 sessions/
 *.safetensors
 *.gguf

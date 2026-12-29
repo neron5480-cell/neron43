@@ -1,7 +1,8 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-// Язык интерфейса один на всю студию — тот же, что у ноды темы (ключ neron-theme-lang). / One studio UI language, shared with the theme node.
+// Язык интерфейса один на всю студию — тот же, что у ноды темы (ключ neron-audio-theme-lang). / One studio UI language, shared with the theme node.
 import { LANG, T, setLang } from "./nts_core.js";
+import { quickStart } from "./studio_help.js";
 
 // ============================================================================
 //  Общие детали для всех нод Neron: панель проектов (СОХРАНИТЬ / ОТКРЫТЬ / НОВЫЙ)
@@ -39,6 +40,32 @@ function injectCommonStyles() {
   font-family:"Segoe UI",Arial,sans-serif;line-height:24px}
 .nl-seg button:hover{color:var(--nt-text,#cfd2d8)}
 .nl-seg button.on{background:var(--nt-bright,#ffd166);color:#111}
+/* Справка (?) и сброс (↺) — общие для всех нод / Help and reset — shared by every node */
+.nhr{display:inline-flex;align-items:center;gap:4px;flex:none}
+.nas-panel{width:100%;display:flex;flex-direction:column;min-width:0}
+.nas-panel>:first-child{flex:none}
+.nas-footer{display:flex;align-items:center;gap:8px;padding:4px 8px;box-sizing:border-box;flex:none;background:var(--nt-panel,#1b1d23);border-radius:6px}
+.nas-footer>button{flex:1;min-width:0;height:28px!important;line-height:26px!important;padding:0 5px!important;border:0;border-radius:5px;font:700 13px "Segoe UI",Arial,sans-serif;color:white!important;background:#3063a5!important;cursor:pointer}
+.nas-footer>.nhr-reset{flex:0 1 34%;background:#484e5c!important}
+.nas-footer>.armed{background:#af3743!important}
+.nas-footer>button:hover{filter:brightness(1.2)}
+.nmu-help>.nhr{margin-top:6px}
+.nhr-btn{height:24px;min-width:26px;padding:0 6px;border:none;border-radius:5px;background:var(--nt-btn,#4a4e5a);color:var(--nt-text,#e6e8ee);
+  font-size:13px;font-weight:700;line-height:24px;cursor:pointer;flex:none;white-space:nowrap;font-family:"Segoe UI",Arial,sans-serif}
+.nhr-btn:hover{filter:brightness(1.18)}
+.nhr-btn.armed{background:#b3414a;color:#fff;font-size:10px}
+.nhr-modal{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;
+  padding:20px;font-family:"Segoe UI",Arial,sans-serif}
+.nhr-card{width:100%;max-width:600px;max-height:80vh;display:flex;flex-direction:column;background:#1b1d24;color:#e6e8ee;
+  border:1px solid #3a3d46;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow:hidden}
+.nhr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#23262e;font-size:13px}
+.nhr-x{width:26px;height:26px;border:none;border-radius:6px;background:#3a3d46;color:#e6e8ee;font-size:13px;cursor:pointer;line-height:26px;padding:0}
+.nhr-x:hover{filter:brightness(1.2)}
+.nhr-body{padding:12px 16px 14px;font-size:12.5px;line-height:1.6;overflow:auto}
+.nhr-body b{color:#ffd166}
+.nhr-body ul{margin:6px 0 8px 18px;padding:0}
+.nhr-body li{margin:2px 0}
+.nhr-body p{margin:6px 0}
 `;
     document.head.appendChild(s);
 }
@@ -63,12 +90,127 @@ function langSwitcher() {
     return seg;
 }
 
-const DISPOSE_KEYS = ["neronDispose", "neronDJDispose", "neronDisposeDancer", "neronClipDispose", "neronDisposeVideo"];
+// ============================================================================
+//  Справка и сброс в каждой ноде (📖 / ↺)
+//  makeHelpReset({ helpRu, helpEn, onReset, resetTitleRu, resetTitleEn, titleRu, titleEn })
+//  helpRu / helpEn — HTML для окна справки (нет текста — кнопки справки нет).
+//  onReset — что сделать при сбросе (нет функции — кнопки сброса нет).
+//  Сброс срабатывает со второго клика (как в панели проектов).
+// ============================================================================
+let nhrModal = null;
+function nhrOnKey(e) {
+    if (e.key === "Escape" && nhrModal) { e.stopPropagation(); closeHelpModal(); }
+}
+function closeHelpModal() {
+    if (nhrModal) { try { nhrModal.remove(); } catch (e) { /* ок */ } nhrModal = null; }
+    document.removeEventListener("keydown", nhrOnKey, true);
+}
+function openHelpModal(title, html) {
+    closeHelpModal();
+    const wrap = el("div", "nhr-modal");
+    const card = el("div", "nhr-card");
+    const head = el("div", "nhr-head");
+    head.appendChild(el("b", "", title || T("Справка", "Help")));
+    const x = el("button", "nhr-x", "✕");
+    x.type = "button";
+    x.title = T("Закрыть (Esc)", "Close (Esc)");
+    head.appendChild(x);
+    const body = el("div", "nhr-body");
+    body.innerHTML = html || "";
+    card.appendChild(head); card.appendChild(body); wrap.appendChild(card);
+    wrap.addEventListener("pointerdown", (e) => { e.stopPropagation(); if (e.target === wrap) closeHelpModal(); });
+    x.addEventListener("click", closeHelpModal);
+    document.body.appendChild(wrap);
+    nhrModal = wrap;
+    document.addEventListener("keydown", nhrOnKey, true);
+}
+export const FOOTER_H = 36;
+export function addStudioWidget(node, name, type, panel, options) {
+    if (node.__ntsPanel) return node.addDOMWidget(name, type, panel, options);
+    const shell = el("div", "nas-panel");
+    const footer = el("div", "nas-footer");
+    footer.style.height = FOOTER_H + "px";
+    const help = [...panel.querySelectorAll("button")].find(b => b.textContent === T("Справка", "Help"));
+    const reset = panel.querySelector(".nhr-reset");
+    const setup = panel.querySelector(".nas-models");
+    for (const button of [help, setup, reset]) {
+        if (!button) continue;
+        const old = button.closest(".nhr");
+        footer.appendChild(button);
+        if (old && !old.children.length) old.remove();
+    }
+    for (const ev of ["pointerdown", "mousedown", "dblclick", "click"]) footer.addEventListener(ev, e => e.stopPropagation());
+    shell.append(panel, footer);
+    return node.addDOMWidget(name, type, shell, options);
+}
+
+function makeHelpReset(opts) {
+    injectCommonStyles();
+    const o = opts || {};
+    const box = el("span", "nhr");
+    box.addEventListener("pointerdown", (e) => e.stopPropagation());
+    box.addEventListener("dblclick", (e) => e.stopPropagation());
+    if (o.helpRu || o.helpEn) {
+        const help = el("button", "nhr-btn", T("Справка", "Help"));
+        help.type = "button";
+        help.title = T("Справка", "Help");
+        help.setAttribute("aria-label", help.title);
+        help.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const en = LANG.cur === "en";
+            const title = (en ? o.titleEn : o.titleRu) || o.titleRu || o.titleEn || T("Справка", "Help");
+            const intro = o.guide ? quickStart(o.guide) : "";
+            openHelpModal(title, intro + (en ? (o.helpEn || o.helpRu) : (o.helpRu || o.helpEn)));
+        });
+        box.appendChild(help);
+    }
+    if (typeof o.onReset === "function") {
+        const rst = el("button", "nhr-btn nhr-reset", T("Сброс", "Reset"));
+        rst.type = "button";
+        const label = T("Сброс настроек", "Reset settings");
+        rst.setAttribute("aria-label", label);
+        rst.title = T(o.resetTitleRu, o.resetTitleEn) || label;
+        rst.title += T(". Нажмите дважды. Файлы на диске останутся.", ". Click twice. Files on disk are kept.");
+        let armed = null;
+        const disarm = () => { armed = null; rst.classList.remove("armed"); rst.textContent = rst.dataset.resetLabel || T("Сброс", "Reset"); };
+        rst.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (!armed) {
+                rst.classList.add("armed");
+                rst.textContent = T("ТОЧНО?", "SURE?");
+                armed = setTimeout(disarm, 2500);
+                return;
+            }
+            clearTimeout(armed);
+            disarm();
+            try {
+                if (o.onReset() === false) return;
+                const name = o.node?.widgets?.find(w => w.name === "save_name");
+                const initial = o.node?.constructor?.nodeData?.input?.required?.save_name?.[1]?.default;
+                if (name && initial !== undefined) {
+                    name.value = initial;
+                    name.callback?.(initial);
+                }
+                o.node?.setDirtyCanvas?.(true, true);
+            } catch (err) {
+                console.warn("[Neron] reset:", err);
+                openHelpModal(label, T("Не удалось сбросить настройки. Обновите страницу и попробуйте снова.",
+                    "Could not reset settings. Refresh the page and try again."));
+            }
+        });
+        box.appendChild(rst);
+    }
+    return box;
+}
+
+const DISPOSE_KEYS = ["neronDispose", "neronDJDispose", "neronClipDispose", "neronDisposeVideo"];
 
 function relocalize(node, setup) {
     let added = [];
     let disposeKey = null;
     let origDispose = null;   // настоящий dispose от setup (без обёртки) / the real dispose set by setup
+    const originalResize = node.onResize;
+    const originalMenu = node.getExtraMenuOptions;
     const disposeOld = () => {
         const k = disposeKey || DISPOSE_KEYS.find((x) => typeof node[x] === "function");
         if (!k) return;
@@ -105,10 +247,16 @@ function relocalize(node, setup) {
     const onLang = () => {
         // нода ещё не на холсте или уже собирается — слушатель не теряем / not on the canvas or busy yet: keep listening
         if (!node.graph || node.__nlBusy) return;
+        if (node.neronGenerating) {
+            node.neronPendingLanguage = onLang;
+            return;
+        }
         node.__nlBusy = true;
         try {
             const size = node.size ? [node.size[0], node.size[1]] : null;
             disposeOld();
+            node.onResize = originalResize;
+            node.getExtraMenuOptions = originalMenu;
             for (const w of added) {
                 try {
                     if (node.removeWidget) node.removeWidget(w);
@@ -167,7 +315,7 @@ function createProjectBar(opts) {
 
     async function refresh(selectName) {
         try {
-            const res = await api.fetchApi(`/neron/project_list?kind=${encodeURIComponent(kind)}&t=${Date.now()}`);
+            const res = await api.fetchApi(`/neron_audio/project_list?kind=${encodeURIComponent(kind)}&t=${Date.now()}`);
             const d = await res.json();
             names = d.ok && Array.isArray(d.names) ? d.names : [];
         } catch (e) {
@@ -197,7 +345,7 @@ function createProjectBar(opts) {
             return;
         }
         try {
-            const res = await api.fetchApi("/neron/project_save", {
+            const res = await api.fetchApi("/neron_audio/project_save", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ kind, name, data: getData() }),
@@ -222,7 +370,7 @@ function createProjectBar(opts) {
             return;
         }
         try {
-            const res = await api.fetchApi(`/neron/project_load?kind=${encodeURIComponent(kind)}&name=${encodeURIComponent(name)}&t=${Date.now()}`);
+            const res = await api.fetchApi(`/neron_audio/project_load?kind=${encodeURIComponent(kind)}&name=${encodeURIComponent(name)}&t=${Date.now()}`);
             const d = await res.json();
             if (!d.ok) {
                 setStatus(T("Не удалось открыть проект: ", "Could not open the project: ") + d.error, true);
@@ -282,11 +430,11 @@ function makeUserSized(node, domWidget, root, opts) {
         return opts.grow ? Math.max(v, autoH()) : v;
     };
     const o = domWidget.options || (domWidget.options = {});
-    o.getMinHeight = () => (manual() ? minH : curH());
-    o.getHeight = () => curH();
-    o.getMaxHeight = () => curH();
+    o.getMinHeight = () => FOOTER_H + (manual() ? minH : curH());
+    o.getHeight = () => FOOTER_H + curH();
+    o.getMaxHeight = () => FOOTER_H + curH();
     // пока ноду тянут мышью — просим минимум, чтобы её можно было и уменьшить
-    domWidget.computeSize = (width) => [width, manual() && app.canvas?.resizing_node === node ? minH : curH()];
+    domWidget.computeSize = (width) => [width, FOOTER_H + (manual() && app.canvas?.resizing_node === node ? minH : curH())];
     let fitting = false;
     const apply = () => {
         root.style.height = curH() + "px";
@@ -301,7 +449,7 @@ function makeUserSized(node, domWidget, root, opts) {
         if (top == null && tries++ < 30) { setTimeout(fit, 100); return; }
         if (fitting || top == null || !node.size) return;
         tries = 0;
-        const need = Math.round(top + curH() + margin);
+        const need = Math.round(top + FOOTER_H + curH() + margin);
         if (manual() ? node.size[1] < need : Math.abs(node.size[1] - need) > 2) {
             fitting = true;
             node.setSize([node.size[0], need]);
@@ -315,7 +463,7 @@ function makeUserSized(node, domWidget, root, opts) {
         if (!fitting && app.canvas?.resizing_node === node) {
             node.properties.neron_manual_size = true;
             const top = domWidget.last_y;
-            if (top != null) node.properties.neron_panel_h = Math.max(minH, Math.round(node.size[1] - top - margin));
+            if (top != null) node.properties.neron_panel_h = Math.max(minH, Math.round(node.size[1] - top - FOOTER_H - margin));
             requestAnimationFrame(apply);
         } else if (!fitting && !manual()) {
             requestAnimationFrame(fit);      // ширина поменялась — высота под содержимое
@@ -360,7 +508,7 @@ function readNT() {
     } catch (e) { /* ок */ }
 }
 readNT();
-window.addEventListener("neron-theme", () => { readNT(); for (const f of KNOBS) f(); });
+window.addEventListener("neron-audio-theme", () => { readNT(); for (const f of KNOBS) f(); });
 const KNOBS = new Set();
 
 const meterBuf = new Float32Array(512);
@@ -447,9 +595,9 @@ function mulberry32(a) {
     };
 }
 function roomImpulse(ctx, room) {
-    window.__neronIR = window.__neronIR || {};
+    window.__nasIR = window.__nasIR || {};
     const key = room + "@" + ctx.sampleRate;
-    if (window.__neronIR[key]) return window.__neronIR[key];
+    if (window.__nasIR[key]) return window.__nasIR[key];
     const [dur, preS] = ROOMS[room] || ROOMS.hall;
     const sr = ctx.sampleRate, n = Math.floor(dur * sr), pre = Math.floor(preS * sr);
     const buf = ctx.createBuffer(2, pre + n, sr);
@@ -466,7 +614,7 @@ function roomImpulse(ctx, room) {
         const k = 1 / (Math.sqrt(e2) + 1e-9);
         for (let i = 0; i < d.length; i++) d[i] *= k;
     });
-    window.__neronIR[key] = buf;
+    window.__nasIR[key] = buf;
     return buf;
 }
 
@@ -542,7 +690,7 @@ function makeKnob(o) {
 // ----------------------------------------------------------------------------
 function neronTap(ctx, nodeOut) {
     try {
-        if (!window.__neronBus || window.__neronBus.context !== ctx) {
+        if (!window.__nasBus || window.__nasBus.context !== ctx) {
             const g = ctx.createGain();
             const an = ctx.createAnalyser();
             an.fftSize = 1024; an.smoothingTimeConstant = 0.2;
@@ -551,11 +699,11 @@ function neronTap(ctx, nodeOut) {
             const af = ctx.createAnalyser();
             af.fftSize = 2048; af.smoothingTimeConstant = 0;
             g.connect(an); an.connect(z); g.connect(af); af.connect(z); z.connect(ctx.destination);
-            window.__neronBus = g; window.__neronBusAn = an; window.__neronBusAf = af;
+            window.__nasBus = g; window.__nasBusAn = an; window.__nasBusAf = af;
         }
-        nodeOut.connect(window.__neronBus);
+        nodeOut.connect(window.__nasBus);
     } catch (e) { /* не страшно */ }
 }
 
-export { neronTap, el, createProjectBar, makeUserSized, peakOf, meterStep, drawMeter, meterTap, ROOMS, ROOM_ORDER, ROOM_NAME, roomName, roomImpulse, makeKnob, LANG, T, setLang, langSwitcher, relocalize };
+export { neronTap, el, createProjectBar, makeHelpReset, makeUserSized, peakOf, meterStep, drawMeter, meterTap, ROOMS, ROOM_ORDER, ROOM_NAME, roomName, roomImpulse, makeKnob, LANG, T, setLang, langSwitcher, relocalize };
 

@@ -313,7 +313,7 @@ def _prune(folder, keep=24):
 _render_lock = asyncio.Lock()
 
 
-@PromptServer.instance.routes.post("/neron/vsampler_render")
+@PromptServer.instance.routes.post("/neron_audio/vsampler_render")
 async def neron_vsampler_render(request):
     try:
         data = await request.json()

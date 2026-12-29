@@ -1,6 +1,8 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
+import { quickStart } from "./studio_help.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, makeUserSized, peakOf, meterStep, drawMeter, meterTap, ROOMS, ROOM_ORDER, roomName, roomImpulse, makeKnob, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { neronTap, makeUserSized, makeHelpReset, peakOf, meterStep, drawMeter, meterTap, ROOMS, ROOM_ORDER, roomName, roomImpulse, makeKnob, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Studio / Студия
@@ -39,11 +41,11 @@ function el(tag, cls, text) {
     return e;
 }
 function getCtx() {
-    if (!window.__neronAudioCtx) {
+    if (!window.__nasAudioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        window.__neronAudioCtx = new AC();
+        window.__nasAudioCtx = new AC();
     }
-    return window.__neronAudioCtx;
+    return window.__nasAudioCtx;
 }
 function toStereo(ctx, buf) {
     const out = ctx.createBuffer(2, buf.length, buf.sampleRate);
@@ -228,20 +230,26 @@ function setupStudio(node) {
     const bar = el("div", "nst-bar");
     const bypBtn = el("button", "nst-btn nst-byp", T("⏭ ПРОПУСТИТЬ", "⏭ BYPASS"));
     bypBtn.title = T("Нажата: всё идёт в Пульт как было. Отжата: Пульт слышит Студию одним каналом", "On: everything goes to the Pult as it was. Off: the Pult hears the Studio as one channel");
-    const playBtn = el("button", "nst-btn", "▶ PLAY");
+    const playBtn = el("button", "nst-btn", T("▶ ИГРАТЬ", "▶ PLAY"));
     playBtn.style.background = "#3fa34d";
     playBtn.title = T("Слушать все дорожки вместе по кругу", "Play all tracks together in a loop");
-    const stopBtn = el("button", "nst-btn", "■ STOP");
+    const stopBtn = el("button", "nst-btn", T("■ СТОП", "■ STOP"));
     stopBtn.style.background = "#b3414a";
-    const mLbl = el("span", "nst-lbl", "MASTER");
+    const mLbl = el("span", "nst-lbl", T("ОБЩАЯ", "MASTER"));
     const master = el("input");
     master.type = "range"; master.min = "0"; master.max = "1.5"; master.step = "0.01"; master.style.cssText = "width:90px;accent-color:#ff9f43";
     master.title = T("Общая громкость (двойной клик — сброс)", "Master volume (double-click — reset)");
     const mm = el("canvas", "nst-mm");
     mm.title = T("Общий уровень L/R", "Master level L/R");
     const status = el("div", "nst-status");
-    const helpBtn = el("button", "nst-btn sm", "📖");
+    const helpBtn = el("button", "nst-btn sm", T("Справка", "Help"));
+    helpBtn.title = T("Справка", "Help");
     [bypBtn, playBtn, stopBtn, mLbl, master, mm, status, langSwitcher(), helpBtn].forEach((x) => bar.appendChild(x));
+    bar.appendChild(makeHelpReset({
+        resetTitleRu: "Сброс Студии: громкость 100%, эквалайзер ровный, эхо и панорама по центру, поле сборки пустое",
+        resetTitleEn: "Reset the Studio: volume 100%, flat EQ, centre pan, no reverb, empty arrange field",
+        onReset: () => resetDefaults(),
+    }));
     root.appendChild(bar);
     const help = el("div", "nst-help");
     help.innerHTML = LANG.cur === "en"
@@ -257,6 +265,7 @@ function setupStudio(node) {
             + "<b>🧱 ПОЛЕ</b>: клик по полосе дорожки — блок (тянуть — двигать, край — длина, двойной клик / Delete — убрать, Ctrl+D — копия следом, Ctrl+Z — отменить); "
             + "клик по линейке — откуда играть; колёсико — масштаб. Пустое поле — всё по кругу; есть блоки — Пульт слышит собранный трек. ⊞ — все дорожки разом. "
             + "<b>⏭ ПРОПУСТИТЬ</b> — всё идёт в Пульт как было; отжата — Пульт слышит Студию одним каналом.");
+    help.insertAdjacentHTML("afterbegin", quickStart("NeronStudio"));
     root.appendChild(help);
     const list = el("div", "nst-list");
     root.appendChild(list);
@@ -394,7 +403,7 @@ function setupStudio(node) {
         if (bufs.has(c.specKey)) return bufs.get(c.specKey);
         if (loading.has(c.specKey)) return loading.get(c.specKey);
         const pr = (async () => {
-            const res = await api.fetchApi("/neron/preview_wav", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c.spec), cache: "no-store" });
+            const res = await api.fetchApi("/neron_audio/preview_wav", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c.spec), cache: "no-store" });
             if (!res.ok) throw new Error((await res.text()) || "HTTP " + res.status);
             const ctx = getCtx();
             const b = toStereo(ctx, await ctx.decodeAudioData(await res.arrayBuffer()));
@@ -533,7 +542,7 @@ function setupStudio(node) {
                 row.appendChild(g);
             };
             mk("VOL", 0, 1.2, 0.01, st.vol, T("Громкость (двойной клик — сброс)", "Volume (double-click — reset)"), (v) => { st.vol = v; applyCh(c.key); save(); }, 0.8);
-            mk("PAN", -1, 1, 0.05, st.pan, T("Баланс (двойной клик — центр)", "Pan (double-click — centre)"), (v) => { st.pan = v; applyCh(c.key); save(); }, 0);
+            mk(T("БАЛ.", "PAN"), -1, 1, 0.05, st.pan, T("Баланс (двойной клик — центр)", "Pan (double-click — centre)"), (v) => { st.pan = v; applyCh(c.key); save(); }, 0);
             // эквалайзер канала + эхо
             const fx = el("div", "nst-fx");
             const fxReset = el("button", "nm-fxreset", "↺");
@@ -1010,7 +1019,7 @@ function setupStudio(node) {
     const pollTimer = setInterval(poll, 800);
 
     // ---------- нода ----------
-    const dom = node.addDOMWidget("neron_studio", "neron_studio", outer, { serialize: false, hideOnZoom: false });
+    const dom = addStudioWidget(node, "neron_studio", "neron_studio", outer, { serialize: false, hideOnZoom: false });
     const helpH = () => (help.style.display === "block" ? help.offsetHeight + 6 : 0);
     const autoH = () => 34 + helpH() + Math.max(60, chans.length * (ROW_H + 4)) + 6 + 28 + FR + Math.max(1, chans.length) * LANE + 6 + 28 + EQ_H + 26;
     const sizer = makeUserSized(node, dom, outer, { minH: 300, autoH, margin: 4, onLayout: () => { drawEq(); drawField(); } });
@@ -1026,6 +1035,20 @@ function setupStudio(node) {
     drawEq();
     drawField();
     setTimeout(poll, 60);
+
+    // Сброс настроек Студии к значениям по умолчанию / Reset the Studio to defaults
+    function resetDefaults() {
+        stop();
+        S = normalize({});
+        save();
+        fillPresets();
+        sig = null;
+        applyEq(true); applyMaster();
+        buildRows(); paintRows(); drawEq(); drawField();
+        poll();
+        setStatus(T("Настройки Студии сброшены: громкость 100%, эквалайзер ровный, эхо и панорама по центру, поле сборки пустое",
+            "Studio reset: volume 100%, flat EQ, centre pan, no reverb, empty arrange field"), false);
+    }
 
     node.neronReload = () => {
         stop();

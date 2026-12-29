@@ -311,18 +311,18 @@ def render_note(inst, midi, dur, sample="", root=60, gate=False, kit_name="defau
         folder = _safe_rel(inst[4:])
         kit_dir, _ = find_kit_dir(kit_name)
         if folder is None or kit_dir is None:
-            raise RuntimeError("Папка кита или инструмента не найдена")
+            raise RuntimeError("Папка кита или инструмента не найдена / Kit or instrument folder not found")
         folder_path = os.path.join(kit_dir, folder)
         files = list_audio_files(folder_path)
         if not files:
-            raise RuntimeError(f"В папке {folder} нет звуковых файлов")
+            raise RuntimeError(f"В папке {folder} нет звуковых файлов / No audio files in {folder}")
         name = sample if sample in files else files[0]
         data = _get_sample(os.path.join(folder_path, name))
         if data is None:
-            raise RuntimeError(f"Не удалось прочитать {name}")
+            raise RuntimeError(f"Не удалось прочитать {name} / Could not read {name}")
         arr = _render_sample(data, midi, int(root), dur_ms / 1000.0, gate)
     else:
-        raise RuntimeError("Неизвестный инструмент: " + inst)
+        raise RuntimeError("Неизвестный инструмент / Unknown instrument: " + inst)
 
     _note_cache[key] = arr
     _note_cache_bytes += arr.nbytes
@@ -450,7 +450,7 @@ def _note_to_wav_bytes(q):
     return buf.getvalue()
 
 
-@routes.get("/neron/piano_note")
+@routes.get("/neron_audio/piano_note")
 async def neron_piano_note(request):
     try:
         loop = asyncio.get_running_loop()
@@ -460,7 +460,7 @@ async def neron_piano_note(request):
         return web.Response(status=404, text=str(e))
 
 
-@routes.post("/neron/piano_render")
+@routes.post("/neron_audio/piano_render")
 async def neron_piano_render(request):
     try:
         data = await request.json()

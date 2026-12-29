@@ -4,14 +4,14 @@ Neron Audio Studio — встроенная тема 🎨 / built-in studio them
 
 RU: Та же «кухня тем» Neron (окно, стол, ноды по ролям, провода, живость), но вшита
     внутрь Neron Audio Studio: отдельный пакет тем не нужен. Тип ноды свой —
-    NeronAudioTheme, пути свои — /neron/theme/*, поэтому пакет не спорит с отдельно
+    NeronAudioTheme, пути свои — /neron_audio/theme/*, поэтому пакет не спорит с отдельно
     установленными Neron Theme / Neron Image / Full Pipeline.
     Нода ни к чему не обязана подключаться: есть на столе — весь ComfyUI в выбранной
     теме; удалили — всё как было. Тема сохраняется вместе с workflow.
     Вход image (необязательно): картинка, из цветов которой собирается тема.
 EN: The same Neron theme machinery (window, canvas, nodes by role, wires, life) built
     into Neron Audio Studio itself: no separate theme package needed. Own node type
-    NeronAudioTheme and own routes /neron/theme/*, so it never clashes with separately
+    NeronAudioTheme and own routes /neron_audio/theme/*, so it never clashes with separately
     installed Neron Theme / Neron Image / Full Pipeline.
     Not required to be wired. On the canvas — the whole ComfyUI takes the theme: window,
     canvas, nodes by role, wires, life. Delete the node — everything is back. The theme
@@ -65,7 +65,7 @@ def _read_theme_file(path):
     return data.get("neron_theme", data) if isinstance(data, dict) else None
 
 
-@routes.get("/neron/theme/list")
+@routes.get("/neron_audio/theme/list")
 async def neron_theme_list(request):
     try:
         d = _themes_dir()
@@ -85,7 +85,7 @@ async def neron_theme_list(request):
         return web.json_response({"ok": False, "error": str(e)}, status=500)
 
 
-@routes.post("/neron/theme/save")
+@routes.post("/neron_audio/theme/save")
 async def neron_theme_save(request):
     try:
         raw = await request.read()
@@ -109,13 +109,13 @@ async def neron_theme_save(request):
         return web.json_response({"ok": False, "error": str(e)}, status=500)
 
 
-@routes.post("/neron/theme/delete")
+@routes.post("/neron_audio/theme/delete")
 async def neron_theme_delete(request):
     try:
         data = await request.json()
         tid = str(data.get("id") or "")
         if not ID_RE.match(tid):
-            return web.json_response({"ok": False, "error": "bad id"}, status=400)
+            return web.json_response({"ok": False, "error": "Неверный идентификатор / Invalid ID"}, status=400)
         path = os.path.join(_themes_dir(), tid + ".json")
         if os.path.isfile(path):
             os.remove(path)

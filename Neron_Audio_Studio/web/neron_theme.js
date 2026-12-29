@@ -1,5 +1,7 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
+import { quickStart } from "./studio_help.js";
 import { app } from "../../scripts/app.js";
-import { T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { T, LANG, langSwitcher, relocalize, makeHelpReset } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Theme / Тема 🎨
@@ -15,12 +17,12 @@ const NODE = "NeronTheme";
 
 // ноды студии и их «семья» (цвет кубика)
 const FAMILY = {
-    NeronVideoCube: "video", NeronVideoSampler: "video", NeronVideoCombine: "video",
+    NeronVideoCube: "video", NeronVideoSampler: "video", NeronAudioVideoCombine: "video",
     NeronSoundCube: "sound", NeronSampler: "sound", NeronAudioLoader: "sound",
     NeronMusic: "music", NeronStudio: "music", NeronDrumMachine: "music", NeronPianoRoll: "music", NeronArrange: "music",
     NeronSongGenerator: "music",
     NeronMixer: "pult",
-    NeronDancer: "fun", NeronDancerClip: "fun",
+    NeronDancerClip: "fun",
     NeronTheme: "theme",
 };
 // по какому типу провода какой цвет
@@ -105,10 +107,10 @@ function applyWires(th, on) {
 }
 
 function applyCss(th, on) {
-    setTimeout(() => { try { window.dispatchEvent(new Event("neron-theme")); } catch (e) { /* ок */ } }, 0);
-    let st = document.getElementById("neron-theme-vars");
+    setTimeout(() => { try { window.dispatchEvent(new Event("neron-audio-theme")); } catch (e) { /* ок */ } }, 0);
+    let st = document.getElementById("neron-audio-theme-vars");
     if (!on || !th.vars) { if (st) st.remove(); return; }
-    if (!st) { st = document.createElement("style"); st.id = "neron-theme-vars"; document.head.appendChild(st); }
+    if (!st) { st = document.createElement("style"); st.id = "neron-audio-theme-vars"; document.head.appendChild(st); }
     const v = Object.entries(th.vars).map(([k, c]) => `--nt-${k}:${c};`).join("");
     const g = th.glow || 0;
     st.textContent = `
@@ -189,13 +191,13 @@ function refresh(force) {
 //  Живость: огоньки по рамкам, искры по проводам, вспышки на ударах
 // ---------------------------------------------------------------------------
 const FX = { raf: null, last: 0, t: 0, lvl: 0, slow: 0, flash: 0, flashT: 0, lastHit: 0, playing: 0, hits: 0, kick: 0, kickT: 0, prevBass: 0, hist: [], bassSeen: 0 };
-window.__neronFX = FX;   // для проверки
+window.__nasFX = FX;   // для проверки
 const buf = new Float32Array(1024);
 let fbuf = null;
 
 // удар: всплеск басов (бочка). Если басов в музыке нет совсем — всплеск общей громкости.
 function listen(dt) {
-    const an = window.__neronBusAn, af = window.__neronBusAf;
+    const an = window.__nasBusAn, af = window.__nasBusAf;
     let lvl = 0;
     if (an) {
         an.getFloatTimeDomainData(buf);
@@ -386,9 +388,9 @@ function hookCanvas() {
 //  Сама нода: карточки тем и «живость»
 // ---------------------------------------------------------------------------
 function injectStyles() {
-    if (document.getElementById("neron-theme-node-styles")) return;
+    if (document.getElementById("neron-audio-theme-node-styles")) return;
     const s = document.createElement("style");
-    s.id = "neron-theme-node-styles";
+    s.id = "neron-audio-theme-node-styles";
     s.textContent = `
 .nth-root{box-sizing:border-box;width:100%;height:100%;padding:10px;background:var(--nt-panel,#1b1d23);border-radius:8px;font-family:"Segoe UI",Arial,sans-serif;
   color:var(--nt-text,#cfd2d8);user-select:none;display:flex;flex-direction:column;gap:8px;overflow:hidden}
@@ -432,8 +434,13 @@ function setupThemeNode(node) {
     langSeg.style.flex = "none";
     head.appendChild(langSeg);
     const helpBtn = document.createElement("button");
-    helpBtn.className = "nth-btn"; helpBtn.textContent = "📖";
+    helpBtn.className = "nth-btn"; helpBtn.textContent = T("Справка", "Help");
     head.appendChild(helpBtn);
+    head.appendChild(makeHelpReset({
+        resetTitleRu: "Сброс темы: вернуть «Neron Brown» и спокойную живость",
+        resetTitleEn: "Reset the theme: back to \"Neron Brown\" with calm life",
+        onReset: () => { set({ theme: "brown", life: THEMES.brown.life }); },
+    }));
     root.appendChild(head);
     const dup = document.createElement("div");
     dup.className = "nth-dup";
@@ -509,6 +516,7 @@ function setupThemeNode(node) {
             + "У каждого кубика свой цвет: видео — синий, звук — зелёный, музыка — оранжевый, Пульт — фиолетовый; так же окрашены провода. "
             + "<b>✨ Живость</b>: ВЫКЛ — без анимации; СПОКОЙНО — огонёк медленно ползёт по рамкам, искры по проводам, пока играет музыка; "
             + "НА ПОЛНУЮ — огни бегут всегда и вспыхивают на каждом ударе. На слабом компьютере выберите ВЫКЛ или СПОКОЙНО.");
+    help.insertAdjacentHTML("afterbegin", quickStart("NeronTheme"));
     root.appendChild(help);
     helpBtn.addEventListener("click", () => { help.style.display = help.style.display === "block" ? "none" : "block"; fit(); });
 
@@ -525,12 +533,16 @@ function setupThemeNode(node) {
         root.style.opacity = first ? "1" : "0.55";
     };
 
-    const dom = node.addDOMWidget("neron_theme", "neron_theme", root, { serialize: false, hideOnZoom: false });
+    const dom = addStudioWidget(node, "neron_theme", "neron_theme", root, { serialize: false, hideOnZoom: false });
     const H = () => 190 + (help.style.display === "block" ? help.offsetHeight + 8 : 0) + (dup.style.display === "block" ? 34 : 0);
-    dom.computeSize = (width) => [width, H()];
+    dom.computeSize = (width) => [width, FOOTER_H + H()];
     const fit = () => { root.style.height = H() + "px"; const s = node.computeSize(); node.setSize([Math.max(node.size[0], 420), s[1]]); app.graph && app.graph.setDirtyCanvas(true, true); };
     node.setSize([460, 260]);
-    setTimeout(() => { fit(); refresh(true); }, 50);
+    const initialFit = setTimeout(() => { fit(); refresh(true); }, 50);
+    node.neronDispose = () => {
+        clearTimeout(initialFit);
+        delete node.__nthPaint;
+    };
     node.__nthPaint();
 }
 
@@ -556,6 +568,7 @@ app.registerExtension({
         };
         const onRemoved = nodeType.prototype.onRemoved;
         nodeType.prototype.onRemoved = function () {
+            this.neronDispose?.();
             const r = onRemoved ? onRemoved.apply(this, arguments) : undefined;
             setTimeout(() => refresh(true), 30);
             return r;

@@ -1,6 +1,7 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { makeUserSized, makeHelpReset, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Video Combine
@@ -47,6 +48,45 @@ function setupVideoCombine(node) {
     const info = el("div", "nv-info", "");
     const bar = el("div", "nv-bar");
     bar.style.cssText = "display:flex;align-items:center;justify-content:flex-end;flex:none;gap:6px";
+    const getW = (name) => (node.widgets || []).find((x) => x.name === name);
+    const setW = (name, v) => {
+        const w = getW(name);
+        if (!w) return;
+        w.value = v;
+        if (typeof w.callback === "function") { try { w.callback(v); } catch (e) { /* ок */ } }
+    };
+    bar.appendChild(makeHelpReset({
+        guide: "NeronAudioVideoCombine",
+        titleRu: "💾 Видео и звук (Video Combine)",
+        titleEn: "💾 Video & audio (Video Combine)",
+        helpRu: "<b>💾 Видео и звук</b><br>Собирает готовое видео из клипа и звука и сохраняет его в <b>output/Neron_Videos</b>."
+            + "<ul><li>Подключите <b>video</b> (ролик или монтаж из Поля) и <b>audio</b> (звук из Пульта или Поля).</li>"
+            + "<li><b>fps</b> — кадров в секунду для монтажа без готового fps.</li>"
+            + "<li><b>filename_prefix</b> — начало имени файла.</li>"
+            + "<li><b>format</b> — «mp4 как есть» просто копирует поток без перекодирования; «mp4 (h264)» перекодирует (если нужен точный fps или другой кодек).</li>"
+            + "<li><b>quality_crf</b> — качество: меньше = лучше (18 — хорошее).</li>"
+            + "<li>Нажмите <b>▶ Queue</b> в ComfyUI — результат появится прямо в ноде.</li></ul>",
+        helpEn: "<b>💾 Video & audio</b><br>Builds a finished video from a clip and a sound and saves it into <b>output/Neron_Videos</b>."
+            + "<ul><li>Wire <b>video</b> (a clip or an edit from the Field) and <b>audio</b> (sound from the Pult or Field).</li>"
+            + "<li><b>fps</b> — frames per second for an edit without a ready fps.</li>"
+            + "<li><b>filename_prefix</b> — the start of the file name.</li>"
+            + "<li><b>format</b> — \"mp4 as is\" copies the stream without re-encoding; \"mp4 (h264)\" re-encodes (for an exact fps or another codec).</li>"
+            + "<li><b>quality_crf</b> — quality: lower = better (18 is good).</li>"
+            + "<li>Press <b>▶ Queue</b> in ComfyUI — the result appears right in the node.</li></ul>",
+        resetTitleRu: "Сброс: имя Neron_Video, mp4 как есть, CRF 18, 24 fps",
+        resetTitleEn: "Reset: name Neron_Video, mp4 as is, CRF 18, 24 fps",
+        onReset: () => {
+            setW("filename_prefix", "Neron_Video");
+            const fmt = getW("format");
+            if (fmt && Array.isArray(fmt.options && fmt.options.values) && fmt.options.values.length) fmt.value = fmt.options.values[0];
+            else setW("format", "mp4 (как есть, без перекодирования)");
+            setW("quality_crf", 18);
+            setW("fps", 24);
+            info.textContent = T("Настройки сброшены: Neron_Video · mp4 как есть · CRF 18 · 24 fps", "Settings reset: Neron_Video · mp4 as is · CRF 18 · 24 fps");
+            info.title = info.textContent;
+            if (typeof node.setDirtyCanvas === "function") node.setDirtyCanvas(true, true);
+        },
+    }));
     bar.appendChild(langSwitcher());
     root.appendChild(bar);
     root.appendChild(box);
@@ -54,7 +94,7 @@ function setupVideoCombine(node) {
     // стрелки и пробел внутри плеера не должны управлять схемой
     root.addEventListener("keydown", (e) => e.stopPropagation());
 
-    const dom = node.addDOMWidget("neron_video_player", "neron_video_player", root, {
+    const dom = addStudioWidget(node, "neron_video_player", "neron_video_player", root, {
         serialize: false,
         hideOnZoom: false,
     });
@@ -62,6 +102,17 @@ function setupVideoCombine(node) {
     makeUserSized(node, dom, root, { minH: 140, autoH: () => PANEL_H });
 
     node.neronShowVideo = (f) => {
+        if (!f) {
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+            video.style.display = "none";
+            hint.style.display = "block";
+            hint.textContent = T("Звук готов. Для клипа добавьте видео на Пульт или Поле.",
+                "Audio is ready. Add video to the mixer or Field to make a clip.");
+            info.textContent = "";
+            return;
+        }
         const q = `/view?filename=${encodeURIComponent(f.filename)}&subfolder=${encodeURIComponent(f.subfolder || "")}&type=${encodeURIComponent(f.type || "output")}&t=${Date.now()}`;
         video.src = typeof api.apiURL === "function" ? api.apiURL(q) : q;
         video.style.display = "block";
@@ -78,9 +129,10 @@ function setupVideoCombine(node) {
 }
 
 app.registerExtension({
-    name: "NeronAudio.VideoCombineUI",
+    // своё имя: в других пакетах может лежать старая копия с прежним именем NeronAudio.VideoCombineUI / own name: other packs may ship an old copy
+    name: "NeronAudioStudio.VideoCombineUI",
     async beforeRegisterNodeDef(nodeType, nodeData) {
-        if (nodeData.name !== "NeronVideoCombine") return;
+        if (nodeData.name !== "NeronAudioVideoCombine") return;
 
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
@@ -93,7 +145,7 @@ app.registerExtension({
         nodeType.prototype.onExecuted = function (message) {
             const r = onExecuted ? onExecuted.apply(this, arguments) : undefined;
             const list = message && message.neron_video;
-            if (Array.isArray(list) && list.length && this.neronShowVideo) this.neronShowVideo(list[0]);
+            if (Array.isArray(list) && this.neronShowVideo) this.neronShowVideo(list[0]);
             return r;
         };
 

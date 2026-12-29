@@ -32,11 +32,11 @@ def _kind(value):
     return value if value in KINDS else None
 
 
-@routes.get("/neron/project_list")
+@routes.get("/neron_audio/project_list")
 async def neron_project_list(request):
     kind = _kind(request.query.get("kind"))
     if kind is None:
-        return web.json_response({"ok": False, "error": "Неизвестный тип проекта"}, status=400)
+        return web.json_response({"ok": False, "error": "Неизвестный тип проекта / Unknown project type"}, status=400)
     folder = _project_dir(kind)
     items = []
     try:
@@ -51,14 +51,14 @@ async def neron_project_list(request):
     return web.json_response({"ok": True, "dir": folder, "names": [n for _, n in items]})
 
 
-@routes.post("/neron/project_save")
+@routes.post("/neron_audio/project_save")
 async def neron_project_save(request):
     try:
         body = await request.json()
         kind = _kind(body.get("kind"))
         name = _clean_name(body.get("name"))
         if kind is None or name is None:
-            return web.json_response({"ok": False, "error": "Недопустимое название"}, status=400)
+            return web.json_response({"ok": False, "error": "Недопустимое название / Invalid project name"}, status=400)
         folder = _project_dir(kind)
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, name + ".json")
@@ -72,16 +72,16 @@ async def neron_project_save(request):
         return web.json_response({"ok": False, "error": str(e)}, status=500)
 
 
-@routes.get("/neron/project_load")
+@routes.get("/neron_audio/project_load")
 async def neron_project_load(request):
     try:
         kind = _kind(request.query.get("kind"))
         name = _clean_name(request.query.get("name"))
         if kind is None or name is None:
-            return web.json_response({"ok": False, "error": "Недопустимое название"}, status=400)
+            return web.json_response({"ok": False, "error": "Недопустимое название / Invalid project name"}, status=400)
         path = os.path.join(_project_dir(kind), name + ".json")
         if not os.path.isfile(path):
-            return web.json_response({"ok": False, "error": "Проект не найден: " + name}, status=404)
+            return web.json_response({"ok": False, "error": "Проект не найден / Project not found: " + name}, status=404)
         with open(path, "r", encoding="utf-8") as f:
             payload = json.load(f)
         return web.json_response({"ok": True, "name": name, "data": payload.get("data")})
@@ -89,14 +89,14 @@ async def neron_project_load(request):
         return web.json_response({"ok": False, "error": str(e)}, status=500)
 
 
-@routes.post("/neron/project_delete")
+@routes.post("/neron_audio/project_delete")
 async def neron_project_delete(request):
     try:
         body = await request.json()
         kind = _kind(body.get("kind"))
         name = _clean_name(body.get("name"))
         if kind is None or name is None:
-            return web.json_response({"ok": False, "error": "Недопустимое название"}, status=400)
+            return web.json_response({"ok": False, "error": "Недопустимое название / Invalid project name"}, status=400)
         path = os.path.join(_project_dir(kind), name + ".json")
         if os.path.isfile(path):
             os.remove(path)

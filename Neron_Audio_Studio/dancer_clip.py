@@ -48,7 +48,7 @@ def _probe(path):
         return None
 
 
-@routes.get("/neron/list_dancers")
+@routes.get("/neron_audio/list_dancers")
 async def neron_list_dancers(request):
     items = []
     base = _folder()
@@ -64,19 +64,19 @@ async def neron_list_dancers(request):
                               "rules": {"mb": MAX_BYTES // (1024 * 1024), "sec": MAX_SEC, "side": MAX_SIDE}})
 
 
-@routes.post("/neron/upload_dancer")
+@routes.post("/neron_audio/upload_dancer")
 async def neron_upload_dancer(request):
     path = None
     try:
         reader = await request.multipart()
         field = await reader.next()
         if field is None or field.name != "file":
-            return web.json_response({"ok": False, "error": "файл не получен"}, status=400)
+            return web.json_response({"ok": False, "error": "файл не получен / No file received"}, status=400)
         raw_name = os.path.basename(str(field.filename or "dance.webm").replace("\\", "/"))
         stem, ext = os.path.splitext(raw_name)
         ext = ext.lower()
         if ext not in CLIP_EXTS:
-            return web.json_response({"ok": False, "error": "нужен ролик: " + ", ".join(CLIP_EXTS)}, status=400)
+            return web.json_response({"ok": False, "error": "нужен ролик / Choose a video file: " + ", ".join(CLIP_EXTS)}, status=400)
         stem = re.sub(r"[^\w\-. ]", "_", stem).strip(" .") or "dance"
         folder = _folder()
         name = stem + ext
@@ -95,7 +95,7 @@ async def neron_upload_dancer(request):
                 if size > MAX_BYTES:
                     f.close()
                     os.remove(path)
-                    return web.json_response({"ok": False, "error": f"файл больше {MAX_BYTES // (1024 * 1024)} МБ: уменьшите разрешение или длину"}, status=400)
+                    return web.json_response({"ok": False, "error": f"файл больше {MAX_BYTES // (1024 * 1024)} МБ: уменьшите разрешение или длину / File exceeds {MAX_BYTES // (1024 * 1024)} MB. Reduce resolution or duration"}, status=400)
                 f.write(chunk)
         info = _probe(path)
         warn = ""
@@ -103,10 +103,10 @@ async def neron_upload_dancer(request):
             dur, w, h = info
             if dur and dur > MAX_SEC + 0.5:
                 os.remove(path)
-                return web.json_response({"ok": False, "error": f"ролик длиннее {MAX_SEC:.0f} секунд ({dur:.1f} с): обрежьте"}, status=400)
+                return web.json_response({"ok": False, "error": f"ролик длиннее {MAX_SEC:.0f} секунд ({dur:.1f} с): обрежьте / Trim this {dur:.1f} s clip to {MAX_SEC:.0f} s or less"}, status=400)
             if max(w, h) > MAX_SIDE:
                 os.remove(path)
-                return web.json_response({"ok": False, "error": f"картинка {w}x{h}: больше {MAX_SIDE} пикселей по большей стороне, уменьшите"}, status=400)
+                return web.json_response({"ok": False, "error": f"картинка {w}x{h}: больше {MAX_SIDE} пикселей по большей стороне, уменьшите / Resize the {w}x{h} clip to at most {MAX_SIDE} pixels on its longest side"}, status=400)
         else:
             warn = "не удалось проверить длину и размер картинки"
         return web.json_response({"ok": True, "name": name, "subfolder": DANCER_SUBDIR, "type": "input", "warn": warn})

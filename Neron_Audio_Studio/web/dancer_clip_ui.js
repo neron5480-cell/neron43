@@ -1,6 +1,7 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { T, LANG, langSwitcher, relocalize, makeHelpReset } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Dancer (видео)
@@ -169,7 +170,7 @@ function injectStyles() {
     s.textContent = `
 .nc-root{box-sizing:border-box;width:100%;height:${PANEL_H}px;padding:8px 10px;background:var(--nt-panel,#1b1d23);border-radius:8px;
   font-family:"Segoe UI",Arial,sans-serif;color:var(--nt-text,#cfd2d8);user-select:none;display:flex;flex-direction:column;gap:7px;overflow:hidden}
-.nc-row{display:flex;align-items:center;gap:6px;flex:none;min-width:0}
+.nc-row{display:flex;align-items:center;gap:6px;flex:none;min-width:0;flex-wrap:wrap}
 .nc-lbl{font-size:10px;font-weight:700;color:var(--nt-muted,#8b90a0);letter-spacing:.5px;flex:none}
 .nc-sel{flex:1;min-width:80px;height:24px;box-sizing:border-box;background:var(--nt-input,#23252b);color:var(--nt-text,#cfd2d8);border:1px solid var(--nt-line,#33363e);
   border-radius:4px;font-size:11px;outline:none;padding:0 2px}
@@ -189,8 +190,8 @@ function injectStyles() {
 .nc-status{font-size:10px;color:var(--nt-muted,#8b90a0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .nc-status.err{color:#ff8a80}
 .nc-ovl{flex:none;display:flex;flex-direction:column;gap:6px;order:-1}
-.nc-params{display:none;flex-direction:column;gap:5px}
-.nc-prow{display:flex;align-items:center;gap:8px;min-width:0}
+.nc-params{display:flex;flex-direction:column;gap:5px}
+.nc-prow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .nc-prow label{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:#aeb3c2;white-space:nowrap}
 .nc-prow input[type=range]{width:70px;accent-color:#6f8cff}
 .nc-prow input[type=number]{width:46px;height:20px;background:var(--nt-input,#23252b);color:var(--nt-text,#cfd2d8);border:1px solid var(--nt-line,#33363e);border-radius:4px;font-size:11px}
@@ -201,7 +202,6 @@ function injectStyles() {
 .nc-clean .nc-ovl{position:absolute;left:0;right:0;top:0;z-index:2;padding:10px 10px 22px;order:0;
   background:linear-gradient(rgba(10,12,18,.94) 0%,rgba(10,12,18,.88) 70%,rgba(10,12,18,0) 100%);
   opacity:0;pointer-events:none;transition:opacity .2s}
-.nc-clean .nc-params{display:flex}
 .nc-clean .nc-status{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:16px 42px 8px 10px;
   background:linear-gradient(rgba(10,12,18,0),rgba(10,12,18,.9));opacity:0;pointer-events:none;transition:opacity .2s}
 .nc-clean.nc-show .nc-ovl,.nc-clean.nc-show .nc-status{opacity:1}
@@ -209,6 +209,11 @@ function injectStyles() {
 .nc-clean .nc-gear{display:block}
 .nc-clean.nc-show .nc-gear{opacity:.0}
 .nc-clean:hover .nc-gear,.nc-clean.nc-pin .nc-gear{opacity:.85}
+.nas-panel:has(> .nc-root){position:relative}
+.nas-panel>.nc-root{flex:1;min-height:0}
+.nas-panel>.nc-clean+.nas-footer{position:absolute;bottom:0;left:0;right:0;z-index:3;opacity:0;pointer-events:none;transition:opacity .2s}
+.nas-panel>.nc-clean.nc-show+.nas-footer,.nas-panel>.nc-clean+.nas-footer:focus-visible,.nas-panel>.nc-clean+.nas-footer:hover{opacity:1;pointer-events:auto}
+.nc-clean .nc-status,.nc-clean .nc-gear{bottom:${FOOTER_H + 5}px}
 `;
     document.head.appendChild(s);
 }
@@ -258,7 +263,32 @@ function setupClip(node) {
     fileInput.type = "file";
     fileInput.accept = "video/*,.webm,.mp4,.m4v,.mov,.gif";
     fileInput.style.display = "none";
-    [sel, langSwitcher(), refreshBtn, uploadBtn, fileInput].forEach((x) => r1.appendChild(x));
+    [sel, langSwitcher(), refreshBtn, uploadBtn].forEach((x) => r1.appendChild(x));
+    r1.appendChild(makeHelpReset({
+        guide: "NeronDancerClip",
+        titleRu: "Танцовщица по вашему видео",
+        titleEn: "Dancer from your video clip",
+        helpRu:
+            "<b>Что делает:</b> берёт ваш ролик с танцем и подгоняет его скорость и фазу под музыку, которая играет на столе: шаги попадают в такт. Музыка молчит — ролик плавно замирает.<br>"
+            + "<ul><li><b>РОЛИК</b> — выберите ролик из списка или нажмите <b>ЗАГРУЗИТЬ</b> (папка input/Neron_Dancers; до 40 МБ, до 20 с, до 1280 px).</li>"
+            + "<li><b>УДАРОВ В КРУГЕ</b> — сколько ударов музыки укладывается в один круг ролика.</li>"
+            + "<li><b>СДВИГ</b> — подвинуть танец, чтобы акцент движения попал точно на удар.</li>"
+            + "<li><b>ВЫРЕЗАТЬ ФОН</b> — убрать однотонный фон ролика (зелёный экран и т. п.). <b>ФОН / ЦВЕТ</b> — поставить свой фон: полосы, сетку или лучи; тогда фон вырезается сам.</li>"
+            + "<li><b>ЧИСТЫЙ ЭКРАН</b> — настройки появляются при наведении мыши (⚙ закрепляет их). Заголовок остаётся видимым.</li></ul>"
+            + "Ролик сам ничего не считает и в очередь ComfyUI не встаёт. Он слушает звук нод студии, поэтому включите ▶ в Песне, Миксере или Пульте.",
+        helpEn:
+            "<b>What it does:</b> takes your dance clip and adjusts its speed and phase to the music playing on the canvas, so the steps land on the beat. When the music is silent the clip gently freezes.<br>"
+            + "<ul><li><b>CLIP</b> — pick a clip from the list or press <b>UPLOAD</b> (input/Neron_Dancers folder; up to 40 MB, 20 s, 1280 px).</li>"
+            + "<li><b>BEATS PER LOOP</b> — how many music beats fit into one loop of the clip.</li>"
+            + "<li><b>SHIFT</b> — move the dance so the accent of the move lands exactly on the beat.</li>"
+            + "<li><b>REMOVE BACKGROUND</b> — cut out a plain background (green screen etc.). <b>BACKGROUND / COLOR</b> — put your own backdrop: stripes, grid or rays; the plain background is then cut out automatically.</li>"
+            + "<li><b>CLEAN SCREEN</b> — hover to show settings (⚙ pins them). The title stays visible.</li></ul>"
+            + "The clip computes nothing and never joins the ComfyUI queue. It listens to the studio nodes' sound, so press ▶ in the Song, Mixer or Pult.",
+        resetTitleRu: "Сброс: убрать ролик, 8 ударов в круге, сдвиг 0, вырезание фона выключено, фон «полосы», цвет «сиреневая»",
+        resetTitleEn: "Reset: remove the clip, 8 beats per loop, shift 0, background removal off, background stripes, colour lilac",
+        onReset: () => resetDefaults(),
+    }));
+    r1.appendChild(fileInput);
     const ovl = el("div", "nc-ovl");
     ovl.appendChild(r1);
     const params = el("div", "nc-params");
@@ -311,7 +341,7 @@ function setupClip(node) {
 
     async function refreshList() {
         try {
-            const res = await api.fetchApi(`/neron/list_dancers?t=${Date.now()}`);
+            const res = await api.fetchApi(`/neron_audio/list_dancers?t=${Date.now()}`);
             const d = await res.json();
             st.files = d.ok && Array.isArray(d.files) ? d.files : [];
             if (d.rules) { st.rules = d.rules; }
@@ -519,7 +549,7 @@ function setupClip(node) {
         try {
             const fd = new FormData();
             fd.append("file", file, file.name);
-            const res = await api.fetchApi("/neron/upload_dancer", { method: "POST", body: fd });
+            const res = await api.fetchApi("/neron_audio/upload_dancer", { method: "POST", body: fd });
             const d = await res.json();
             if (!d.ok) { setStatus(T("Не подошло: ", "Rejected: ") + d.error, true); return; }
             await refreshList();
@@ -592,14 +622,29 @@ function setupClip(node) {
     const cleanLbl = el("label");
     const cleanCb = document.createElement("input"); cleanCb.type = "checkbox";
     cleanLbl.appendChild(cleanCb);
-    cleanLbl.appendChild(document.createTextNode(T("ЧИСТЫЙ ЭКРАН (прятать рамку и заголовок ноды)", "CLEAN SCREEN (hide the node frame and title)")));
+    cleanLbl.appendChild(document.createTextNode(T("ЧИСТЫЙ ЭКРАН (настройки при наведении)", "CLEAN SCREEN (hover for settings)")));
     pr4.appendChild(cleanLbl);
     const syncCtl = () => ctl.forEach((f) => f());
+
+    // Сброс к значениям по умолчанию / Reset to defaults
+    function resetDefaults() {
+        setW(clipW, "");
+        setW(beatsW, 8);
+        setW(shiftW, 0);
+        setW(bgW, false);
+        setW(tolW, 30);
+        setW(bgModeW, "полосы");
+        setW(bgColW, "сиреневая");
+        fillSelect();
+        loadClip();
+        syncCtl();
+        setStatus(T("Сброс: ролик убран, 8 ударов в круге, сдвиг 0, фон «полосы», сиреневая",
+            "Reset: clip removed, 8 beats per loop, shift 0, background stripes, lilac"), false);
+    }
 
     // ---------- режим "чистый экран" ----------
 
     const widgetsToHide = [beatsW, shiftW, bgW, tolW, bgModeW, bgColW].filter(Boolean);
-    const LG = () => (typeof window !== "undefined" ? window.LiteGraph : null);
     const getClean = () => !(node.properties && node.properties.neron_clean === false);
     let panelH = PANEL_H;
 
@@ -607,20 +652,7 @@ function setupClip(node) {
         if (!w.__nc) w.__nc = { type: w.type, cs: w.computeSize, hidden: w.hidden };
         w.type = "hidden"; w.hidden = true; w.computeSize = () => [0, -4];
     }
-    function showW(w) {
-        if (!w.__nc) return;
-        w.type = w.__nc.type; w.hidden = w.__nc.hidden;
-        if (w.__nc.cs) w.computeSize = w.__nc.cs; else delete w.computeSize;
-        delete w.__nc;
-    }
 
-    // режим заголовка: в разных версиях ComfyUI свойство бывает только для чтения,
-    // поэтому пробуем несколько способов и ничему не даём бросить ошибку
-    function setTitleMode(v) {
-        if (v === undefined) return;
-        try { Object.defineProperty(node, "title_mode", { get: () => v, configurable: true }); } catch (e) { /* ок */ }
-        try { if (node.constructor) node.constructor.title_mode = v; } catch (e) { /* ок */ }
-    }
     function trySet(obj, key, val) { try { obj[key] = val; } catch (e) { /* ок */ } }
 
     function applyChrome(resize) {
@@ -630,34 +662,41 @@ function setupClip(node) {
         const clean = getClean();
         cleanCb.checked = clean;
         root.classList.toggle("nc-clean", clean);
-        const L = LG();
+        // Only the overlay changes. Restoring native fields would hide the
+        // switch itself and grow the node on every change of display mode.
+        widgetsToHide.forEach(hideW);
+        const L = window.LiteGraph;
+        if (L) Object.defineProperty(node, "title_mode", { configurable:true,
+            get: () => getClean() && !node.flags?.collapsed && !node.is_selected ? L.NO_TITLE : L.NORMAL_TITLE });
+        if (node.drawBadges && !node.__ncDrawBadges) {
+            node.__ncDrawBadges = node.drawBadges;
+            node.drawBadges = function (...args) {
+                if (!getClean() || this.flags?.collapsed || this.is_selected) return this.__ncDrawBadges(...args);
+            };
+        }
         if (clean) {
-            widgetsToHide.forEach(hideW);
             if (!node.__ncSaved) node.__ncSaved = { bg: node.bgcolor, color: node.color };
             trySet(node, "bgcolor", "#15171d"); trySet(node, "color", "#15171d");
-            if (L) setTitleMode(L.NO_TITLE);
             panelH = PANEL_H;
         } else {
-            widgetsToHide.forEach(showW);
             if (node.__ncSaved) { trySet(node, "bgcolor", node.__ncSaved.bg); trySet(node, "color", node.__ncSaved.color); node.__ncSaved = null; }
-            if (L) setTitleMode(L.NORMAL_TITLE);
             panelH = PANEL_H;
         }
-        root.style.height = panelH + "px";
+        root.style.height = (panelH + (clean ? FOOTER_H : 0)) + "px";
         const curH = node.size ? node.size[1] : 0, curW = node.size ? node.size[0] : 340;
-        if (clean) {
-            // старая сохранённая высота оставляет пустую полосу под картинкой: подрезаем
-            if (resize || curH > panelH + 40 || curH < panelH + 10) node.setSize([Math.max(curW, 340), panelH + 24]);
-        } else if (resize) {
-            const wanted = node.computeSize ? node.computeSize() : [340, 200];
-            node.setSize([Math.max(wanted[0], 340), Math.max(wanted[1], panelH + 190)]);
+        const height = FOOTER_H + panelH + 6;
+        if (resize && !node.flags?.collapsed && (curH < height || curH === height + 32 || curH === FOOTER_H + panelH + 190)) {
+            node.setSize([Math.max(curW, 340), height]);
         }
         if (typeof node.setDirtyCanvas === "function") node.setDirtyCanvas(true, true);
     }
     cleanCb.addEventListener("change", () => {
         node.properties = node.properties || {};
         node.properties.neron_clean = cleanCb.checked;
-        applyChrome(true);
+        pinned = false;
+        root.classList.remove("nc-pin");
+        applyChrome(false);
+        node.graph?.change?.();
     });
 
     // показ настроек при наведении
@@ -668,11 +707,8 @@ function setupClip(node) {
     }
     function hideOvlLater() {
         clearTimeout(hideTimer);
-        hideTimer = setTimeout(() => { if (!pinned && !root.matches(":focus-within")) root.classList.remove("nc-show"); }, 350);
+        hideTimer = setTimeout(() => { if (!pinned) root.classList.remove("nc-show"); }, 350);
     }
-    root.addEventListener("pointerenter", showOvl);
-    root.addEventListener("pointermove", showOvl);
-    root.addEventListener("pointerleave", hideOvlLater);
     gear.addEventListener("click", (e) => {
         e.stopPropagation();
         pinned = !pinned;
@@ -680,7 +716,7 @@ function setupClip(node) {
         if (pinned) showOvl(); else hideOvlLater();
     });
 
-    // перетаскивание ноды за картинку (заголовка в чистом режиме нет)
+    // Перетаскивание ноды за картинку
     let drag = null;
     stage.addEventListener("pointerdown", (e) => {
         if (!getClean() || e.button !== 0) return;
@@ -708,21 +744,26 @@ function setupClip(node) {
     stage.addEventListener("pointerup", endDrag);
     stage.addEventListener("pointercancel", endDrag);
 
-    const domWidget = node.addDOMWidget("neron_dancer_clip", "neron_dancer_clip", root, {
+    const domWidget = addStudioWidget(node, "neron_dancer_clip", "neron_dancer_clip", root, {
         serialize: false,
         hideOnZoom: false,
-        getMinHeight: () => panelH,
-        getMaxHeight: () => panelH,
+        getMinHeight: () => FOOTER_H + panelH,
+        getMaxHeight: () => FOOTER_H + panelH,
     });
-    domWidget.computeSize = (width) => [width, panelH];
+    domWidget.computeSize = (width) => [width, FOOTER_H + panelH];
+    const shell = root.parentElement;
+    shell.addEventListener("pointerenter", showOvl);
+    shell.addEventListener("pointerleave", hideOvlLater);
+    shell.addEventListener("focusin", e => { if (e.target.matches(":focus-visible")) showOvl(); });
+    shell.addEventListener("focusout", e => { if (!shell.contains(e.relatedTarget) && !shell.matches(":hover")) hideOvlLater(); });
 
     node.properties = node.properties || {};
     applyChrome(true);
     syncCtl();
 
     st.raf = requestAnimationFrame(frame);
-    node.neronClipReload = () => { st.loadedKey = ""; fillSelect(); loadClip(); applyChrome(false); syncCtl(); };
-    node.neronClipDispose = () => { if (st.raf) cancelAnimationFrame(st.raf); st.raf = null; video.pause(); video.removeAttribute("src"); };
+    node.neronClipReload = () => { st.loadedKey = ""; fillSelect(); loadClip(); applyChrome(true); syncCtl(); };
+    node.neronClipDispose = () => { clearTimeout(hideTimer); if (st.raf) cancelAnimationFrame(st.raf); st.raf = null; video.pause(); video.removeAttribute("src"); };
     node.neronClipState = st;
 
     refreshList();

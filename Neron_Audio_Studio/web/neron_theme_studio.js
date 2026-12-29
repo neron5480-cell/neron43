@@ -1,3 +1,4 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import {
@@ -5,6 +6,8 @@ import {
     themeFromPalette, fixReadable, encodeCode, decodeAny, themeFile, toComfyPalette, isLight, hexOk, WIRE_TYPES, WIRE_MODES, wireColor,
 } from "./nts_core.js";
 import { registerType, setCurrent, setPreview, getApplied, engineState, themeVarsForNode } from "./nts_engine.js";
+import { quickStart } from "./studio_help.js";
+import { makeHelpReset } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Theme 🎨 — нода / the node
@@ -108,32 +111,40 @@ function makeUserSized(node, domWidget, root, opts) {
         return h > 0 ? Math.max(minH, h) : opts.autoH();
     };
     const o = domWidget.options || (domWidget.options = {});
-    o.getMinHeight = () => (manual() ? minH : curH());
-    o.getHeight = () => curH();
-    o.getMaxHeight = () => curH();
-    domWidget.computeSize = (width) => [width, manual() && app.canvas?.resizing_node === node ? minH : curH()];
-    let fitting = false, tries = 0;
-    const apply = () => { root.style.height = curH() + "px"; };
+    const extra = FOOTER_H + 16; // LiteGraph subtracts the DOM widget's vertical insets.
+    o.getMinHeight = () => extra + (manual() ? minH : curH());
+    o.getHeight = () => extra + curH();
+    o.getMaxHeight = o.getHeight;
+    domWidget.computeSize = (width) => [width, extra + (manual() && app.canvas?.resizing_node === node ? minH : curH())];
+    let fitting = false, disposed = false, frame = 0;
+    const padding = 30; // ComfyUI DOM widget margins and bottom spacing
+    const apply = () => { if (!disposed) root.style.height = curH() + "px"; };
+    const schedule = () => {
+        if (!disposed && !frame) frame = requestAnimationFrame(() => { frame = 0; fit(); });
+    };
     const fit = () => {
+        if (disposed || fitting || node.flags?.collapsed || !root.isConnected || !root.offsetWidth) return;
         apply();
-        const top = domWidget.last_y;
-        if (top == null && tries++ < 30) { setTimeout(fit, 100); return; }
-        if (fitting || top == null || !node.size) return;
-        tries = 0;
-        const need = Math.round(top + curH() + 14);
-        if (manual() ? node.size[1] < need : Math.abs(node.size[1] - need) > 2) { fitting = true; node.setSize([node.size[0], need]); fitting = false; }
+        const top = domWidget.last_y ?? domWidget.y ?? 26;
+        if (!node.size || app.canvas?.resizing_node === node) return;
+        const need = Math.round(top + FOOTER_H + curH() + padding);
+        if (Math.abs(node.size[1] - need) > 1) {
+            fitting = true;
+            try { node.setSize([node.size[0], need]); } finally { fitting = false; }
+        }
         node.setDirtyCanvas && node.setDirtyCanvas(true, true);
     };
     const onResize0 = node.onResize;
     node.onResize = function () {
         const r = onResize0 ? onResize0.apply(this, arguments) : undefined;
-        if (!fitting && app.canvas?.resizing_node === node) {
+        if (disposed || fitting) return r;
+        if (app.canvas?.resizing_node === node) {
             node.properties.nts_manual_size = true;
-            const top = domWidget.last_y;
-            if (top != null) node.properties.nts_panel_h = Math.max(minH, Math.round(node.size[1] - top - 14));
-            requestAnimationFrame(apply);
-        } else if (!fitting && !manual()) requestAnimationFrame(fit);
-        else requestAnimationFrame(apply);
+            const top = domWidget.last_y ?? domWidget.y ?? 26;
+            node.properties.nts_panel_h = Math.max(minH, Math.round((arguments[0]?.[1] ?? node.size[1]) - top - FOOTER_H - padding));
+            apply();
+        }
+        schedule();
         return r;
     };
     const menu0 = node.getExtraMenuOptions;
@@ -144,8 +155,16 @@ function makeUserSized(node, domWidget, root, opts) {
     };
     root.style.overflow = "auto";
     apply();
-    setTimeout(fit, 60);
-    return { fit, apply };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(root.querySelector(".nts-wrap"));
+    schedule();
+    return { fit, apply, dispose() {
+        disposed = true;
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+        node.onResize = onResize0;
+        node.getExtraMenuOptions = menu0;
+    }};
 }
 
 // ---------------------------------------------------------------------------
@@ -214,7 +233,7 @@ function previewBox(t) {
 const MINE = { list: [], loaded: false, listeners: new Set() };
 async function loadMine() {
     try {
-        const r = await api.fetchApi("/neron/theme/list?t=" + Date.now());
+        const r = await api.fetchApi("/neron_audio/theme/list?t=" + Date.now());
         const d = await r.json();
         MINE.list = d.ok ? (d.themes || []).map((t) => { const n = normalizeTheme(t); n.id = t.id; return n; }) : [];
         MINE.dir = d.dir || "";
@@ -224,14 +243,14 @@ async function loadMine() {
 }
 async function saveMine(t, id) {
     const body = JSON.stringify({ theme: { ...t, id: undefined }, id });
-    const r = await api.fetchApi("/neron/theme/save", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    const r = await api.fetchApi("/neron_audio/theme/save", { method: "POST", headers: { "Content-Type": "application/json" }, body });
     const d = await r.json();
     if (!d.ok) throw new Error(d.error || "HTTP " + r.status);
     await loadMine();
     return d;
 }
 async function deleteMine(id) {
-    const r = await api.fetchApi("/neron/theme/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    const r = await api.fetchApi("/neron_audio/theme/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
     const d = await r.json();
     if (!d.ok) throw new Error(d.error || "HTTP " + r.status);
     await loadMine();
@@ -332,7 +351,7 @@ function setupNode(node) {
     head.appendChild(sub);
     const xBtn = el("button", "nts-btn", "⚙ " + T("ДЛЯ СПЕЦОВ", "EXPERT"));
     xBtn.title = T("Все настройки темы: каждый цвет, роли нод, свечение, живость", "Every theme setting: each color, node roles, glow, life");
-    const helpBtn = el("button", "nts-btn", "📖");
+    const helpBtn = el("button", "nts-btn", T("Справка", "Help"));
     helpBtn.title = T("Помощь", "Help");
     const langSeg = el("div", "nts-seg");
     for (const [code, label, tip] of [["ru", "RU", "Русский"], ["en", "EN", "English"]]) {
@@ -342,7 +361,20 @@ function setupNode(node) {
         langSeg.appendChild(lb);
     }
     head.appendChild(langSeg); head.appendChild(xBtn); head.appendChild(helpBtn);
+    head.appendChild(makeHelpReset({
+        resetTitleRu: "Сброс темы: фирменная «Neron Brown», вкладка УСТАНОВИТЬ",
+        resetTitleEn: "Reset the theme: signature \"Neron Brown\", INSTALL tab",
+        onReset: () => resetDefaults(),
+    }));
     wrap.appendChild(head);
+
+    // Сброс темы к значению по умолчанию / Reset the theme to defaults
+    function resetDefaults() {
+        S.tab = "install"; S.lastImg = null; S.sel = null; S.pick = null; S.picKey = null;
+        const t = BUILTIN.find((b) => b.id === DEFAULT_ID) || null;
+        setTheme(t ? { ...t } : null, T("Сброс: тема «Neron Brown», вкладка УСТАНОВИТЬ", "Reset: \"Neron Brown\" theme, INSTALL tab"));
+        paintTabs();
+    }
 
     const help = el("div", "nts-help");
     const HELP_RU =
@@ -354,7 +386,7 @@ function setupNode(node) {
         + "<b>Живость</b>: огоньки по рамкам нод, искры по проводам, фон; нода, которая сейчас считается, светится, готовая — вспыхивает, ошибка — мигает красным. "
         + "<b>⚙ ДЛЯ СПЕЦОВ</b> — каждый цвет и каждая роль вручную. <b>💾 Сохранить в Мои</b> — тема появится на вкладке УСТАНОВИТЬ.<br>"
         + "<b>ПОДЕЛИТЬСЯ</b> — то, что стоит сейчас: <b>📋 Код</b> (строчка для чата), <b>💾 Файл</b>, <b>🎨 Для ComfyUI</b> (палитра для Настройки → Appearance → Color Palette, без нашей ноды, но без живости и ролей).<br>"
-        + "⚠️ <b>Братан, не гонись за анимацией.</b> Её рисует браузер. На больших столах ComfyUI и без неё бывает неповоротлив; если подлагивает — поставьте живость «Спокойно» или «Выкл».<br>";
+        + "Если интерфейс замедляется, выберите для «Живости» режим «Спокойно» или «Выкл».<br>";
         const HELP_EN = "While this node is on the canvas the <b>whole ComfyUI is themed</b>: window, canvas, nodes and wires. Delete the node — everything is back. "
         + "The theme is saved with the workflow. A color you set on a node by hand (right-click → Colors) always wins over the theme.<br>"
         + "<b>INSTALL</b> — hover a card to try it on, click to apply. \"Mine\" — your saved themes. Someone else's theme: paste its code or drop its .json file on this node.<br>"
@@ -363,8 +395,8 @@ function setupNode(node) {
         + "<b>Life</b>: lights on node frames, sparks on wires, background; the running node glows, a finished one flashes, an error blinks red. "
         + "<b>⚙ EXPERT</b> — every color and role by hand. <b>💾 Save to Mine</b> — it shows up under INSTALL.<br>"
         + "<b>SHARE</b> — whatever is on now: <b>📋 Code</b>, <b>💾 File</b>, <b>🎨 For ComfyUI</b> (a palette for Settings → Appearance → Color Palette; works without our node, but without life and roles).<br>"
-        + "⚠️ <b>Bro, don't chase the animation.</b> The browser draws it. On big canvases ComfyUI can feel heavy even without it; if it lags, set Life to Calm or Off.";
-    help.innerHTML = T(HELP_RU, HELP_EN);
+        + "If the interface slows down, set Life to Calm or Off.";
+    help.innerHTML = quickStart("NeronAudioTheme") + T(HELP_RU, HELP_EN);
     wrap.appendChild(help);
 
     const warn = el("div", "nts-warn");
@@ -855,7 +887,7 @@ function setupNode(node) {
     });
     fileBtn.addEventListener("click", () => {
         if (!needTheme()) return;
-        download(fname(S.theme.name) + ".neron-theme.json", themeFile(S.theme));
+        download(fname(S.theme.name) + ".neron-audio-theme.json", themeFile(S.theme));
         status(T("Файл темы скачан. Его можно бросить на ноду Neron Theme", "Theme file downloaded. It can be dropped on a Neron Theme node"));
     });
     palBtn.addEventListener("click", () => {
@@ -977,8 +1009,12 @@ function setupNode(node) {
         if (sizer) { sizer.fit(); sizer.apply(); }
         node.setDirtyCanvas && node.setDirtyCanvas(true, true);
     }
-    const dom = node.addDOMWidget("neron_theme", "neron_theme", root, { serialize: false, hideOnZoom: false });
-    sizer = makeUserSized(node, dom, root, { minH: 200, autoH: () => Math.max(260, wrap.offsetHeight + 22) });
+    const dom = addStudioWidget(node, "neron_theme", "neron_theme", root, { serialize: false, hideOnZoom: false });
+    let measured = 260;
+    sizer = makeUserSized(node, dom, root, { minH: 200, autoH: () => {
+        if (wrap.offsetHeight && !node.flags?.collapsed) measured = Math.max(260, wrap.offsetHeight + 22);
+        return measured;
+    } });
 
     node.properties = node.properties || {};
     paintCards(); paintTabs(); paintExpert(); paintAll();
@@ -997,7 +1033,7 @@ function setupNode(node) {
         paintCreate();
     };
     let dead = false;
-    node.__ntsDispose = () => { dead = true; MINE.listeners.delete(onMine); setPreview(null); };
+    node.__ntsDispose = () => { dead = true; sizer.dispose(); MINE.listeners.delete(onMine); setPreview(null); };
     const onChange0 = engineState.onChange;
     engineState.onChange = (t) => { if (onChange0) try { onChange0(t); } catch (e) { /* ок */ } if (!dead) paintLook(); };
 
@@ -1011,7 +1047,7 @@ function setupNode(node) {
             if (node.removeWidget) node.removeWidget(dom);
             else { const i = (node.widgets || []).indexOf(dom); if (i >= 0) node.widgets.splice(i, 1); }
         } catch (e) { /* ок */ }
-        try { root.remove(); } catch (e) { /* ок */ }
+        try { (dom.element || root).remove(); } catch (e) { /* ок */ }
         node.__ntsConfigured = true;
         setupNode(node);
         node.__ntsConfigured = was;
@@ -1029,8 +1065,8 @@ function setupNode(node) {
 //  Та же нода — панелью на полосе Neron Studio (кнопка «🎨»): все вкладки и «для спецов», без ноды на холсте.
 //  host — куда положить интерфейс; theme — тема процесса; onChange(theme) — человек выбрал/собрал тему.
 // ---------------------------------------------------------------------------
-const PANEL_PROPS = "neron-theme-panel-props";
-window.__neronThemePanel = (host, theme, onChange) => {
+const PANEL_PROPS = "neron-audio-theme-panel-props";
+window.__nasThemePanel = (host, theme, onChange) => {
     let props = {};
     try { props = JSON.parse(localStorage.getItem(PANEL_PROPS) || "{}") || {}; } catch (e) { props = {}; }
     const w = { name: "theme_json", type: "hidden", _v: JSON.stringify({ v: 1, theme: theme || null, tab: "install" }) };

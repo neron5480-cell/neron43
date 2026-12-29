@@ -23,6 +23,7 @@ import time
 import asyncio
 import numpy as np
 from ._deps import sf
+from .exports import write_wav
 import torch
 import folder_paths
 from aiohttp import web
@@ -122,16 +123,16 @@ def _raw_path(rec_id):
     return os.path.join(_temp_dir(), rec_id + ".raw")
 
 
-@routes.post("/neron/dj_rec_part")
+@routes.post("/neron_audio/dj_rec_part")
 async def neron_dj_rec_part(request):
     try:
         rec_id = request.query.get("id", "")
         part = int(request.query.get("part", "-1"))
         if not ID_RE.match(rec_id) or part < 0:
-            return web.json_response({"ok": False, "error": "bad id"}, status=400)
+            return web.json_response({"ok": False, "error": "Неверный идентификатор / Invalid ID"}, status=400)
         data = await request.read()
         if len(data) > MAX_CHUNK or len(data) % 4:
-            return web.json_response({"ok": False, "error": "bad chunk"}, status=400)
+            return web.json_response({"ok": False, "error": "Ошибка фрагмента записи / Invalid recording chunk"}, status=400)
         path = _raw_path(rec_id)
         if part > 0 and os.path.isfile(path) and os.path.getsize(path) + len(data) > MAX_REC_BYTES:
             return web.json_response({"ok": False, "error": "too long / слишком длинная запись"}, status=413)
@@ -160,13 +161,13 @@ def _finish_recording(rec_id, sr, name):
     return {"name": fname, "subfolder": REC_DIR, "type": "output", "seconds": round(seconds, 2)}
 
 
-@routes.post("/neron/dj_rec_done")
+@routes.post("/neron_audio/dj_rec_done")
 async def neron_dj_rec_done(request):
     try:
         data = await request.json()
         rec_id = str(data.get("id", ""))
         if not ID_RE.match(rec_id):
-            return web.json_response({"ok": False, "error": "bad id"}, status=400)
+            return web.json_response({"ok": False, "error": "Неверный идентификатор / Invalid ID"}, status=400)
         sr = int(_num(data.get("sr", 48000), 48000, 8000, 192000))
         loop = asyncio.get_running_loop()
         rec = await loop.run_in_executor(None, _finish_recording, rec_id, sr, data.get("name"))
@@ -268,10 +269,13 @@ class NeronDJPult:
                 empty = torch.zeros((1, 2, 0), dtype=torch.float32)
                 return {"ui": {"neron_dj": ui_decks},
                         "result": ({"waveform": empty, "sample_rate": SAMPLE_RATE}, "")}
-            out_dir = os.path.join(folder_paths.get_output_directory(), REC_DIR)
-            os.makedirs(out_dir, exist_ok=True)
-            path = os.path.join(out_dir, _clean_name(save_name, "neron_dj_set") + "_auto.wav")
-            sf.write(path, mix, SAMPLE_RATE, subtype="PCM_16")
+            # A single deck passes through unchanged; only a transition is a new mix.
+            path = ""
+            if a is not None and len(a) and b is not None and len(b):
+                out_dir = os.path.join(folder_paths.get_output_directory(), REC_DIR)
+                os.makedirs(out_dir, exist_ok=True)
+                path = os.path.join(out_dir, _clean_name(save_name, "neron_dj_set") + "_auto.wav")
+                write_wav(path, mix, SAMPLE_RATE)
 
         waveform = torch.from_numpy(np.ascontiguousarray(mix.T)).float().unsqueeze(0)
         return {"ui": {"neron_dj": ui_decks},

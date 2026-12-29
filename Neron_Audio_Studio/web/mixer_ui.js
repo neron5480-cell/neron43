@@ -1,6 +1,10 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
+import { continuation } from "./continue_mix.js";
+import { mixerClips, readClips } from "./mixer_clips.js";
+import { quickStart } from "./studio_help.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, createProjectBar, makeUserSized, peakOf, meterStep, drawMeter, ROOMS, ROOM_ORDER, roomName, roomImpulse, makeKnob, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { neronTap, createProjectBar, makeHelpReset, makeUserSized, peakOf, meterStep, drawMeter, ROOMS, ROOM_ORDER, roomName, roomImpulse, makeKnob, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Mixer
@@ -59,6 +63,10 @@ function injectStyles() {
 .nm-root{box-sizing:border-box;width:100%;padding:8px 10px;background:var(--nt-panel,#1b1d23);border-radius:8px;
   font-family:"Segoe UI",Arial,sans-serif;color:var(--nt-text,#cfd2d8);user-select:none;display:flex;flex-direction:column;gap:6px;overflow:hidden}
 .nm-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;flex:none;min-height:26px}
+.nm-root:not(.nas-expert) .nas-advanced,.nm-root:not(.nas-expert) .nm-fx,
+.nm-root:not(.nas-expert):not(.nas-has-video) .nm-vrow.nas-video{display:none!important}
+.nm-root:not(.nas-has-video) .nas-needs-video{display:none!important}
+.nm-root .nas-continuation{padding:6px;background:var(--nt-row,#242831);border-radius:6px}
 .nm-grp{display:flex;align-items:center;gap:5px}
 .nm-lbl{font-size:10px;font-weight:700;color:var(--nt-muted,#8b90a0);letter-spacing:.5px}
 .nm-btn{height:24px;padding:0 10px;border:none;border-radius:5px;color:#fff;font-size:11px;font-weight:700;cursor:pointer;
@@ -109,6 +117,14 @@ function injectStyles() {
 .nm-mini input{width:74px}
 .nm-wave{position:relative;flex:1;min-width:120px;height:36px;background:var(--nt-deep,#15171c);border-radius:4px;overflow:hidden}
 .nm-wave canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+.nm-root.nas-editing .nm-row :is(.nm-fx,.nas-advanced),.nm-root.nas-editing .nm-frame{display:none!important}
+.nm-root .nas-clip-bar{padding:5px;background:var(--nt-row,#242831);border-radius:5px}
+.nas-clip-bar button:disabled{opacity:.42;cursor:default}
+.nm-wave .nas-parts{position:absolute;inset:0;touch-action:none}
+.nas-part{position:absolute;top:0;bottom:0;box-sizing:border-box;cursor:grab;border:1px solid var(--c);background:#82a4ff18;min-width:3px}
+.nas-part.selected{border-color:#ffda68;background:#ffda6826;z-index:1}
+.nas-part i{position:absolute;top:0;bottom:0;width:6px;max-width:22%;background:#ffffff40;cursor:ew-resize}
+.nas-cut{position:absolute;top:0;bottom:0;width:2px;background:#ffda68;pointer-events:none;z-index:2}
 .nm-wave .nm-note{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;
   font-size:10px;color:var(--nt-muted,#8b90a0);text-align:center;padding:0 6px}
 .nm-ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.85;display:none;pointer-events:none}
@@ -134,11 +150,11 @@ function injectStyles() {
 
 // один звуковой движок на всю страницу (общий с «Полем»): меньше нагрузки
 function getCtx() {
-    if (!window.__neronAudioCtx) {
+    if (!window.__nasAudioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        window.__neronAudioCtx = new AC();
+        window.__nasAudioCtx = new AC();
     }
-    return window.__neronAudioCtx;
+    return window.__nasAudioCtx;
 }
 
 function toStereo(ctx, buf) {
@@ -272,7 +288,7 @@ function setupMixerUI(node) {
         return S.ch[slot];
     }
 
-    const fxOf = (st) => ({ low: st.low || 0, mid: st.mid || 0, high: st.high || 0, rev: st.rev || 0, room: st.room || "hall", off: st.off || 0 });
+    const fxOf = (st) => ({ low: st.low || 0, mid: st.mid || 0, high: st.high || 0, rev: st.rev || 0, room: st.room || "hall", off: st.off || 0, clips: st.clips });
     const fitActive = () => S.fit && videoDur > 0 && videoShown;
 
     function serialize() {
@@ -313,6 +329,7 @@ function setupMixerUI(node) {
                 if (typeof t.rev === "number") s.rev = clamp(t.rev, 0, 1);
                 if (ROOMS[t.room]) s.room = t.room;
                 if (typeof t.off === "number") s.off = Math.max(0, t.off);
+                if (t.slot !== VIDEO_SLOT) s.clips = readClips(t.clips);
             }
         }
     }
@@ -372,12 +389,12 @@ function setupMixerUI(node) {
         return w ? w.value : undefined;
     }
 
-    function describe(o) {
+    function describe(o, outputSlot) {
         const cls = o.comfyClass || o.type;
         const title = o.title || cls;
         const kit = String(widgetValue(o, "kit_name") || "default").trim() || "default";
         const bpm = clamp(Number(widgetValue(o, "bpm")) || 90, 40, 300);
-        if (cls === "NeronDrumMachine") {
+        if (cls === "NeronDrumMachine" || (cls === "NeronMusic" && outputSlot === 3)) {
             return { originId: o.id, node: o, kind: "drum", label: "DRUM MACHINE", sub: title, spec: { type: "drum", kit_name: kit, bpm, json: String(widgetValue(o, "pattern_json") || "{}") } };
         }
         if (cls === "NeronPianoRoll") {
@@ -403,6 +420,30 @@ function setupMixerUI(node) {
             const spec = { type: "studio", json: st.json, sources: st.sources };
             if (upHasBpm) spec.bpm = clamp(Number(widgetValue(up, "bpm")) || 90, 40, 300);
             return { originId: o.id, node: upHasBpm ? up : o, kind: "studio", label: "🎛 " + T("СТУДИЯ", "STUDIO"), sub: title, spec: st.sources.length ? spec : null };
+        }
+        if (cls === "NeronSongGenerator") {
+            let song;
+            try { song = JSON.parse(widgetValue(o, "song_json") || "{}"); } catch { song = null; }
+            const f = song?.last_file;
+            const spec = f?.name ? { type: "file", name: f.name, subfolder: f.subfolder || "",
+                kind: f.type || "output", start: 0, end: 0 } : null;
+            const channel = { originId: o.id, node: o, kind: "song", label: T("ПЕСНЯ", "SONG"),
+                sub: spec ? (song.last_title || f.name) : T("Нажмите «Создать песню» в Генераторе", "Click Create song in the generator"), spec };
+            // A song is one track even on the sounds output. Queue uses the parent slot.
+            return channel;
+        }
+        if (cls === "NeronDJPult") {
+            let dj;
+            try { dj = JSON.parse(widgetValue(o, "dj_json") || "{}"); } catch { dj = {}; }
+            const decks = ["deck_a","deck_b"].map(name => {
+                const input = o.inputs?.find(i => i.name === name);
+                const link = input?.link != null ? resolveNode(input.link) : null;
+                if (!link || link.empty || !["NeronAudioLoader","LoadAudio"].includes(link.node.comfyClass || link.node.type)) return null;
+                return describe(link.node,link.slot).spec;
+            });
+            const spec = dj?.rec?.name || decks.some(Boolean) ? {type:"dj",rec:dj?.rec,xfade:dj?.xfade,decks} : null;
+            return {originId:o.id,node:o,kind:"dj",label:"DJ",spec,
+                sub:dj?.rec?.name || decks.filter(Boolean).map(d=>d.name).join(" → ") || T("Выберите трек на деке A или B","Load a track on deck A or B")};
         }
         if (cls === "NeronAudioLoader" || cls === "LoadAudio") {
             const f = parseFileValue(widgetValue(o, cls === "LoadAudio" ? "audio" : "audio_file"));
@@ -458,7 +499,7 @@ function setupMixerUI(node) {
                 if (i0 && i0.link !== null && i0.link !== undefined) { id = i0.link; continue; }
                 return { empty: true, node: o };
             }
-            return { node: o };
+            return { node: o, slot: link.origin_slot };
         }
         return null;
     }
@@ -467,7 +508,7 @@ function setupMixerUI(node) {
         const r = resolveNode(linkId);
         if (!r) return null;
         if (r.empty) return { originId: r.node.id, node: r.node, kind: "other", label: "REROUTE", sub: T("ничего не подключено", "nothing connected"), spec: null };
-        return describe(r.node);
+        return describe(r.node, r.slot);
     }
 
     function readChannels() {
@@ -572,12 +613,14 @@ function setupMixerUI(node) {
         return b;
     }
     const gT = el("div", "nm-grp");
-    const playBtn = mkBtn("▶ PLAY", "#3fa34d", T("Играть все подключённые ноды вместе по кругу (и видео, если оно есть)", "Play all connected nodes together in a loop (and the video, if any)"));
-    const stopBtn = mkBtn("■ STOP", "#b3414a", T("Остановить", "Stop"));
-    const saveBtn = mkBtn("SAVE WAV", "#3b6fb6", T("Свести в один файл (output/Neron_Loops)", "Mix everything into one file (output/Neron_Loops)"));
-    const saveVidBtn = mkBtn("SAVE VIDEO", "#8e44ad", T("Склеить подключённое видео со свёденным звуком в mp4 (output/Neron_Videos)", "Join the wired video with the mixed sound into an mp4 (output/Neron_Videos)"));
+    const playBtn = mkBtn(T("▶ ИГРАТЬ", "▶ PLAY"), "#3fa34d", T("Играть все подключённые ноды вместе по кругу (и видео, если оно есть)", "Play all connected nodes together in a loop (and the video, if any)"));
+    const stopBtn = mkBtn(T("■ СТОП", "■ STOP"), "#b3414a", T("Остановить", "Stop"));
+    const saveBtn = mkBtn(T("СОХР. WAV", "SAVE WAV"), "#3b6fb6", T("Сохранить микс в output/Neron_Mixes", "Save the mix to output/Neron_Mixes"));
+    const saveVidBtn = mkBtn(T("СОХР. ВИДЕО", "SAVE VIDEO"), "#8e44ad", T("Сохранить видео со сведённым звуком в output/Neron_Videos", "Save video with mixed audio to output/Neron_Videos"));
     saveVidBtn.style.display = "none";
-    [playBtn, stopBtn, saveBtn, saveVidBtn].forEach((b) => gT.appendChild(b));
+    const nextBtn = mkBtn(T("Продолжить", "Continue"), "#7154c5", T("ИИ продолжит звучащие дорожки. Начало сохранится в новом FLAC.", "AI extends the audible mix. The new FLAC includes your original beginning."));
+    nextBtn.classList.add("nas-continue");
+    [playBtn, stopBtn, nextBtn, saveBtn, saveVidBtn].forEach((b) => gT.appendChild(b));
     top.appendChild(gT);
 
     const gB = el("div", "nm-grp");
@@ -609,7 +652,7 @@ function setupMixerUI(node) {
     top.appendChild(gR);
 
     const gM = el("div", "nm-grp");
-    gM.appendChild(el("span", "nm-lbl", "MASTER"));
+    gM.appendChild(el("span", "nm-lbl", T("ОБЩАЯ", "MASTER")));
     const masterSlider = el("input", "nm-range");
     masterSlider.type = "range"; masterSlider.min = "0"; masterSlider.max = "1.2"; masterSlider.step = "0.01";
     masterSlider.style.width = "100px";
@@ -629,7 +672,7 @@ function setupMixerUI(node) {
     }
 
     // строка видео
-    const vrow = el("div", "nm-vrow");
+    const vrow = el("div", "nm-vrow nas-video");
     vrow.appendChild(el("span", "nm-lbl", T("ВИДЕО", "VIDEO")));
     const vSel = el("select", "nm-sel");
     vSel.title = T("Видео для сверки. Обычно берётся с провода (вход video), но можно выбрать файл вручную", "Video to match against. Usually comes from the wire (video input), but you can pick a file by hand");
@@ -641,15 +684,34 @@ function setupMixerUI(node) {
     fitCb.type = "checkbox";
     fitLbl.appendChild(fitCb);
     fitLbl.appendChild(document.createTextNode(T("ПО ДЛИНЕ ВИДЕО", "FIT TO VIDEO")));
-    fitLbl.title = T("Музыка зациклится ровно под длину видео (и при прослушивании, и в SAVE WAV, и в выходе audio)", "The music loops to exactly the video length (in playback, in SAVE WAV and in the audio output)");
+    fitLbl.title = T("Музыка повторяется по длине видео при прослушивании, сохранении WAV и на выходе audio", "The music loops to exactly the video length (in playback, in SAVE WAV and in the audio output)");
     vrow.appendChild(fitLbl);
     const vInfo = el("div", "nm-vinfo", "");
     vrow.appendChild(vInfo);
-    const xBtn = mkBtn("⚙ " + T("ДЛЯ СПЕЦОВ", "EXPERT"), null, T("Тонкие настройки: затухание, темп под видео", "Fine settings: fade, tempo to video"), "sm");
-    vrow.appendChild(xBtn);
-    vrow.appendChild(langSwitcher());
-    const helpBtn = mkBtn("📖", null, T("Помощь", "Help"), "sm");
+    const xBtn = mkBtn(T("Эксперт", "Expert"), null, T("Баланс, эквалайзер, эффекты, повторы, видео и проекты", "Pan, EQ, effects, repeats, video and projects"), "sm");
+    top.append(xBtn, langSwitcher());
+    for (const item of [projBar.root, gR, syncLbl, bpmSlider, sumRow]) item.classList.add("nas-advanced");
+    const helpBtn = mkBtn(T("Справка", "Help"), null, T("Помощь", "Help"), "sm");
     vrow.appendChild(helpBtn);
+    vrow.appendChild(makeHelpReset({
+        node,
+        resetTitleRu: "Сброс Пульта удалит монтаж и вернёт исходные настройки. Файлы останутся на диске.",
+        resetTitleEn: "Reset removes clip edits and restores mixer defaults. Files stay on disk.",
+        onReset: () => {
+            if (!extension.reset()) { setStatus(T("Сначала остановите ИИ.", "Stop AI first."), true); return false; }
+            node.properties.neron_expert = false;
+            stopPlayback();
+            S.repeats = 1; S.master = 0.9; S.bpm = null; S.syncBpm = true; S.fit = true; S.fade = 1.5; S.video = null;
+            const slots = new Set([...Object.keys(S.ch), ...chs.map((c) => c.slot)]);
+            S.ch = {};
+            for (const slot of slots) settingFor(slot);
+            saveState();
+            syncAll();
+            refreshFrames();
+            setStatus(T("Настройки Пульта сброшены: громкость 80%, баланс по центру, тембры и эхо по нулям, темп общий, повторов 1",
+                "Pult settings reset: volume 80%, pan centre, EQ and reverb at zero, shared tempo, 1 repeat"), false);
+        },
+    }));
     root.appendChild(vrow);
     const help = el("div", "nm-empty");
     help.style.display = "none";
@@ -663,7 +725,8 @@ function setupMixerUI(node) {
             + "<b>ПО ДЛИНЕ ВИДЕО</b> (включено сразу) — музыка ровно под ролик: короткая повторяется, длинная обрезается и мягко затихает в конце. "
             + "Если трек длиннее ролика, на его волне жёлтая <b>рамка</b> — тяните её, чтобы выбрать, какой кусок трека звучит (например, припев). "
             + "<b>⚙ ДЛЯ СПЕЦОВ</b>: длина затухания, 🎯 темп под видео (чуть меняет BPM — музыка кончается ровно с роликом). "
-            + "SAVE WAV / SAVE VIDEO или Queue — готовый файл.");
+            + "СОХР. WAV / СОХР. ВИДЕО или Queue — готовый файл.");
+    help.insertAdjacentHTML("afterbegin", quickStart("NeronMixer"));
     root.appendChild(help);
     helpBtn.addEventListener("click", () => { help.style.display = help.style.display === "none" ? "block" : "none"; relayout(); });
 
@@ -688,13 +751,33 @@ function setupMixerUI(node) {
     const xHint = el("span", "nm-lbl", T("рамка на волне — какой кусок трека звучит под роликом", "the frame on a wave — which part of the track plays under the clip"));
     xHint.style.cssText = "color:#8b90a0;font-weight:400";
     xrow.appendChild(xHint);
+    for (const item of [gF,tempoBtn,offReset,xHint]) item.classList.add("nas-needs-video");
+    const extension = continuation(node, nextBtn, root, () => {
+        tick();
+        return {mix: mixSnapshot(), bpm: Math.round(S.bpm || 90)};
+    }, stopPlayback, relayout);
+    xrow.prepend(el("span","nm-lbl",T("Продолжение ИИ", "AI continuation")), extension.length);
     root.appendChild(xrow);
+    const editor = mixerClips({
+        root, row:xrow, button:text=>mkBtn(text,null,"","sm"), tracks:()=>chs, state:settingFor,
+        raw:id=>loaded.get(id)?.buf, videoLength:()=>fitActive()?videoDur:0,
+        seek:t=>seekTo(t,true), layout:relayout,
+        changed(save=true) {
+            if (save) { saveState(); restartIfPlaying(); node.graph?.change?.(); }
+            chs.forEach(drawWave);
+            showSummary();
+            showPos(play.on?currentPos():pos.t);
+        },
+    });
     const showFade = () => { fadeSl.value = String(S.fade); fadeLbl.textContent = S.fade > 0 ? `${S.fade.toFixed(1)} ${T("с", "s")}` : T("нет", "off"); };
     fadeSl.addEventListener("input", () => { S.fade = parseFloat(fadeSl.value); showFade(); saveState(); });
     fadeSl.addEventListener("change", () => restartIfPlaying());
     fadeSl.addEventListener("dblclick", () => { S.fade = 1.5; showFade(); saveState(); restartIfPlaying(); });
     const paintExpert = () => {
         const on = node.properties && node.properties.neron_expert === true;
+        root.classList.toggle("nas-expert", on);
+        if (!on) editor.close();
+        xBtn.textContent = on ? T("Просто", "Simple") : T("Эксперт", "Expert");
         xrow.style.display = on ? "flex" : "none";
         xBtn.style.background = on ? "#6b4fb3" : "";
         relayout();
@@ -875,7 +958,7 @@ function setupMixerUI(node) {
         return audio;
     }
 
-    const anySolo = () => chs.some((c) => settingFor(c.slot).solo);
+    const anySolo = () => chs.some((c) => (c.kind !== "song" || c.spec) && settingFor(c.slot).solo);
     const audible = (slot) => {
         if (play.only) return slot === play.only;   // отдельное прослушивание: M и S не мешают
         const s = settingFor(slot);
@@ -944,9 +1027,9 @@ function setupMixerUI(node) {
         try {
             const res = c.isVideo
                 ? (c.vsrc.length > 1
-                    ? await api.fetchApi("/neron/videos_audio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ videos: c.vsrc }), cache: "no-store" })
-                    : await api.fetchApi(`/neron/video_audio?filename=${encodeURIComponent(c.vsrc[0].name)}&subfolder=${encodeURIComponent(c.vsrc[0].subfolder || "")}&type=${encodeURIComponent(c.vsrc[0].type || "input")}&t=${Date.now()}`))
-                : await api.fetchApi("/neron/preview_wav", {
+                    ? await api.fetchApi("/neron_audio/videos_audio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ videos: c.vsrc }), cache: "no-store" })
+                    : await api.fetchApi(`/neron_audio/video_audio?filename=${encodeURIComponent(c.vsrc[0].name)}&subfolder=${encodeURIComponent(c.vsrc[0].subfolder || "")}&type=${encodeURIComponent(c.vsrc[0].type || "input")}&t=${Date.now()}`))
+                : await api.fetchApi("/neron_audio/preview_wav", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(c.spec),
@@ -956,10 +1039,11 @@ function setupMixerUI(node) {
             const data = await res.arrayBuffer();
             const ctx = getCtx();
             const buf = toStereo(ctx, await ctx.decodeAudioData(data));
+            if (c.specKey !== key || !chs.includes(c)) return;
             loaded.set(c.slot, { key, buf });
             c.error = "";
             c.failedKey = null;
-            drawWave(c);
+            chs.forEach(drawWave);
             showSummary();
         } catch (e) {
             c.error = String(e && e.message ? e.message : e);
@@ -977,7 +1061,7 @@ function setupMixerUI(node) {
 
     function readyBuf(slot, key) {
         const e = loaded.get(slot);
-        return e && e.key === key ? e.buf : null;
+        return e && e.key === key ? editor.buffer(slot,e) : null;
     }
 
     // ---------- волна ----------
@@ -992,6 +1076,7 @@ function setupMixerUI(node) {
         g.clearRect(0, 0, W, H);
         const buf = readyBuf(c.slot, c.specKey);
         const color = settingFor(c.slot).color;
+        if (!c.isVideo) editor.draw(c.slot,cv.parentElement);
         if (!buf) return;
         const L = buf.getChannelData(0), R = buf.getChannelData(1);
         const per = Math.max(1, Math.floor(buf.length / W));
@@ -1047,7 +1132,7 @@ function setupMixerUI(node) {
             const u = ui.get(c.slot);
             if (!u || !u.frame) continue;
             const b = readyBuf(c.slot, c.specKey);
-            if (!on || c.isVideo || !b || b.duration <= videoDur + 0.05) { u.frame.style.display = "none"; continue; }
+            if (!on || c.isVideo || settingFor(c.slot).clips || !b || b.duration <= videoDur + 0.05) { u.frame.style.display = "none"; continue; }
             const st = settingFor(c.slot);
             st.off = clamp(st.off || 0, 0, Math.max(0, b.duration - videoDur));
             u.frame.style.display = "block";
@@ -1076,7 +1161,8 @@ function setupMixerUI(node) {
             if (!u) continue;
             if (!b) { u.ph.style.display = "none"; continue; }
             u.ph.style.display = "block";
-            u.ph.style.left = ((((inCycle + chOff(c, b)) % b.duration) / b.duration) * 100) + "%";
+            const width = editor.active && !c.isVideo ? editor.scale() : b.duration;
+            u.ph.style.left = ((((inCycle + chOff(c, b)) % b.duration) / width) * 100) + "%";
         }
     }
 
@@ -1315,7 +1401,7 @@ function setupMixerUI(node) {
 
     async function refreshVideoList() {
         try {
-            const res = await api.fetchApi(`/neron/list_videos?force=1&t=${Date.now()}`);
+            const res = await api.fetchApi(`/neron_audio/list_videos?force=1&t=${Date.now()}`);
             const d = await res.json();
             videoList = d.ok && Array.isArray(d.videos) ? d.videos : [];
         } catch (e) {
@@ -1348,6 +1434,7 @@ function setupMixerUI(node) {
             saveState();
         }
         const shown = curVideos.length > 0;
+        root.classList.toggle("nas-has-video", shown);
         saveVidBtn.style.display = shown ? "" : "none";
         const note = !shown && ev.note ? ev.note : "";
         vph.textContent = note;
@@ -1508,6 +1595,7 @@ function setupMixerUI(node) {
         chs.forEach((c) => {
             const st = settingFor(c.slot);
             const row = el("div", "nm-row");
+            if ((c.kind === "song" || c.kind === "dj") && !c.spec) row.classList.add("nas-advanced");
             row.style.setProperty("--c", st.color);
             row.appendChild(el("div", "nm-dot"));
 
@@ -1542,8 +1630,8 @@ function setupMixerUI(node) {
             vb.appendChild(vol);
             row.appendChild(vb);
 
-            const pb = el("div", "nm-mini");
-            pb.appendChild(el("span", "", "PAN"));
+            const pb = el("div", "nm-mini nas-advanced");
+            pb.appendChild(el("span", "", T("БАЛ.", "PAN")));
             const pan = el("input", "nm-range");
             pan.type = "range"; pan.min = "-1"; pan.max = "1"; pan.step = "0.05"; pan.value = String(st.pan);
             pan.title = T("Баланс лево-право (двойной клик - в центр)", "Left-right pan (double-click to centre)");
@@ -1606,6 +1694,10 @@ function setupMixerUI(node) {
             frame.title = T("Этот кусок трека звучит под роликом — тяните рамку влево-вправо", "This part of the track plays under the clip — drag the frame left/right");
             const note = el("div", "nm-note");
             note.textContent = c.isVideo ? T("Достаю звук из видео...", "Extracting the video sound...") : (c.spec ? T("Готовлю звук...", "Preparing the sound...") : T("Эту ноду не слышно заранее: звук появится после Queue", "This node cannot be previewed: the sound appears after Queue"));
+            if ((c.kind === "song" || c.kind === "dj") && !c.spec) {
+                note.textContent = c.sub;
+                rowPlay.disabled = true;
+            }
             wave.appendChild(canvas);
             wave.appendChild(note);
             wave.appendChild(ph);
@@ -1643,6 +1735,7 @@ function setupMixerUI(node) {
                 waveSeek(ev);
             });
             wave.addEventListener("pointermove", (ev) => {
+                if (editor.active && !c.isVideo) return;
                 if (fd) {
                     if (!fd.moved && Math.abs(ev.clientX - fd.x) < 3) return;
                     fd.moved = true;
@@ -1665,8 +1758,16 @@ function setupMixerUI(node) {
             wave.addEventListener("pointerup", fdEnd);
             wave.addEventListener("pointercancel", fdEnd);
 
-            mBtn.addEventListener("click", () => { st.mute = !st.mute; mBtn.classList.toggle("on-m", st.mute); applyMixAll(); saveState(); });
-            sBtn.addEventListener("click", () => { st.solo = !st.solo; sBtn.classList.toggle("on-s", st.solo); applyMixAll(); saveState(); });
+            const updateAudible = () => {
+                applyMixAll(); saveState();
+                if (chs.some(ch => settingFor(ch.slot).clips)) {
+                    chs.forEach(drawWave);
+                    restartIfPlaying();
+                    showPos(pos.t);
+                }
+            };
+            mBtn.addEventListener("click", () => { st.mute = !st.mute; mBtn.classList.toggle("on-m", st.mute); updateAudible(); });
+            sBtn.addEventListener("click", () => { st.solo = !st.solo; sBtn.classList.toggle("on-s", st.solo); updateAudible(); });
             vol.addEventListener("input", () => { st.vol = parseFloat(vol.value); applyMix(c.slot, false); saveState(); });
             vol.addEventListener("dblclick", () => { vol.value = String(DEFAULT_VOL); vol.dispatchEvent(new Event("input")); });
             pan.addEventListener("input", () => { st.pan = parseFloat(pan.value); applyMix(c.slot, false); saveState(); });
@@ -1710,7 +1811,7 @@ function setupMixerUI(node) {
                 specKey: ev0.videos.map(videoKey).join("||"),
             });
         }
-        const sig = cur.map((c) => `${c.slot}:${c.originId}:${c.kind}:${c.isVideo ? c.specKey : ""}`).join("|");
+        const sig = cur.map((c) => `${c.slot}:${c.originId}:${c.kind}:${c.isVideo || c.kind === "song" || c.kind === "dj" ? c.specKey : ""}`).join("|");
         if (sig !== structSig) {
             structSig = sig;
             const old = new Map(chs.map((c) => [c.slot, c]));
@@ -1746,7 +1847,7 @@ function setupMixerUI(node) {
                 const wasUpdate = !!have;
                 loadChannel(c).then(() => {
                     c.loading = false;
-                    if (wasUpdate && readyBuf(c.slot, c.specKey)) {
+                    if ((wasUpdate || c.kind === "song") && readyBuf(c.slot, c.specKey)) {
                         setStatus(T(`${c.label}: звук обновлён`, `${c.label}: sound updated`), false);
                         if (play.on) restartIfPlaying();
                     }
@@ -1769,6 +1870,7 @@ function setupMixerUI(node) {
     masterSlider.addEventListener("dblclick", () => { masterSlider.value = "0.9"; masterSlider.dispatchEvent(new Event("input")); });
 
     playBtn.addEventListener("click", () => {
+        extension.pause();
         if (play.on && play.only) stopPlayback();
         play.only = null;
         startPlayback();
@@ -1786,29 +1888,33 @@ function setupMixerUI(node) {
     tSlider.addEventListener("input", () => seekTo(parseFloat(tSlider.value) / 100, false));
     tSlider.addEventListener("keydown", (e) => e.stopPropagation());
 
+    function mixSnapshot() {
+        return {
+            channels: chs.filter(c => c.spec).map(c => {
+                const st = settingFor(c.slot);
+                return {src:c.spec, vol:st.vol, pan:st.pan, mute:st.mute, solo:st.solo, ...fxOf(st)};
+            }),
+            repeats: S.repeats, master: S.master, fit_sec: fitActive() ? videoDur : 0, fade: S.fade,
+            video: curVideos[0] || null, videos: curVideos,
+            video_audio: curVideos.length ? { ...settingFor(VIDEO_SLOT), ...fxOf(settingFor(VIDEO_SLOT)),
+                mute: effectiveVideo().mute || settingFor(VIDEO_SLOT).mute } : null,
+        };
+    }
     async function doSave(withVideo) {
+        if (saveBtn.disabled) return;
         const live = chs.filter((c) => c.spec);
         if (!live.length && !(curVideos.length && !chs.find((c) => c.isVideo && c.error))) {
             setStatus(T("Нечего сводить: подключите Drum Machine или Piano Roll (другие ноды сводятся через Queue)", "Nothing to mix: connect Drum Machine or Piano Roll (other nodes are rendered via Queue)"), true);
             return;
         }
+        saveBtn.disabled = saveVidBtn.disabled = true;
         setStatus(T("Свожу...", "Mixing..."), false);
         try {
-            const res = await api.fetchApi("/neron/mixer_render", {
+            const res = await api.fetchApi("/neron_audio/mixer_render", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    channels: live.map((c) => {
-                        const st = settingFor(c.slot);
-                        return { src: c.spec, vol: st.vol, pan: st.pan, mute: st.mute, solo: st.solo, ...fxOf(st) };
-                    }),
-                    repeats: S.repeats,
-                    master: S.master,
-                    fit_sec: fitActive() ? videoDur : 0,
-                    fade: S.fade,
-                    video: curVideos[0] || null,
-                    videos: curVideos,
-                    video_audio: curVideos.length ? { ...settingFor(VIDEO_SLOT), ...fxOf(settingFor(VIDEO_SLOT)) } : null,
+                    ...mixSnapshot(),
                     with_video: !!withVideo,
                     save_name: getWidget("save_name")?.value || "neron_mix",
                 }),
@@ -1820,6 +1926,8 @@ function setupMixerUI(node) {
             else setStatus(T("Сохранено: ", "Saved: ") + data.path, false);
         } catch (e) {
             setStatus(T("Ошибка сохранения: ", "Save error: ") + e, true);
+        } finally {
+            saveBtn.disabled = saveVidBtn.disabled = false;
         }
     }
     saveBtn.addEventListener("click", () => doSave(false));
@@ -1832,8 +1940,19 @@ function setupMixerUI(node) {
 
     // для Видео-сэмплера: общий темп (🧲 резать в долю)
     node.neronBpm = () => Math.round(S.bpm == null ? 90 : S.bpm);
+    node.neronFirstSong = generator => {
+        const song = readChannels().find(c => c.kind === "song" && c.node === generator && c.spec);
+        if (!song) return;
+        for (const st of Object.values(S.ch)) st.solo = false;
+        Object.assign(settingFor(song.slot), {solo:true, mute:false, vol:1});
+        structSig = "";
+        tick();
+        saveState();
+        applyMixAll();
+    };
 
     function syncAll() {
+        editor.clear();
         showRepeats();
         showBpm();
         showFade();
@@ -1854,7 +1973,7 @@ function setupMixerUI(node) {
     masterSlider.value = String(S.master);
     fillVideoSelect();
 
-    const domWidget = node.addDOMWidget("neron_mixer", "neron_mixer", root, {
+    const domWidget = addStudioWidget(node, "neron_mixer", "neron_mixer", root, {
         serialize: false,
         hideOnZoom: false,
     });
@@ -1864,9 +1983,13 @@ function setupMixerUI(node) {
     const wanted = node.computeSize ? node.computeSize() : [900, 400];
     node.setSize([Math.max(wanted[0], 900), Math.max(wanted[1], BASE_NODE_H + INPUT_H * 2 + panelH)]);
 
+    // Restore saved settings before the first deferred connection event can save a detected tempo.
+    node.neronRestoreMixer = () => loadState(mixerWidget?.value);
     node.neronSyncInputs = () => { syncInputs(); tick(); };
     node.neronReload = () => {
         stopPlayback();
+        editor.clear();
+        paintExpert();
         loadState(mixerWidget ? mixerWidget.value : "");
         showRepeats();
         showBpm();
@@ -1878,11 +2001,13 @@ function setupMixerUI(node) {
         tick();
     };
     node.neronDispose = () => {
+        extension.dispose();
         stopPlayback();
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         vsBuild([]);
     };
 
+    paintExpert();
     syncInputs();
     refreshVideoList();
     pollTimer = setInterval(tick, 500);
@@ -1916,6 +2041,7 @@ app.registerExtension({
         const onConfigure = nodeType.prototype.onConfigure;
         nodeType.prototype.onConfigure = function () {
             const r = onConfigure ? onConfigure.apply(this, arguments) : undefined;
+            this.neronRestoreMixer?.();
             const self = this;
             setTimeout(() => { if (self.neronReload) self.neronReload(); }, 0);
             return r;

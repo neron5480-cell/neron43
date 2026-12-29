@@ -35,7 +35,7 @@ const E = {
     run: { id: null, start: 0, progress: new Map(), done: new Map(), err: new Map() },
     onChange: null,
 };
-window.__neronThemeEngine = E;   // для проверки / for tests
+window.__nasThemeEngine = E;   // для проверки / for tests
 
 // ---------------------------------------------------------------------------
 //  Роли: ComfyUI сообщает описание каждой ноды при регистрации
@@ -281,7 +281,7 @@ function refresh() {
     }
     startFx();
     // ноды Neron (Audio Studio и др.) перерисовывают ручки и индикаторы в цветах темы
-    try { window.dispatchEvent(new Event("neron-theme")); } catch (e) { /* ок */ }
+    try { window.dispatchEvent(new Event("neron-audio-theme")); } catch (e) { /* ок */ }
     if (E.onChange) try { E.onChange(E.applied); } catch (e) { /* ок */ }
 }
 
@@ -343,7 +343,7 @@ function nodeById(g, id) {
 const tbuf = new Float32Array(1024);
 function listenBeat(dt) {
     const F = E.fx;
-    const an = window.__neronBusAn;      // звук нод Neron Audio Studio, если они есть
+    const an = window.__nasBusAn;      // звук нод Neron Audio Studio, если они есть
     let lvl = 0;
     if (an) {
         an.getFloatTimeDomainData(tbuf);

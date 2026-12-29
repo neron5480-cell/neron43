@@ -1,6 +1,8 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
+import { quickStart } from "./studio_help.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { el, makeUserSized, makeKnob, peakOf, meterStep, drawMeter, meterTap, neronTap, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { el, makeUserSized, makeKnob, makeHelpReset, peakOf, meterStep, drawMeter, meterTap, neronTap, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron DJ Пульт / DJ Controller
@@ -34,11 +36,11 @@ const PPS = 200;                  // точек волны на секунду
 
 // один звуковой движок на всю страницу (общий с Пультом и «Полем»)
 function getCtx() {
-    if (!window.__neronAudioCtx) {
+    if (!window.__nasAudioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        window.__neronAudioCtx = new AC();
+        window.__nasAudioCtx = new AC();
     }
-    return window.__neronAudioCtx;
+    return window.__nasAudioCtx;
 }
 
 function fmtFine(sec) {
@@ -202,9 +204,9 @@ function makeFader(o) {
 //  Built-in pad sounds (synthesized, no files needed)
 // ---------------------------------------------------------------------------
 async function synthBuffer(ctx, id) {
-    window.__neronDjSynth = window.__neronDjSynth || {};
+    window.__nasDjSynth = window.__nasDjSynth || {};
     const key = id + "@" + ctx.sampleRate;
-    if (window.__neronDjSynth[key]) return window.__neronDjSynth[key];
+    if (window.__nasDjSynth[key]) return window.__nasDjSynth[key];
     const sr = ctx.sampleRate;
     const dur = { kick: 0.6, snare: 0.35, clap: 0.45, hat: 0.12, ohat: 0.5, horn: 1.3, laser: 0.5, siren: 1.8 }[id] || 0.5;
     const len = Math.ceil(dur * sr);
@@ -284,7 +286,7 @@ async function synthBuffer(ctx, id) {
         chain(o, g, out); o.start(0); lfo.start(0);
     }
     const buf = await oc.startRendering();
-    window.__neronDjSynth[key] = buf;
+    window.__nasDjSynth[key] = buf;
     return buf;
 }
 
@@ -424,13 +426,13 @@ function widgetValue(n, name) {
 }
 
 // результат: { label, specs: [spec...], bpm } — specs пуст, если источник слышен только после Queue
-function describeSource(o) {
+function describeSource(o, outputSlot) {
     const cls = o.comfyClass || o.type;
     const title = o.title || cls;
     const kit = String(widgetValue(o, "kit_name") || "default").trim() || "default";
     const bpm = clamp(Number(widgetValue(o, "bpm")) || 90, 40, 300);
     const fileSpec = (f) => ({ type: "file", name: f.name, subfolder: f.subfolder || "", kind: f.kind || f.type || "input", start: f.start || 0, end: f.end || 0 });
-    if (cls === "NeronDrumMachine") return { label: title, specs: [{ type: "drum", kit_name: kit, bpm, json: String(widgetValue(o, "pattern_json") || "{}") }], bpm };
+    if (cls === "NeronDrumMachine" || (cls === "NeronMusic" && outputSlot === 3)) return { label: title, specs: [{ type: "drum", kit_name: kit, bpm, json: String(widgetValue(o, "pattern_json") || "{}") }], bpm };
     if (cls === "NeronPianoRoll") return { label: title, specs: [{ type: "piano", kit_name: kit, bpm, json: String(widgetValue(o, "project_json") || "{}") }], bpm };
     if (cls === "NeronMusic") {
         return { label: title, bpm, specs: [
@@ -488,10 +490,10 @@ registerProcessor('neron-dj-rec', NeronDjRec);`;
 async function makeRecorderNode(ctx, onData, onStopped) {
     try {
         if (ctx.audioWorklet) {
-            if (!window.__neronDjWorklet || window.__neronDjWorklet.ctx !== ctx) {
+            if (!window.__nasDjWorklet || window.__nasDjWorklet.ctx !== ctx) {
                 const url = URL.createObjectURL(new Blob([REC_WORKLET], { type: "application/javascript" }));
                 await ctx.audioWorklet.addModule(url);
-                window.__neronDjWorklet = { ctx };
+                window.__nasDjWorklet = { ctx };
             }
             const node = new AudioWorkletNode(ctx, "neron-dj-rec", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit" });
             node.port.onmessage = (e) => { if (e.data === "stopped") onStopped(); else onData(e.data[0], e.data[1]); };
@@ -771,11 +773,17 @@ function setupDJ(node) {
     const xBtn = el("button", "ndj-btn", "⚙ " + T("ДЛЯ СПЕЦОВ", "EXPERT"));
     xBtn.title = T("Эквалайзер, громкость входа, кривая кроссфейдера, диапазон темпа, громкость пэдов, авто-переход",
         "EQ, input gain, crossfader curve, tempo range, pad volume, auto transition");
-    const helpBtn = el("button", "ndj-btn", "📖");
+    const helpBtn = el("button", "ndj-btn", T("Справка", "Help"));
     helpBtn.title = T("Помощь", "Help");
     head.appendChild(xBtn);
     head.appendChild(langSwitcher());
     head.appendChild(helpBtn);
+    head.appendChild(makeHelpReset({
+        node,
+        resetTitleRu: "Сброс DJ-пульта: громкости 85%, кроссфейдер в центр, тембры и фильтры в ноль, темп 0%, пэды в режиме CUES",
+        resetTitleEn: "Reset the DJ controller: volumes 85%, crossfader centre, EQ and filters zero, tempo 0%, pads in CUES mode",
+        onReset: () => resetDefaults(),
+    }));
     wrap.appendChild(head);
 
     // Связь с центральным Пультом: DJ-пульт — отдельная нода, его выход audio идёт в Пульт (вход audio_N) или в схему
@@ -839,6 +847,7 @@ function setupDJ(node) {
             + "<b>⏺ ЗАПИСЬ</b> пишет всё, что вы слышите. Потом Queue — запись выходит на <b>audio</b> (и лежит в output/Neron_DJ). "
             + "Без записи на выход идёт <b>авто-переход</b>: трек A, в конце плавно перетекает в B. "
             + "<b>Связь с Пультом:</b> DJ-пульт — отдельная нода. Выход <b>audio</b> → вход <b>audio_N</b> центрального Пульта (Neron Mixer): сет станет одним каналом Пульта со своей громкостью, эквалайзером, эхом и сохранением в файл.");
+    help.insertAdjacentHTML("afterbegin", quickStart("NeronDJPult"));
     wrap.appendChild(help);
 
     // ---------- волны ----------
@@ -1284,8 +1293,8 @@ function setupDJ(node) {
             outTxt.appendChild(b);
             outClr.style.display = "";
         } else {
-            outTxt.textContent = T(`Выход: авто-переход A → B (${S.xfade.toFixed(1)} с). Запишите сет ⏺ — выйдет он.`,
-                `Output: auto transition A → B (${S.xfade.toFixed(1)} s). Record a set ⏺ — it goes out instead.`);
+            outTxt.textContent = T(`Две деки: переход A → B (${S.xfade.toFixed(1)} с). Одна дека: звук без копии. ⏺ — записать сет.`,
+                `Two decks: A → B (${S.xfade.toFixed(1)} s). One deck: audio only, no copy. ⏺ records a set.`);
             outClr.style.display = "none";
         }
     }
@@ -1344,7 +1353,7 @@ function setupDJ(node) {
         const part = rec.part++, id = rec.id;
         rec.q = rec.q.then(async () => {
             if (rec.err) return;
-            const r = await api.fetchApi(`/neron/dj_rec_part?id=${id}&part=${part}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf });
+            const r = await api.fetchApi(`/neron_audio/dj_rec_part?id=${id}&part=${part}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf });
             if (!r.ok) {
                 let msg = "HTTP " + r.status;
                 try { msg = (await r.json()).error || msg; } catch (e) { /* ок */ }
@@ -1366,7 +1375,9 @@ function setupDJ(node) {
         if (rec.err && rec.on) { setStatus(T("Запись прервана: ", "Recording stopped: ") + rec.err, true); stopRec(true); }
     }
     async function startRec() {
-        if (rec.busy) return;
+        if (rec.busy || rec.on) return;
+        rec.busy = true;
+        node.neronGenerating = true;
         if (ctx.state !== "running") await ctx.resume();
         if (!rec.r) {
             rec.r = await makeRecorderNode(ctx, onRecData, () => { if (rec.stopWait) { const f = rec.stopWait; rec.stopWait = null; f(); } });
@@ -1376,6 +1387,7 @@ function setupDJ(node) {
         }
         Object.assign(rec, { on: true, id: newId(), part: 0, pend: [], pendBytes: 0, q: Promise.resolve(), err: "", frames: 0, t0: performance.now() });
         rec.r.start();
+        rec.busy = false;
         recB.classList.add("on");
         paintOut();
         setStatus(T("Запись пошла — играйте! Нажмите ⏺ ещё раз, чтобы закончить", "Recording — play! Press ⏺ again to finish"));
@@ -1392,7 +1404,7 @@ function setupDJ(node) {
         try {
             if (failed || rec.err) throw new Error(rec.err || "stopped");
             if (rec.frames < ctx.sampleRate * 0.5) throw new Error(T("слишком короткая запись", "recording too short"));
-            const r = await api.fetchApi("/neron/dj_rec_done", {
+            const r = await api.fetchApi("/neron_audio/dj_rec_done", {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ id: rec.id, sr: ctx.sampleRate, name: saveNameW ? saveNameW.value : "neron_dj_set" }),
             });
@@ -1408,11 +1420,22 @@ function setupDJ(node) {
         rec.busy = false;
         recB.textContent = "⏺ " + T("ЗАПИСЬ", "REC");
         paintOut();
+        finishRecordingUI();
+    }
+    function finishRecordingUI() {
+        node.neronGenerating = false;
+        const refresh = node.neronPendingLanguage;
+        delete node.neronPendingLanguage;
+        refresh?.();
     }
     recB.addEventListener("click", () => {
         if (rec.busy) return;
         if (rec.on) stopRec(false);
-        else startRec().catch((e) => setStatus(T("Запись не запустилась: ", "Recording failed to start: ") + e, true));
+        else startRec().catch((e) => {
+            rec.busy = rec.on = false;
+            setStatus(T("Запись не запустилась: ", "Recording failed to start: ") + e, true);
+            finishRecordingUI();
+        });
     });
 
     // ======================================================================
@@ -1423,7 +1446,7 @@ function setupDJ(node) {
         if (!g || !g.links) return null;
         return g.links instanceof Map ? g.links.get(id) : g.links[id];
     }
-    function upstreamOf(inputName) {
+    function upstreamOf(inputName, source = {}) {
         const inp = (node.inputs || []).find((x) => x.name === inputName);
         if (!inp || inp.link === null || inp.link === undefined) return null;
         let id = inp.link;
@@ -1437,13 +1460,14 @@ function setupDJ(node) {
                 if (i0 && i0.link !== null && i0.link !== undefined) { id = i0.link; continue; }
                 return null;
             }
+            source.slot = link.origin_slot;
             return o;
         }
         return null;
     }
 
     async function fetchSpec(spec) {
-        const r = await api.fetchApi("/neron/preview_wav", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(spec) });
+        const r = await api.fetchApi("/neron_audio/preview_wav", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(spec) });
         if (!r.ok) throw new Error((await r.text()) || "HTTP " + r.status);
         return ctx.decodeAudioData(await r.arrayBuffer());
     }
@@ -1470,11 +1494,12 @@ function setupDJ(node) {
     let loadSeq = { a: 0, b: 0, p: 0 };
     async function checkDeck(id) {
         const D = decks[id];
-        const o = upstreamOf("deck_" + id);
+        const source = {};
+        const o = upstreamOf("deck_" + id, source);
         let sig, info = null;
         if (!o) sig = "none";
         else {
-            info = describeSource(o);
+            info = describeSource(o, source.slot);
             sig = info.specs.length ? "spec:" + JSON.stringify(info.specs) : (info.empty ? "empty:" + o.id : "queue:" + o.id);
         }
         if (sig === D.srcSig) return;
@@ -1802,7 +1827,7 @@ function setupDJ(node) {
         if (typeof node.setDirtyCanvas === "function") node.setDirtyCanvas(true, true);
     }
 
-    const domWidget = node.addDOMWidget("neron_dj", "neron_dj", root, { serialize: false, hideOnZoom: false });
+    const domWidget = addStudioWidget(node, "neron_dj", "neron_dj", root, { serialize: false, hideOnZoom: false });
     // Пока нода невидима (переключили схему), её высота меряется как 0 — тогда берём последнюю
     // настоящую, а когда пульт снова виден, перемеряем. While hidden (another workflow tab) the
     // node measures 0 — keep the last real height and re-measure once visible again.
@@ -1833,9 +1858,8 @@ function setupDJ(node) {
     setTimeout(poll, 50);
     raf = requestAnimationFrame(frame);
 
-    node.neronDJExecuted = onExecuted;
-    node.neronDJReload = () => {
-        loadState();
+    // Показать состояние S на всех ручках и кнопках / show state S on every knob and button
+    function applyStateUI() {
         for (const id of ["a", "b"]) {
             for (const e of ["trim", "hi", "mid", "lo"]) eqKnobs[id][e].setValue(S.eq[id][e]);
             filtK[id].setValue(S.filt[id]);
@@ -1851,6 +1875,32 @@ function setupDJ(node) {
         decks.a.srcSig = ""; decks.b.srcSig = ""; padSig = "";
         paintPads("a"); paintPads("b"); paintOut(); paintExpert();
         poll();
+    }
+
+    // Сброс DJ-пульта к значениям по умолчанию / Reset the DJ controller to defaults
+    function resetDefaults() {
+        if (rec.on || rec.busy) {
+            setStatus(T("Завершите запись перед сбросом.", "Finish recording before resetting."), true);
+            return false;
+        }
+        for (const id of ["a", "b"]) { decks[id].pause(); decks[id].exitLoop(); }
+        if (djWidget) {
+            djWidget.value = JSON.stringify({});
+            if (typeof djWidget.callback === "function") { try { djWidget.callback(djWidget.value); } catch (e) { /* ок */ } }
+        }
+        clearTimeout(saveT);
+        loadState();
+        applyStateUI();
+        if (djWidget) djWidget.value = JSON.stringify(S);
+        relayout();
+        setStatus(T("DJ-пульт сброшен: громкости 85%, кроссфейдер в центре, тембры и фильтры в ноль, темп 0%, пэды CUES",
+            "DJ controller reset: volumes 85%, crossfader centre, EQ and filters zero, tempo 0%, pads CUES"));
+    }
+
+    node.neronDJExecuted = onExecuted;
+    node.neronDJReload = () => {
+        loadState();
+        applyStateUI();
     };
     node.neronDJDispose = () => {
         disposed = true;

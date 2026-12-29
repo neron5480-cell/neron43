@@ -165,7 +165,8 @@ class NeronStudio:
     )
     FUNCTION = "process"
     CATEGORY = "NeronAudio"
-    DESCRIPTION = "Студия: каждая дорожка — свой канал с эквалайзером и эхом; общий эквалайзер на выходе."
+    DESCRIPTION = ("Студия: эквалайзер и эхо для каждой дорожки, общий эквалайзер на выходе. / "
+                   "Studio: EQ and reverb for each track, plus a master EQ.")
 
     def process(self, studio_json, sounds=None):
         sp = parse_studio(studio_json)

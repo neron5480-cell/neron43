@@ -29,7 +29,7 @@ import threading
 from collections import OrderedDict
 
 import numpy as np
-from ._deps import sf
+from .exports import write_wav
 import torch
 import folder_paths
 from aiohttp import web
@@ -514,7 +514,7 @@ def save_outputs(mix, plan, save_name, with_video):
     wav_dir = os.path.join(folder_paths.get_output_directory(), "Neron_Mixes")
     os.makedirs(wav_dir, exist_ok=True)
     wav_path = os.path.join(wav_dir, clean + ".wav")
-    sf.write(wav_path, mix, SAMPLE_RATE, subtype="PCM_16")
+    write_wav(wav_path, mix, SAMPLE_RATE)
     vid = None
     if with_video and plan:
         vid = build_video(plan, wav_path, os.path.join(folder_paths.get_output_directory(), "Neron_Videos", clean + ".mp4"))
@@ -550,7 +550,7 @@ def render_arrange_spec(spec):
     return mix
 
 
-@routes.get("/neron/video_info")
+@routes.get("/neron_audio/video_info")
 async def neron_video_info(request):
     v = {"name": request.query.get("filename", ""), "subfolder": request.query.get("subfolder", ""), "type": request.query.get("type", "input")}
     path = video_path(v)
@@ -563,7 +563,7 @@ async def neron_video_info(request):
     return web.json_response({"ok": True, **info})
 
 
-@routes.post("/neron/upload_video")
+@routes.post("/neron_audio/upload_video")
 async def neron_upload_video(request):
     """Загрузка ролика с компьютера в input/Neron_Video."""
     try:
@@ -611,7 +611,7 @@ def _render_request(data):
     return {"ok": True, "path": wav, "video_path": vid, "seconds": round(L, 3), "build_sec": round(time.time() - t0, 1)}
 
 
-@routes.post("/neron/arrange_render")
+@routes.post("/neron_audio/arrange_render")
 async def neron_arrange_render(request):
     try:
         data = await request.json()

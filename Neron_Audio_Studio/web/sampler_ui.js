@@ -1,6 +1,8 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
+import { quickStart } from "./studio_help.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, makeUserSized, peakOf, meterStep, drawMeter, meterTap, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { neronTap, makeUserSized, makeHelpReset, peakOf, meterStep, drawMeter, meterTap, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Sampler / Сэмплер
@@ -33,11 +35,11 @@ function el(tag, cls, text) {
 let uidN = 0;
 const uid = () => Date.now().toString(36) + (uidN++).toString(36);
 function getCtx() {
-    if (!window.__neronAudioCtx) {
+    if (!window.__nasAudioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        window.__neronAudioCtx = new AC();
+        window.__nasAudioCtx = new AC();
     }
-    return window.__neronAudioCtx;
+    return window.__nasAudioCtx;
 }
 // координаты мыши внутри холста с учётом зума схемы ComfyUI (иначе клик «мимо»)
 function pt(e, cv) {
@@ -173,7 +175,7 @@ function showHelp() {
     const box = el("div");
     box.style.cssText = "background:#1a1a1a;color:#e0e0e0;border:1px solid #444;border-radius:8px;padding:20px;max-width:820px;max-height:85vh;" +
         "overflow-y:auto;font:13px/1.5 monospace;white-space:pre-wrap;box-shadow:0 8px 32px rgba(0,0,0,0.8);";
-    box.textContent = LANG.cur === "en" ? HELP_EN : HELP_RU;
+    box.textContent = quickStart("NeronSampler", true) + T(HELP_RU, HELP_EN);
     const btn = el("button", "", T("Закрыть", "Close"));
     btn.style.cssText = "display:block;margin:16px auto 0;padding:8px 24px;background:#2a5d9c;color:#fff;border:none;border-radius:4px;cursor:pointer;font:13px sans-serif;";
     btn.onclick = () => overlay.remove();
@@ -207,7 +209,7 @@ function loadSound(s) {
     bufCache.set(key, e);
     e.p = (async () => {
         try {
-            const res = await api.fetchApi("/neron/preview_wav", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(soundSpec(s)), cache: "no-store" });
+            const res = await api.fetchApi("/neron_audio/preview_wav", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(soundSpec(s)), cache: "no-store" });
             if (!res.ok) throw new Error(await res.text());
             e.buf = await getCtx().decodeAudioData(await res.arrayBuffer());
             e.peaks = computePeaks(e.buf);
@@ -328,8 +330,13 @@ function setupSampler(node) {
     const status = el("div", "nsp-status", "");
     const mMeter = el("canvas", "nsp-mm");
     mMeter.title = T("Общий уровень L/R. Красное — перегруз", "Overall level L/R. Red — clipping");
-    const helpB = mk("📖", null, T("Справка", "Help"), "sm");
+    const helpB = mk(T("Справка", "Help"), null, T("Справка", "Help"), "sm");
     [byp, playB, stopB, gB, gS, fitB, status, mMeter, langSwitcher(), helpB].forEach((x) => bar.appendChild(x));
+    bar.appendChild(makeHelpReset({
+        resetTitleRu: "Сброс сэмплера: ПРОПУСТИТЬ включена, поле пустое, громкость 100%, слои 80%, 90 BPM",
+        resetTitleEn: "Reset the sampler: BYPASS on, empty field, master 100%, layers 80%, 90 BPM",
+        onReset: () => resetDefaults(),
+    }));
     root.appendChild(bar);
 
     const cap1 = el("div", "nsp-cap");
@@ -1230,7 +1237,7 @@ function setupSampler(node) {
     snapSel.addEventListener("change", () => { S.snap = snapSel.value; save(); draw(); });
 
     // ---------- нода ----------
-    const dom = node.addDOMWidget("neron_sampler", "neron_sampler", outer, { serialize: false, hideOnZoom: false });
+    const dom = addStudioWidget(node, "neron_sampler", "neron_sampler", outer, { serialize: false, hideOnZoom: false });
     const autoH = () => 34 + 18 + Math.max(1, items.length) * (SRC_H + 3) + 18 + 200 + 14 + 26 + 20;
     const sizer = makeUserSized(node, dom, outer, { minH: 260, autoH, margin: 4, onLayout: () => { drawSources(); draw(); } });
     outer.style.overflow = "hidden";
@@ -1255,6 +1262,23 @@ function setupSampler(node) {
         syncItems();
         if (bpm() !== lastBpm) { lastBpm = bpm(); showTop(); draw(); restartSoon(); }
     }, 400);
+
+    // Сброс настроек сэмплера к значениям по умолчанию / Reset the sampler to defaults
+    function resetDefaults() {
+        stopField(); stopPreview();
+        S = blank();
+        if (wJson) {
+            wJson.value = JSON.stringify(S);
+            if (typeof wJson.callback === "function") { try { wJson.callback(wJson.value); } catch (e) { /* ок */ } }
+        }
+        if (wBpm) {
+            wBpm.value = 90;
+            if (typeof wBpm.callback === "function") { try { wBpm.callback(90); } catch (e) { /* ок */ } }
+        }
+        showTop(); buildHeads(); buildSel(); buildSources(); draw(); fitView();
+        setStatus(T("Сброс: ПРОПУСТИТЬ включена, поле пустое, громкость 100%, слой 80%, 90 BPM",
+            "Reset: BYPASS on, empty field, master 100%, layer 80%, 90 BPM"));
+    }
 
     node.neronReload = () => { stopField(); stopPreview(); loadState(); items = []; syncItems(); showTop(); buildHeads(); buildSel(); buildSources(); draw(); };
     node.neronDispose = () => { disposed = true; stopField(); stopPreview(); clearInterval(poll); };

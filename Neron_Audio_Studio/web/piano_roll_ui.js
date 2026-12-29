@@ -1,6 +1,7 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, createProjectBar, makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { neronTap, createProjectBar, makeHelpReset, makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Piano Roll - интерфейс в духе FL Studio
@@ -40,7 +41,7 @@ const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", 
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // тексты кнопок «играть / стоп» — их ищет вкладка «Музыка» / play & stop captions, looked up by the Music tabs
-const PIANO_PLAY_TXT = { play: "▶ PLAY", stop: "■ STOP" };
+const PIANO_PLAY_TXT = { get play() { return T("▶ ИГРАТЬ", "▶ PLAY"); }, get stop() { return T("■ СТОП", "■ STOP"); } };
 const noteName = (m) => NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
 const isBlack = (m) => [1, 3, 6, 8, 10].includes(m % 12);
 
@@ -81,6 +82,7 @@ function injectStyles() {
   background:var(--nt-panel,#1b1d23);border-radius:8px;font-family:"Segoe UI",Arial,sans-serif;color:var(--nt-text,#cfd2d8);user-select:none;
   outline:none;overflow:hidden}
 .npr-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;flex:none}
+.npr-top.nas-basic .nas-advanced{display:none!important}
 .npr-grp{display:flex;align-items:center;gap:5px}
 .npr-lbl{font-size:10px;font-weight:700;color:var(--nt-muted,#8b90a0);letter-spacing:.5px}
 .npr-btn{height:24px;padding:0 10px;border:none;border-radius:5px;color:#fff;font-size:11px;font-weight:700;
@@ -160,11 +162,11 @@ const fetchWaiters = [];
 // один звуковой движок на всю страницу (общий для всех нод Neron)
 function getCtx() {
     if (!sharedCtx) {
-        if (!window.__neronAudioCtx) {
+        if (!window.__nasAudioCtx) {
             const AC = window.AudioContext || window.webkitAudioContext;
-            window.__neronAudioCtx = new AC();
+            window.__nasAudioCtx = new AC();
         }
-        sharedCtx = window.__neronAudioCtx;
+        sharedCtx = window.__nasAudioCtx;
     }
     return sharedCtx;
 }
@@ -197,7 +199,7 @@ function loadNote(sp) {
                 kit: sp.kit, inst: sp.inst, sample: sp.sample, root: String(sp.root),
                 gate: sp.gate ? "1" : "0", midi: String(sp.midi), dur: String((sp.ms || 500) / 1000),
             });
-            const res = await api.fetchApi("/neron/piano_note?" + q.toString(), { cache: "no-store" });
+            const res = await api.fetchApi("/neron_audio/piano_note?" + q.toString(), { cache: "no-store" });
             if (!res.ok) throw new Error((await res.text()) || ("HTTP " + res.status));
             const data = await res.arrayBuffer();
             const buf = await getCtx().decodeAudioData(data);
@@ -354,8 +356,8 @@ function setupPianoUI(node, host) {
         if (typeof projectWidget.callback === "function") {
             try { projectWidget.callback(projectWidget.value); } catch (e) { /* не страшно */ }
         }
+        clearTimeout(autoTimer);
         if (S.auto) {
-            if (autoTimer) clearTimeout(autoTimer);
             autoTimer = setTimeout(() => { renderToFile(true); }, 1500);
         }
     }
@@ -390,7 +392,7 @@ function setupPianoUI(node, host) {
     const playBtn = mkBtn(PIANO_PLAY_TXT.play, "#3fa34d", T("Играть по кругу (пробел)", "Play in a loop (Space)"));
     const stopBtn = mkBtn(PIANO_PLAY_TXT.stop, "#b3414a", T("Остановить", "Stop"));
     const undoBtn = mkBtn("↶", null, T("Отменить (Ctrl+Z)", "Undo (Ctrl+Z)"));
-    const saveBtn = mkBtn("SAVE WAV", "#3b6fb6", T("Сохранить в файл (папка output/Neron_Loops)", "Save to a file (output/Neron_Loops folder)"));
+    const saveBtn = mkBtn(T("СОХР. WAV", "SAVE WAV"), "#3b6fb6", T("Сохранить в файл (папка output/Neron_Loops)", "Save to a file (output/Neron_Loops folder)"));
     const reloadBtn = mkBtn("⟳", null, T("Заново прочитать папки с сэмплами", "Re-read the sample folders"));
     [playBtn, stopBtn, undoBtn, saveBtn, reloadBtn].forEach((b) => gTransport.appendChild(b));
 
@@ -434,6 +436,29 @@ function setupPianoUI(node, host) {
     top.appendChild(editLabel);
     const status = el("div", "npr-status", "");
     top.appendChild(status);
+    top.appendChild(makeHelpReset({
+        guide: "NeronPianoRoll",
+        node: host ? null : node,
+        titleRu: "🎹 Пианино (Piano Roll)",
+        titleEn: "🎹 Piano Roll",
+        helpRu: "<b>🎹 Пианино (Piano Roll)</b><br>Мелодия нотами: слева дорожки и инструменты, справа сетка."
+            + "<ul><li>Клик по сетке — поставить ноту. Тяните ноту мышкой, правый клик — стереть.</li>"
+            + "<li>У дорожки свой инструмент (синтезатор piano, e-piano, organ, synth, bass… или сэмпл из кита), громкость, баланс, M/S.</li>"
+            + "<li><b>BPM</b>, <b>ТАКТЫ</b>, <b>СЕТКА</b>, <b>ЗУМ</b> — темп, длина, шаг привязки и масштаб.</li>"
+            + "<li><b>▶ ИГРАТЬ / ■ СТОП</b> (или пробел) — слушать по кругу, <b>СОХР. WAV</b> — сохранить файл.</li>"
+            + "<li><b>↶</b> — отменить действие (Ctrl+Z), <b>ОЧИСТИТЬ</b> — стереть ноты дорожки (нажать дважды).</li>"
+            + "<li><b>↺ Сброс</b> — кит default, 90 BPM и пустая партия (1 дорожка, 2 такта).</li></ul>",
+        helpEn: "<b>🎹 Piano Roll</b><br>A melody made of notes: tracks and instruments on the left, the grid on the right."
+            + "<ul><li>Click the grid to add a note. Drag a note with the mouse, right-click to erase.</li>"
+            + "<li>Each track has its own instrument (piano, e-piano, organ, synth, bass synths… or a sample from the kit), volume, pan, M/S.</li>"
+            + "<li><b>BPM</b>, <b>BARS</b>, <b>GRID</b>, <b>ZOOM</b> — tempo, length, snap step and scale.</li>"
+            + "<li><b>▶ PLAY / ■ STOP</b> (or Space) — listen in a loop, <b>SAVE WAV</b> — save the file.</li>"
+            + "<li><b>↶</b> — undo (Ctrl+Z), <b>CLEAR</b> — erase the track's notes (click twice).</li>"
+            + "<li><b>↺ Reset</b> — default kit, 90 BPM and an empty part (1 track, 2 bars).</li></ul>",
+        resetTitleRu: "Сброс: кит default, 90 BPM, пустая партия",
+        resetTitleEn: "Reset: default kit, 90 BPM, empty part",
+        onReset: () => resetDefaults(),
+    }));
     if (!host) top.appendChild(langSwitcher());
 
     // проекты (сохранить / открыть) и автосохранение WAV для микшера
@@ -453,6 +478,14 @@ function setupPianoUI(node, host) {
     });
     projBar.root.style.flex = "1 1 100%";
     top.appendChild(projBar.root);
+    const expert = mkBtn(T("Эксперт", "Expert"), null, T("Сетка, масштаб и проекты", "Grid, zoom and projects"));
+    for (const item of [projBar.root, reloadBtn, gZoom, gSnap, bpmSlider]) item.classList.add("nas-advanced");
+    top.classList.add("nas-basic");
+    expert.onclick = () => {
+        const simple = top.classList.toggle("nas-basic");
+        expert.textContent = simple ? T("Эксперт", "Expert") : T("Просто", "Simple");
+    };
+    top.insertBefore(expert, status);
 
     function setStatus(text, isError) {
         status.textContent = text;
@@ -469,7 +502,7 @@ function setupPianoUI(node, host) {
     const foot = el("div", "npr-foot");
     const addTrackBtn = mkBtn("＋ " + T("ДОРОЖКА", "TRACK"), "#6b4fb3", T("Добавить дорожку с другим инструментом", "Add a track with another instrument"));
     const masterRow = el("div", "npr-r");
-    masterRow.appendChild(el("span", "npr-lbl", "MASTER"));
+    masterRow.appendChild(el("span", "npr-lbl", T("ОБЩАЯ", "MASTER")));
     const masterSlider = el("input", "npr-range");
     masterSlider.type = "range"; masterSlider.min = "0"; masterSlider.max = "1.2"; masterSlider.step = "0.01";
     masterSlider.style.flex = "1";
@@ -1103,7 +1136,7 @@ function setupPianoUI(node, host) {
             vol.title = T("Громкость дорожки (двойной клик - сбросить)", "Track volume (double-click - reset)");
             volBox.appendChild(vol);
             const panBox = el("div", "npr-mini");
-            panBox.appendChild(el("span", "", "PAN"));
+            panBox.appendChild(el("span", "", T("БАЛ.", "PAN")));
             const pan = el("input", "npr-range");
             pan.type = "range"; pan.min = "-1"; pan.max = "1"; pan.step = "0.05"; pan.value = String(t.pan);
             pan.title = T("Баланс лево-право (двойной клик - в центр)", "Pan left-right (double-click - center)");
@@ -1278,14 +1311,20 @@ function setupPianoUI(node, host) {
     saveBtn.addEventListener("click", () => { renderToFile(false); });
 
     async function renderToFile(silent) {
+        clearTimeout(autoTimer);
+        if (saveBtn.disabled) {
+            if (silent && S.auto) autoTimer = setTimeout(() => renderToFile(true), 1500);
+            return;
+        }
+        saveBtn.disabled = true;
         if (!silent) setStatus(T("Сохраняю...", "Saving..."), false);
         try {
-            const res = await api.fetchApi("/neron/piano_render", {
+            const res = await api.fetchApi("/neron_audio/piano_render", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     kit_name: currentKit(), bpm: getBpm(), project_json: serialize(),
-                    save_name: getWidget("save_name")?.value || "neron_piano",
+                    save_name: (getWidget("save_name")?.value || "neron_piano") + (host ? "_piano" : ""),
                 }),
             });
             const data = await res.json();
@@ -1296,6 +1335,8 @@ function setupPianoUI(node, host) {
             }
         } catch (e) {
             setStatus(T("Ошибка сохранения: ", "Save error: ") + e, true);
+        } finally {
+            saveBtn.disabled = false;
         }
     }
 
@@ -1331,6 +1372,23 @@ function setupPianoUI(node, host) {
         setTimeout(centerView, 50);
     }
 
+    // Сброс к значениям по умолчанию: кит default, 90 BPM, пустая партия / Reset to defaults
+    function resetDefaults() {
+        stopPlayback();
+        undoStack.length = 0;
+        const kitW = getWidget("kit_name");
+        const wasKit = currentKit();
+        if (kitW) kitW.value = "default";
+        setBpmFromUser(DEFAULT_BPM);
+        loadState("{}");
+        syncAll();
+        saveState();
+        setTimeout(centerView, 50);
+        const msg = T("Сброс: кит default, 90 BPM, пустая партия", "Reset: default kit, 90 BPM, empty part");
+        if (currentKit() !== wasKit) Promise.resolve(reloadKit(false)).then(() => setStatus(msg, false));
+        else setStatus(msg, false);
+    }
+
     root.addEventListener("keydown", (e) => {
         const tag = e.target && e.target.tagName;
         if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
@@ -1361,7 +1419,7 @@ function setupPianoUI(node, host) {
 
     async function fetchKit() {
         try {
-            const res = await api.fetchApi(`/neron/list_samples?kit=${encodeURIComponent(currentKit())}&t=${Date.now()}`);
+            const res = await api.fetchApi(`/neron_audio/list_samples?kit=${encodeURIComponent(currentKit())}&t=${Date.now()}`);
             return await res.json();
         } catch (e) {
             return { ok: false, instruments: {}, searched: [] };
@@ -1423,7 +1481,7 @@ function setupPianoUI(node, host) {
     if (host) {
         host.mount(root, () => PANEL_H);
     } else {
-        domWidget = node.addDOMWidget("neron_piano", "neron_piano", root, {
+        domWidget = addStudioWidget(node, "neron_piano", "neron_piano", root, {
             serialize: false,
             hideOnZoom: false,
         });
@@ -1435,6 +1493,7 @@ function setupPianoUI(node, host) {
     }
     setTimeout(centerView, 80);
 
+    node.__neronPianoReset = resetDefaults;
     node.neronReload = () => {
         stopPlayback();
         loadState(projectWidget ? projectWidget.value : "");

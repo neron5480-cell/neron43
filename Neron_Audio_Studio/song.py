@@ -35,7 +35,8 @@ import folder_paths
 from aiohttp import web
 from server import PromptServer
 
-from .drum_machine import SAMPLE_RATE, save_wav, _num
+from . import model_setup, xl_models
+from .drum_machine import SAMPLE_RATE, _num
 from .mixer import AUDIO_EXTS, media_path, load_audio_file
 
 routes = PromptServer.instance.routes
@@ -112,92 +113,12 @@ def _llm_roots():
 
 
 def _llm_models():
-    """Все .gguf-модели (без mmproj), лучшая — первой: Qwen3.5-9B Q4_K_M."""
-    out, seen = [], set()
-    for root in _llm_roots():
-        try:
-            if not root.is_dir():
-                continue
-            for dirpath, dirnames, filenames in os.walk(root):
-                dirnames[:] = [d for d in dirnames if d.lower() not in ("prompts", "vision", "mmproj")]
-                for f in filenames:
-                    low = f.lower()
-                    if low.endswith(".gguf") and "mmproj" not in low:
-                        p = Path(dirpath) / f
-                        k = str(p).lower()
-                        if k not in seen:
-                            seen.add(k)
-                            out.append(p)
-        except OSError:
-            continue
-
-    def score(p):
-        n = p.name.lower()
-        s = 3
-        if "qwen3.5-9b" in n or "qwen3_5-9b" in n:
-            s = 1
-            if "q4_k_m" in n:
-                s = 0
-        return (s, len(p.name), n)
-
-    out.sort(key=score)
-    return out
-
-
-_EXE_LOCK = threading.Lock()
-_EXE_CACHE = (0.0, None)      # (время поиска, путь или None)
-_SKIP_DIRS = {"node_modules", ".git", "__pycache__", "models", ".venv", "venv", "site-packages",
-              "lib", "include", "scripts", "dist-info", ".idea", ".vscode", "web", "js", "tests"}
-
-
-def _find_in_tree(base, max_depth=5):
-    base = Path(base)
-    if not base.is_dir():
-        return None
-    for dirpath, dirnames, filenames in os.walk(base):
-        rel = Path(dirpath).relative_to(base)
-        depth = len(rel.parts)
-        if depth >= max_depth:
-            dirnames[:] = []
-        dirnames[:] = [d for d in dirnames if d.lower() not in _SKIP_DIRS]
-        if "vendor" in [p.lower() for p in rel.parts]:
-            for f in filenames:
-                if f.lower() in ("llama-server.exe", "llama-server"):
-                    return Path(dirpath) / f
-    return None
+    return [p for root in _llm_roots() if root.is_dir()
+            for p in root.rglob(model_setup.QWEN) if p.is_file() and p.stat().st_size == model_setup.Q_SIZE]
 
 
 def _find_llama_server(use_cache=True):
-    """llama-server.exe у соседних нод Neron (H3 Full Pipeline / NeronLTXEngine) или в своей vendor."""
-    global _EXE_CACHE
-    with _EXE_LOCK:
-        if use_cache and _EXE_CACHE[0] > 0 and time.time() - _EXE_CACHE[0] < 60:
-            p = _EXE_CACHE[1]
-            return p if (p is not None and p.exists()) else None
-    hit = None
-    roots = []
-    try:
-        roots += [Path(d) for d in folder_paths.get_folder_paths("custom_nodes")]
-    except Exception:
-        pass
-    here = Path(__file__).resolve().parent
-    roots += [here.parent, here]
-    seen, uniq = set(), []
-    for r in roots:
-        try:
-            k = str(r.resolve()).lower()
-        except Exception:
-            k = str(r).lower()
-        if k not in seen and r.is_dir():
-            seen.add(k)
-            uniq.append(r)
-    for r in uniq:
-        hit = _find_in_tree(r)
-        if hit is not None:
-            break
-    with _EXE_LOCK:
-        _EXE_CACHE = (time.time(), hit)
-    return hit
+    return model_setup.server_path()
 
 
 # ----------------------------------------------------------------------------
@@ -303,7 +224,7 @@ def _llm_start(exe, model):
     while time.time() - t0 < 180:
         if proc.poll() is not None:
             tail = " | ".join(list(_LLM_LOG)[-4:])
-            raise RuntimeError(f"llama-server завершился (код {proc.returncode}): {tail[:300]}")
+            raise RuntimeError(f"llama-server завершился (код {proc.returncode}) / llama-server exited with code {proc.returncode}: {tail[:300]}")
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as r:
                 if r.status == 200:
@@ -312,7 +233,7 @@ def _llm_start(exe, model):
         except Exception:
             pass
         time.sleep(0.5)
-    raise RuntimeError("llama-server не ответил за 180 секунд")
+    raise RuntimeError("llama-server не ответил за 180 секунд / llama-server timed out after 180 seconds")
 
 
 def _llm_chat(messages, max_tokens=1400, temperature=0.85, timeout=300):
@@ -350,7 +271,12 @@ def _sys_prompt(lang, instrumental, duration):
            f"The song has VOCALS in {lang_name}. Write every lyric line in {lang_name} (Cyrillic for Russian, "
            f"natural and singable; no transliteration, never mix other languages or English words into the lines). "
            f"\"caption\" stays in English and must mention that the vocals are in {lang_name}.")
-    if duration < 75:
+    if instrumental:
+        shape = ("Give the lead instrument a short, identifiable motif. Describe how it returns with "
+                 "a change in rhythm, register or harmony. Keep lyrics empty.")
+    elif duration < 30:
+        shape = "Start immediately with [Chorus], just 2-4 short lines. No long intro."
+    elif duration < 75:
         shape = ("Target length is short (under 75 seconds): use [Intro], [Verse 1], [Chorus], [Final Chorus], [Outro] "
                  "and keep lyrics compact.")
     elif duration < 150:
@@ -365,12 +291,16 @@ def _sys_prompt(lang, instrumental, duration):
         "  \"title\": song title in the vocal language, 2-5 words, no quotes;\n"
         "  \"caption\": ENGLISH description of the MUSICAL SOUND only: genre, mood, tempo (BPM), key, time signature, "
         "instrumentation, drum style, production, type of voice. 2-4 sentences, 350-700 characters. Never quote the lyrics. "
-        "For non-English vocals, name the language (for example \"Russian-language vocals\").\n"
+        "Pick a specific groove and describe what the bass plays against it. Give the lead a distinctive "
+        "melodic contour, rhythm and timbre. Describe a sparse opening, a contrasting hook and a clean ending "
+        "that fit the requested length. Respect the user's instrumentation, tempo and genre. Avoid generic "
+        "quality adjectives. For non-English vocals, name the language (for example \"Russian-language vocals\").\n"
         "  \"lyrics\": sung lyrics with structure tags on their own lines, always in English tags like [Intro], [Verse 1], "
         "[Pre-Chorus], [Chorus], [Verse 2], [Bridge], [Final Chorus], [Outro]. No explanations, no notes, no markdown.\n"
         f"{voc}\n"
         f"{shape}\n"
-        "Caption and lyrics together must be at most 3600 characters. Rhymes and a strong repeatable chorus matter. "
+        "Caption and lyrics together must be at most 3600 characters. For vocals, repeat the same short hook, "
+        "match line lengths and stresses, and leave space for instrumental answers. "
         "Never mention AI, prompts or JSON inside the lyrics."
     )
 
@@ -378,13 +308,13 @@ def _sys_prompt(lang, instrumental, duration):
 def _llm_generate(idea, style, mood, lang, instrumental, duration):
     exe = _find_llama_server(use_cache=False)
     if exe is None:
-        raise RuntimeError("llama-server не найден (нужна нода Neron H3 Full Pipeline или ComfyUI-NeronLTXEngine)")
+        raise RuntimeError("Установите сервер через «Модели» / Install the server via Models")
     models = _llm_models()
     if not models:
-        raise RuntimeError("LLM-модель .gguf не найдена в models/LLM")
+        raise RuntimeError("LLM-модель .gguf не найдена в models/LLM / No GGUF model found in models/LLM")
     _llm_start(exe, models[0])
-    st = STYLE_EN.get(style.lower(), style or "modern pop")
-    mo = MOOD_EN.get(mood.lower(), mood or "uplifting, catchy")
+    st = STYLE_EN.get(style.lower(), style or "Follow the idea. If unspecified, choose a fitting genre and instrumentation.")
+    mo = MOOD_EN.get(mood.lower(), mood or "Infer the mood and dynamics from the idea.")
     user = (f"Idea of the song (may be in Russian or English): {idea or '(no idea given - surprise me with something catchy and universal)'}\n"
             f"Style: {st}\nMood: {mo}\nVocals: {'instrumental, no vocals' if instrumental else 'vocals in ' + ('Russian' if lang == 'ru' else 'English')}\n"
             f"Target length: about {int(duration)} seconds.\nWrite the JSON now.")
@@ -401,7 +331,7 @@ def _llm_generate(idea, style, mood, lang, instrumental, duration):
     except Exception:
         obj = json.loads(re.sub(r",\s*([}\]])", r"\1", s))
     if not isinstance(obj, dict):
-        raise RuntimeError("LLM вернул не JSON-объект")
+        raise RuntimeError("LLM вернул не JSON-объект / Invalid JSON from the language model")
     return obj
 
 
@@ -527,7 +457,9 @@ def _direct_sync(data):
             caption = str(obj.get("caption") or "").strip()
             lyrics = "" if instrumental else _norm_lyrics(obj.get("lyrics"))
             if not caption:
-                raise RuntimeError("LLM вернул пустой caption")
+                raise RuntimeError("LLM вернул пустой caption / The language model returned an empty sound description")
+            if not instrumental and not lyrics:
+                raise RuntimeError("Нет текста песни / The language model returned no lyrics")
         except Exception as e:
             source = "template"
             note = str(e)[:300]
@@ -554,7 +486,15 @@ def _ace_models():
         names = list(folder_paths.get_filename_list("checkpoints"))
     except Exception:
         names = []
-    flash = [n for n in names if "ace_music" in n.lower() and "flash" in n.lower()]
+    flash = []
+    for n in names:
+        if "ace_music" not in n.lower() or "flash" not in n.lower():
+            continue
+        if Path(n).name == model_setup.ACE:
+            path = folder_paths.get_full_path("checkpoints", n)
+            if not path or Path(path).stat().st_size != model_setup.FILES[model_setup.ACE][1]:
+                continue
+        flash.append(n)
     flash.sort(key=lambda n: (0 if n == ACE_MODEL_NAME else 1, len(n)))
     return flash
 
@@ -608,6 +548,7 @@ def _song_info():
     llm_models = _llm_models()
     return {
         "ok": True,
+        "xl": xl_models.info(),
         "ace": {
             "ready": bool(models) and not missing_nodes,
             "model": models[0] if models else "",
@@ -632,13 +573,13 @@ def _song_info():
 #  API для панели
 # ----------------------------------------------------------------------------
 
-@routes.get("/neron/song/info")
+@routes.get("/neron_audio/song/info")
 async def neron_song_info(request):
     loop = asyncio.get_running_loop()
     return web.json_response(await loop.run_in_executor(None, _song_info))
 
 
-@routes.post("/neron/song/direct")
+@routes.post("/neron_audio/song/direct")
 async def neron_song_direct(request):
     try:
         data = await request.json()
@@ -652,7 +593,7 @@ async def neron_song_direct(request):
         return web.json_response({"ok": False, "error": str(e)}, status=500)
 
 
-@routes.post("/neron/song/graph")
+@routes.post("/neron_audio/song/graph")
 async def neron_song_graph(request):
     try:
         data = await request.json()
@@ -662,27 +603,34 @@ async def neron_song_graph(request):
     caption, lyrics = _fit_text(data.get("caption"), "" if data.get("instrumental") else data.get("lyrics"))
     if not caption:
         return web.json_response({"ok": False, "code": "empty_caption",
-                                  "error": "Пустое описание звука (caption). Опишите песню или нажмите «Придумать текст»."}, status=400)
+                                  "error": "Пустое описание звука (caption). Опишите песню или нажмите «Придумать текст». / Describe the sound or press Write lyrics."}, status=400)
     if not data.get("instrumental") and not lyrics:
         return web.json_response({"ok": False, "code": "empty_lyrics",
-                                  "error": "Пустого текста нет: впишите слова или включите «Без вокала»."}, status=400)
+                                  "error": "Нет текста песни: впишите слова или включите «Без вокала». / Enter lyrics or select Instrumental."}, status=400)
+    xl = data.get("engine") == "xl"
     models = _ace_models()
-    if not models:
+    if not xl and not models:
         return web.json_response({"ok": False, "code": "no_model", "model": ACE_MODEL_NAME, "url": ACE_MODEL_URL,
                                   "size_gb": 6.92,
-                                  "error": "Модель ACE Music v1 Flash не найдена в models/checkpoints."}, status=400)
+                                  "error": "Модель ACE Music v1 Flash не найдена в models/checkpoints. / ACE Music v1 Flash not found in models/checkpoints."}, status=400)
     want = str(data.get("model") or "").strip()
-    model = want if want in models else models[0]
-    loop = asyncio.get_running_loop()
-    # LLM в VRAM не нужен: останавливаем сервер до запуска ACE
-    await loop.run_in_executor(None, _llm_stop)
+    model = "ACE-Step XL SFT" if xl else (want if want in models else models[0])
+    # _direct_sync stops its own server. Never interrupt a second node writing lyrics.
     seed = data.get("seed")
     try:
         seed = int(seed) if seed not in (None, "") else int.from_bytes(os.urandom(6), "big")
     except Exception:
         seed = int.from_bytes(os.urandom(6), "big")
     title = _one_line(data.get("title"), 60) or "Neron Song"
-    prompt = build_song_graph(caption, lyrics, data.get("duration"), seed, title, model)
+    if xl:
+        try:
+            prompt = xl_models.song_graph(xl_models.models(), caption, lyrics,
+                float(_num(data.get("duration"), 90, DUR_MIN, DUR_MAX)), seed,
+                "ru" if data.get("language") == "ru" else "en", "audio/NeronSong_XL_" + _slug(title))
+        except ValueError as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
+    else:
+        prompt = build_song_graph(caption, lyrics, data.get("duration"), seed, title, model)
     return web.json_response({"ok": True, "prompt": prompt, "seed": seed, "model": model, "title": title,
                               "prefix": prompt["8"]["inputs"]["filename_prefix"],
                               "caption": caption, "lyrics": lyrics})
@@ -702,7 +650,7 @@ class NeronSongGenerator:
     OUTPUT_TOOLTIPS = (
         "В Студию или Пульт (вход audio_N): последняя созданная песня / To the Studio or Pult (audio_N): the last created song",
         "Песня одним звуком (44.1 кГц) / The song as one sound (44.1 kHz)",
-        "Путь к WAV-копии в output/Neron_Loops / Path to the WAV copy in output/Neron_Loops",
+        "Путь к исходной песне / Original song file path",
     )
     FUNCTION = "generate"
     CATEGORY = "NeronAudio"
@@ -712,17 +660,20 @@ class NeronSongGenerator:
     def generate(self, song_json):
         st = _parse_song(song_json)
         lf = st.get("last_file") if isinstance(st.get("last_file"), dict) else {}
+        if not lf.get("name"):
+            # A prewired generator is an empty channel until the first take.
+            return ({"neron": "sounds", "sounds": []},
+                    {"waveform": torch.zeros((1, 2, 0)), "sample_rate": SAMPLE_RATE}, "")
         path = media_path({"name": lf.get("name", ""), "subfolder": lf.get("subfolder", ""),
                            "type": lf.get("type", "output")}, AUDIO_EXTS)
         if not path:
-            raise RuntimeError("[Neron] Генератор песен: песня ещё не создана. Нажмите «🎵 Создать песню» на ноде, "
-                               "дождитесь готовности, потом Queue. / No song yet: press «Create Song» on the node first.")
+            raise RuntimeError("[Neron] Файл песни не найден. Верните файл или сбросьте генератор. / "
+                               "Song file missing. Restore it or reset the generator: " + str(lf["name"]))
         data = load_audio_file(path)
         title = _one_line(st.get("last_title"), 60) or "Neron Song"
-        out_path = save_wav(data, "NeronSong_" + _slug(title))
         sounds = {"neron": "sounds", "sounds": [{"name": title, "wave": data}]}
         waveform = torch.from_numpy(np.ascontiguousarray(data.T)).float().unsqueeze(0)
-        return (sounds, {"waveform": waveform, "sample_rate": SAMPLE_RATE}, out_path)
+        return (sounds, {"waveform": waveform, "sample_rate": SAMPLE_RATE}, path)
 
 
 NODE_CLASS_MAPPINGS = {"NeronSongGenerator": NeronSongGenerator}

@@ -1,18 +1,20 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
+import { quickStart } from "./studio_help.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { makeUserSized, T, LANG, langSwitcher, relocalize, el } from "./neron_common.js";
+import { makeUserSized, makeHelpReset, T, LANG, langSwitcher, relocalize, el } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Song Generator / Генератор песен 🎵
 //  RU: Пишем песню словами. Идея + стиль + настроение + язык вокала -> «✨ Придумать текст»
 //      (LLM-директор напишет название, описание звука и слова; без LLM — шаблоны) -> «🎵 Создать
 //      песню» (панель сама отправляет граф ACE Music v1 Flash в ComfyUI) -> плеер и «🎛 Открыть
-//      в студии» (загрузчик с песней подключается к Пульту). «🔁 Ещё дубль» — тот же текст,
+//      в студии» (переход к Пульту). «🔁 Ещё дубль» — тот же текст,
 //      новый seed. Язык интерфейса (RU/EN) и язык вокала — независимые переключатели.
 //  EN: Write a song with words. Idea + style + mood + vocal language -> "✨ Write lyrics"
 //      (the LLM director writes title, sound caption and lyrics; without an LLM — templates) ->
 //      "🎵 Create song" (the panel submits the ACE Music v1 Flash graph by itself) -> player and
-//      "🎛 Open in Studio" (a loader with the song is wired into the Pult). "🔁 Another take" —
+//      "🎛 Open in Studio" (go to the mixer). "🔁 Another take" —
 //      same words, new seed. Interface language (RU/EN) and vocal language are independent.
 // ============================================================================
 
@@ -133,7 +135,7 @@ function setupSongUI(node) {
         } catch (e) { return {}; }
     };
     const DEFAULTS = { idea: "", style: "auto", mood: "auto", vocalLang: "en", instrumental: false,
-        duration: DUR_DEF, title: "", caption: "", lyrics: "", simple: true };
+        duration: DUR_DEF, title: "", caption: "", lyrics: "", simple: true, engine: "flash" };
     const S = Object.assign({}, DEFAULTS, readStore().state || {});
     S.simple = S.simple !== false;
     S.duration = Math.max(DUR_MIN, Math.min(DUR_MAX, Math.round((Number(S.duration) || DUR_DEF) / 5) * 5));
@@ -144,6 +146,7 @@ function setupSongUI(node) {
     ["idea", "title", "caption", "lyrics"].forEach((k) => { S[k] = String(S[k] || ""); });
 
     let store = readStore();
+    let lastRequest = store.last_request || "";
     let last = store.last_file && typeof store.last_file === "object" && store.last_file.name ? store.last_file : null;
     let lastInfo = { title: store.last_title || "", seed: store.last_seed ?? null,
         duration: Number(store.last_duration) || 0, source: store.last_source || "" };
@@ -166,6 +169,57 @@ function setupSongUI(node) {
     const llmChip = el("span", "nsg-chip", "LLM: …");
     top.appendChild(aceChip);
     top.appendChild(llmChip);
+    const engine = el("select", "nsg-sel nas-engine");
+    engine.title = T("Быстро: ACE Music Flash. Качество: ACE-Step 1.5 XL SFT, 50 шагов.", "Fast: ACE Music Flash. Quality: ACE-Step 1.5 XL SFT, 50 steps.");
+    engine.setAttribute("aria-label", T("Модель музыки", "Music model"));
+    engine.add(new Option(T("Быстро · Flash", "Fast · Flash"), "flash"));
+    engine.add(new Option(T("Качество · XL", "Quality · XL"), "xl"));
+    engine.onchange = () => { S.engine = engine.value; save(); paintInfo(); fit(); };
+    top.appendChild(engine);
+    const modelsBtn = el("button", "nas-models", T("Модели", "Models"));
+    top.appendChild(modelsBtn);
+    modelsBtn.onclick = async () => {
+        if (modelsBtn.disabled) return;
+        modelsBtn.disabled = true;
+        try {
+            await refreshInfo();
+            const url = "/neron_audio/setup";
+            const read = async options => {
+                const response = await api.fetchApi(url, options);
+                if (!response.ok) throw Error(T("Откройте ComfyUI локально и перезапустите сервер.", "Restart ComfyUI and open it locally."));
+                return response.json();
+            };
+            let job = await read();
+            if (!job.running) {
+                const xl = S.engine === "xl";
+                const selected = xl ? info?.xl : info?.ace;
+                if (!selected || selected.missing_nodes?.length) throw Error(T("Обновите ComfyUI для ACE Music.", "Update ComfyUI for ACE Music."));
+                if (selected.ready && info.llm.ready) {
+                    setStatus(T("ACE и Qwen уже установлены.", "ACE and Qwen are installed."));
+                    return;
+                }
+                const files = [];
+                if (!selected.ready) files.push(xl ? `ACE-Step 1.5 XL SFT · ${selected.size_gb} GB` : "ACE Music Flash · 6.92 GB");
+                if (!info.llm.model) files.push("Qwen 3.5 9B · 5.68 GB");
+                if (!info.llm.exe) files.push("llama-server CPU · 28 MB (Windows x64)");
+                if (!confirm(T("Скачать недостающие компоненты с Hugging Face и GitHub?", "Download missing components from Hugging Face and GitHub?") + "\n\n" + files.join("\n"))) return;
+                const full = !info.llm.ready && (job.win || !!info.llm.exe);
+                if (!full && !info.llm.ready && selected.ready) throw Error(T("Установите runtime/llama-server вручную.", "Install runtime/llama-server manually."));
+                job = await read({method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({full,xl})});
+            }
+            while (job.running && alive) {
+                setStatus(T("Загрузка: ", "Downloading: ") + job.file + " · " + job.percent + "%");
+                await new Promise(resolve => setTimeout(resolve, 1200));
+                job = await read();
+            }
+            if (!alive) return;
+            await refreshInfo();
+            if (job.error) throw Error(job.error);
+            setStatus((S.engine === "xl" ? info?.xl : info?.ace)?.ready && info.llm.ready ? T("ACE и Qwen готовы.", "ACE and Qwen are ready.") :
+                T("Проверьте индикаторы ACE и LLM. Для LLM нужен runtime/llama-server.", "Check ACE and LLM status. LLM requires runtime/llama-server."));
+        } catch (e) { if (alive) setStatus(e.message, true); }
+        finally { modelsBtn.disabled = false; }
+    };
     top.appendChild(el("span", "nsg-sp"));
     const modeSeg = el("span", "nsg-mode");
     const modeSimple = el("button", "", "🙂 " + T("ПРОСТО", "SIMPLE"));
@@ -177,13 +231,18 @@ function setupSongUI(node) {
     modeSeg.appendChild(modeSimple);
     modeSeg.appendChild(modeExpert);
     top.appendChild(modeSeg);
-    const helpBtn = el("button", "nsg-btn", "📖");
+    const helpBtn = el("button", "nsg-btn", T("Справка", "Help"));
     helpBtn.style.background = "#4a4e5a";
     helpBtn.style.height = "24px";
     helpBtn.style.lineHeight = "24px";
     helpBtn.title = T("Как это работает — 4 шага", "How it works — 4 steps");
     top.appendChild(langSwitcher());
     top.appendChild(helpBtn);
+    top.appendChild(makeHelpReset({
+        resetTitleRu: "Сброс: очистить плеер и поля песни, выбрать «Авто», 90 секунд и простой режим",
+        resetTitleEn: "Reset: clear the player and song fields, select Auto, 90 seconds and simple mode",
+        onReset: () => resetDefaults(),
+    }));
     body.appendChild(top);
 
     const help = el("div", "nsg-help");
@@ -193,33 +252,31 @@ function setupSongUI(node) {
             + "the LLM director writes the title, the sound description and the words. No LLM — simple templates are used.<br>"
             + "<b>2.</b> Check the fields: <b>Sound (caption)</b> stays in English (genre, mood, instruments, voice), "
             + "<b>Lyrics</b> are in the vocal language. For instrumental music no lyrics are needed.<br>"
-            + "<b>3.</b> <b>🎵 Create song</b> — ACE Music v1 Flash builds the track right in ComfyUI (the first run is slower: "
+            + "<b>3.</b> <b>🎵 Create song</b> — Flash or XL builds the track right in ComfyUI (the first run is slower: "
             + "the model loads). <b>🔁 Another take</b> — same words, new seed, a different version.<br>"
-            + "<b>4.</b> <b>🎛 Open in Studio</b> — a loader with the song appears next to you and is wired into the Pult: "
-            + "press ▶ on the Pult. Or wire the <b>sounds</b> output into the Studio / Pult and press Queue.<br>"
+            + "<b>4.</b> <b>🎛 Open in Studio</b> takes you to the mixer. Press Play. Turn off S on the song channel to mix other tracks in.<br>"
             + "Model: <b>ace_music_v1_flash_int8_convrot.safetensors</b> (~6.9 GB) in <b>models/checkpoints</b>.")
         : ("<b>4 шага.</b><br>"
             + "<b>1.</b> Опишите идею своими словами (или нажмите пресет) и нажмите <b>✨ Придумать текст</b>: "
             + "LLM-директор напишет название, описание звука и слова. Нет LLM — сработают простые шаблоны.<br>"
             + "<b>2.</b> Проверьте поля: <b>Звук (caption)</b> — по-английски (жанр, настроение, инструменты, голос), "
             + "<b>Текст песни</b> — на языке вокала. Для инструментала слова не нужны.<br>"
-            + "<b>3.</b> <b>🎵 Создать песню</b> — ACE Music v1 Flash соберёт трек прямо в ComfyUI (первый запуск дольше: "
+            + "<b>3.</b> <b>🎵 Создать песню</b> — Flash или XL соберёт трек прямо в ComfyUI (первый запуск дольше: "
             + "грузится модель). <b>🔁 Ещё дубль</b> — те же слова, новый seed, другой вариант.<br>"
-            + "<b>4.</b> <b>🎛 Открыть в студии</b> — рядом появится загрузчик с песней и подключится к Пульту: "
-            + "жмите ▶ на Пульте. Или подключите выход <b>sounds</b> к Студии / Пульту и нажмите Queue.<br>"
+            + "<b>4.</b> <b>🎛 Открыть в студии</b> перенесёт вас к Пульту. Нажмите «Играть». Чтобы добавить другие дорожки, выключите S на канале песни.<br>"
             + "Модель: <b>ace_music_v1_flash_int8_convrot.safetensors</b> (~6.9 ГБ) в <b>models/checkpoints</b>.");
     const HELP_SIMPLE = LANG.cur === "en"
         ? ("<b>It is simple.</b><br>"
             + "Write what the song is about (or press a preset chip) and press <b>🎵 Create song</b>: the director invents the words, "
-            + "ACE Music v1 Flash sings them. Did not like it — <b>🔁 Another take</b>. Liked it — <b>🎛 Open in Studio</b>.<br>"
+            + "Flash or XL sings them. Did not like it — <b>🔁 Another take</b>. Liked it — <b>🎛 Open in Studio</b>.<br>"
             + "Want to edit the words or the sound description yourself? Switch to <b>⚙ Detailed</b> on top.<br>"
             + "Model: <b>ace_music_v1_flash_int8_convrot.safetensors</b> (~6.9 GB) in <b>models/checkpoints</b>.")
         : ("<b>Всё просто.</b><br>"
             + "Напишите, о чём песня (или нажмите пресет), и нажмите <b>🎵 Создать песню</b>: слова придумает музыкальный директор, "
-            + "а ACE Music v1 Flash споёт. Не понравилось — <b>🔁 Ещё дубль</b>. Понравилось — <b>🎛 Открыть в студии</b>.<br>"
+            + "а Flash или XL споёт. Не понравилось — <b>🔁 Ещё дубль</b>. Понравилось — <b>🎛 Открыть в студии</b>.<br>"
             + "Хотите сами поправить слова или описание звука? Переключите <b>⚙ Подробно</b> в шапке.<br>"
             + "Модель: <b>ace_music_v1_flash_int8_convrot.safetensors</b> (~6.9 ГБ) в <b>models/checkpoints</b>.");
-    help.innerHTML = S.simple ? HELP_SIMPLE : HELP_FULL;
+    help.innerHTML = quickStart("NeronSongGenerator") + (S.simple ? HELP_SIMPLE : HELP_FULL);
     body.appendChild(help);
     helpBtn.addEventListener("click", () => {
         help.style.display = help.style.display === "block" ? "none" : "block";
@@ -233,8 +290,9 @@ function setupSongUI(node) {
         if (!stW) return;
         const o = readStore();
         o.state = { idea: S.idea, style: S.style, mood: S.mood, vocalLang: S.vocalLang, instrumental: !!S.instrumental,
-            duration: S.duration, title: S.title, caption: S.caption, lyrics: S.lyrics, simple: !!S.simple };
+            duration: S.duration, title: S.title, caption: S.caption, lyrics: S.lyrics, simple: !!S.simple, engine: S.engine };
         if (last) {
+            o.last_request = lastRequest;
             o.last_file = { name: last.name, subfolder: last.subfolder || "", type: last.type || "output" };
             o.last_title = lastInfo.title || "";
             o.last_seed = lastInfo.seed ?? null;
@@ -267,8 +325,8 @@ function setupSongUI(node) {
     const ideaEl = el("textarea", "nsg-ta");
     ideaEl.rows = 2;
     ideaEl.style.height = "46px";
-    ideaEl.placeholder = T("О чём песня? Своими словами: «песня про летний дождь и встречу на остановке»",
-        "What is the song about? In your own words: “a song about summer rain and a chance meeting”");
+    ideaEl.placeholder = T("О чём песня и как она звучит? Например: «Встреча под дождём. Соул, 88 BPM, тёплый бас, рояль, нежный вокал».",
+        "What’s the story and sound? Try “A chance meeting in the rain. Soul, 88 BPM, warm bass, piano and soft vocals.”");
     ideaEl.addEventListener("keydown", (e) => e.stopPropagation());
     ideaEl.addEventListener("wheel", (e) => e.stopPropagation());
     ideaEl.addEventListener("input", () => { S.idea = ideaEl.value; save(); });
@@ -349,7 +407,7 @@ function setupSongUI(node) {
         T("LLM-директор придумает название, описание звука и слова по вашей идее (без LLM — по шаблону)",
             "The LLM director writes the title, sound description and lyrics from your idea (template without an LLM)"));
     const btnGo = mkBtn("🎵 " + T("СОЗДАТЬ ПЕСНЮ", "CREATE SONG"), "#3fa34d",
-        T("Сгенерировать песню (ACE Music v1 Flash): 30–60 секунд", "Generate the song (ACE Music v1 Flash): 30–60 seconds"));
+        T("Создать песню. Для нового варианта с теми же настройками нажмите «Ещё дубль».", "Create a song. Use Another take for a new version with the same settings."));
     const btnAgain = mkBtn("🔁 " + T("ЕЩЁ ДУБЛЬ", "ANOTHER TAKE"), "#3b6fb6",
         T("Тот же текст и настройки, новый seed — другой вариант песни", "Same words and settings, new seed — another version of the song"));
     const btnStop = mkBtn("⏹ " + T("СТОП", "STOP"), "#b3414a",
@@ -422,8 +480,7 @@ function setupSongUI(node) {
     btnOpen.style.background = "#d97706";
     btnOpen.style.height = "26px";
     btnOpen.style.lineHeight = "26px";
-    btnOpen.title = T("Создать загрузчик с этой песней и подключить его к Пульту (вход audio_N)",
-        "Create a loader with this song and wire it into the Pult (input audio_N)");
+    btnOpen.title = T("Перейти к Пульту. Если провод снят, подключить песню.", "Go to the mixer. Reconnect the song if disconnected.");
     resRow.appendChild(lastLbl);
     resRow.appendChild(btnOpen);
     resBox.appendChild(resRow);
@@ -462,7 +519,7 @@ function setupSongUI(node) {
         btnGo.classList.toggle("nsg-big", sm);
         modeSimple.classList.toggle("on", sm);
         modeExpert.classList.toggle("on", !sm);
-        help.innerHTML = sm ? HELP_SIMPLE : HELP_FULL;
+        help.innerHTML = quickStart("NeronSongGenerator") + (sm ? HELP_SIMPLE : HELP_FULL);
         paintInfo();
         fit();
     }
@@ -475,6 +532,7 @@ function setupSongUI(node) {
     }
 
     function syncFields() {
+        engine.value = S.engine === "xl" ? "xl" : "flash";
         ideaEl.value = S.idea;
         titleEl.value = S.title;
         capEl.value = S.caption;
@@ -496,14 +554,57 @@ function setupSongUI(node) {
         const url = api.apiURL("/view?" + q);
         audioEl.src = url;
         const bits = [lastInfo.title || last.name];
-        if (lastInfo.duration) bits.push(Math.round(lastInfo.duration) + T(" с", " s"));
+        audioEl.onloadedmetadata = () => {
+            if (!Number.isFinite(audioEl.duration)) return;
+            lastInfo.duration = audioEl.duration;
+            lastLbl.textContent = [...bits, Math.round(audioEl.duration) + T(" с", " s")].join(" · ");
+            save();
+        };
         if (lastInfo.seed !== null && lastInfo.seed !== undefined && lastInfo.seed !== "") bits.push("seed " + lastInfo.seed);
         lastLbl.textContent = bits.join(" · ");
         lastLbl.title = (last.subfolder ? last.subfolder + "/" : "") + last.name;
     }
 
+    function resetDefaults() {
+        if (busy || busyDirect) {
+            setStatus(T("Идёт генерация — дождитесь окончания или нажмите СТОП", "Generation is running — wait or press STOP"), true);
+            return;
+        }
+        Object.assign(S, DEFAULTS);
+        audioEl.pause();
+        audioEl.onloadedmetadata = null;
+        audioEl.removeAttribute("src");
+        audioEl.load();
+        last = null;
+        lastRequest = "";
+        lastInfo = { title: "", seed: null, duration: 0, source: "" };
+        if (stW) stW.value = "{}";
+        directDone = "";
+        syncFields();
+        showResult();
+        applyLayout();
+        save();
+        setStatus(T("Настройки сброшены: поля пустые, стиль и настроение «Авто», 90 секунд, простой режим",
+            "Settings reset: fields empty, style and mood Auto, 90 seconds, simple mode"), false);
+    }
+
+    function updateGenerationState() {
+        node.neronGenerating = busy || busyDirect;
+        if (!node.neronGenerating && node.neronPendingLanguage) {
+            setTimeout(() => {
+                if (!alive || node.neronGenerating) return;
+                const refresh = node.neronPendingLanguage;
+                delete node.neronPendingLanguage;
+                refresh?.();
+            }, 0);
+        }
+    }
+
     function setBusy(b) {
         busy = !!b;
+        engine.disabled = busy || busyDirect;
+        if (!busy) curPid = "";
+        updateGenerationState();
         btnGo.disabled = busy || busyDirect;
         btnAgain.disabled = busy || busyDirect;
         btnIdea.disabled = busy || busyDirect;
@@ -512,6 +613,8 @@ function setupSongUI(node) {
 
     function setDirect(b) {
         busyDirect = !!b;
+        engine.disabled = busy || busyDirect;
+        updateGenerationState();
         btnGo.disabled = busy || busyDirect;
         btnAgain.disabled = busy || busyDirect;
         btnIdea.disabled = busy || busyDirect;
@@ -530,15 +633,16 @@ function setupSongUI(node) {
             llmChip.className = "nsg-chip warn";
             return;
         }
-        const ace = info.ace || {};
+        const xl = S.engine === "xl";
+        const ace = (xl ? info.xl : info.ace) || {};
         aceChip.style.display = (sm && ace.ready) ? "none" : "";
-        aceChip.textContent = "ACE: " + (ace.ready ? T("готово", "ready")
+        aceChip.textContent = (xl ? "XL: " : "ACE: ") + (ace.ready ? T("готово", "ready")
             : (ace.missing_nodes && ace.missing_nodes.length ? T("нужны ноды ACE", "ACE nodes missing") : T("нет модели", "no model")));
         aceChip.className = "nsg-chip " + (ace.ready ? "ok" : "bad");
         aceChip.title = ace.ready
             ? T("Модель на месте: ", "Model found: ") + ace.model
-            : T(`Скачайте ${ace.filename} (~${ace.size_gb} ГБ) в models/checkpoints (в ComfyUI Desktop — ComfyUI-Shared\\models\\checkpoints): `,
-                `Download ${ace.filename} (~${ace.size_gb} GB) into models/checkpoints (ComfyUI Desktop: ComfyUI-Shared\\models\\checkpoints): `) + ace.url;
+            : T(`Нажмите «Модели» внизу для загрузки (${ace.size_gb || "?"} ГБ).`,
+                `Click Models at the bottom to download (${ace.size_gb || "?"} GB).`);
         const llm = info.llm || {};
         llmChip.textContent = "LLM: " + (llm.ready ? T("готов", "ready") : T("шаблоны", "templates"));
         llmChip.className = "nsg-chip " + (llm.ready ? "ok" : "warn");
@@ -550,7 +654,7 @@ function setupSongUI(node) {
 
     async function refreshInfo() {
         try {
-            const r = await api.fetchApi("/neron/song/info?t=" + Date.now());
+            const r = await api.fetchApi("/neron_audio/song/info?t=" + Date.now());
             const d = await r.json();
             if (!alive) return;
             info = d && d.ok ? d : null;
@@ -568,19 +672,24 @@ function setupSongUI(node) {
 
     async function writeLyrics() {
         if (busy || busyDirect) return false;
+        const requested = JSON.stringify(S);
         setDirect(true);
         const llmReady = !!(info && info.llm && info.llm.ready);
         setStatus(llmReady
             ? T("Придумываю текст… LLM загружается (первый раз до 1–2 минут)", "Writing lyrics… the LLM is loading (first run up to 1–2 min)")
             : T("Придумываю текст по шаблону (LLM не найден)…", "Writing lyrics from a template (no LLM found)…"));
         try {
-            const r = await api.fetchApi("/neron/song/direct", {
+            const r = await api.fetchApi("/neron_audio/song/direct", {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ idea: S.idea, style: S.style, mood: S.mood, vocal_lang: S.vocalLang,
                     instrumental: S.instrumental, duration: S.duration }),
             });
             const d = await r.json();
             if (!alive) return false;
+            if (requested !== JSON.stringify(S)) {
+                setStatus(T("Настройки изменились. Запустите ещё раз.", "Settings changed. Please try again."), true);
+                return false;
+            }
             if (!d.ok) throw new Error(d.error || ("HTTP " + r.status));
             S.title = d.title || S.title;
             S.caption = d.caption || "";
@@ -667,18 +776,23 @@ function setupSongUI(node) {
         const take = (output) => {
             const a = output && Array.isArray(output.audio) ? output.audio[0] : null;
             if (!a || !a.filename) return false;
+            if (got) return true;
             got = true;
+            const firstTake = !last;
+            lastRequest = pending.signature;
             last = { name: a.filename, subfolder: a.subfolder || "", type: a.type || "output" };
             lastInfo = { title: (pending && pending.title) || "", seed: pending ? pending.seed : null,
-                duration: (pending && pending.duration) || 0, source: "ace" };
+                duration: 0, source: S.engine };
             showResult();
             save();
+            if (firstTake) for (const m of node.graph?._nodes || []) m.neronFirstSong?.(node);
             fit();
             return true;
         };
         evs.executing = (e) => {
             // событие executing приходит как строка id ноды, без prompt_id
             if (myRun !== runId || !busy || !alive) return;
+            if (S.engine === "xl") return;
             const s = STEPS[String(e ? e.detail : "")];
             if (s) setStatus(T(s[0], s[1]));
         };
@@ -733,14 +847,13 @@ function setupSongUI(node) {
         setBusy(false);
         let msg = g.error || T("Не удалось подготовить запуск", "Could not prepare the run");
         if (g.code === "no_model" && g.url) {
-            msg += T(` Скачайте ${g.model} (~6.9 ГБ) в models/checkpoints (в ComfyUI Desktop — ComfyUI-Shared\\models\\checkpoints): ${g.url} — и перезапустите ComfyUI.`,
-                ` Download ${g.model} (~6.9 GB) into models/checkpoints (ComfyUI Desktop: ComfyUI-Shared\\models\\checkpoints): ${g.url} — then restart ComfyUI.`);
+            msg += T(" Нажмите «Модели» внизу ноды.", " Click Models at the bottom of the node.");
             refreshInfo();
         }
         setStatus(msg, true);
     }
 
-    async function createSong() {
+    async function createSong(newTake = false) {
         if (busy || busyDirect) return;
         const caption = S.caption.trim();
         const lyrics = S.instrumental ? "" : S.lyrics.trim();
@@ -754,22 +867,28 @@ function setupSongUI(node) {
                 "No lyrics. Type the words, press “✨ Write lyrics”, or switch to Instrumental."), true);
             return;
         }
+        const request = [caption, lyrics, S.duration, S.title, !!S.instrumental];
+        if (S.engine === "xl") request.push("xl", S.vocalLang);
+        const signature = JSON.stringify(request);
+        if (!newTake && last && signature === lastRequest && !audioEl.error) {
+            setStatus(T("Эта песня уже в плеере. Для нового варианта нажмите «Ещё дубль».",
+                "This song is already in the player. Choose Another take for a new version."));
+            return;
+        }
+        const myRun = ++runId;
         setBusy(true);
         try {
             const seed = Math.floor(Math.random() * 0xFFFFFFFF);
-            setStatus(T("Готовлю граф ACE Music Flash…", "Preparing the ACE Music Flash graph…"));
-            const gr = await api.fetchApi("/neron/song/graph", {
+            setStatus(T("Готовлю модель…", "Preparing the model…"));
+            const gr = await api.fetchApi("/neron_audio/song/graph", {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ caption, lyrics, duration: S.duration, seed, title: S.title, instrumental: S.instrumental }),
+                body: JSON.stringify({ caption, lyrics, duration: S.duration, seed, title: S.title, instrumental: S.instrumental, engine:S.engine, language:S.vocalLang }),
             });
             const g = await gr.json();
-            if (!alive) { setBusy(false); return; }
+            if (!alive || myRun !== runId) return;
             if (!g.ok) { showGraphError(g); return; }
-            runId += 1;
-            const myRun = runId;
             const pid = (crypto && crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(16) + "-" + Math.random().toString(16).slice(2)));
-            curPid = pid;
-            pending = { title: g.title, seed: g.seed, duration: Math.round(Number(S.duration) || 0) };
+            pending = { title: g.title, seed: g.seed, signature };
             const body = {
                 client_id: api.clientId ?? api.initialClientId,
                 prompt_id: pid,
@@ -778,7 +897,9 @@ function setupSongUI(node) {
             };
             watchRun(myRun, pid);
             setStatus(T(`Отправляю в ComfyUI… (seed ${g.seed})`, `Sending to ComfyUI… (seed ${g.seed})`));
+            btnStop.disabled = true;
             const r = await api.fetchApi("/prompt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+            if (myRun !== runId || !busy) return;
             if (!alive) { stopWatch(); return; }
             if (!r.ok) {
                 const j = await r.json().catch(() => null);
@@ -787,13 +908,20 @@ function setupSongUI(node) {
                 setStatus(T("ComfyUI отклонил запуск: ", "ComfyUI rejected the run: ") + describePromptError(j, r.status), true);
                 return;
             }
+            const accepted = await r.json();
+            if (myRun !== runId || !busy) return;
+            curPid = accepted.prompt_id || pid;
+            if (curPid !== pid) watchRun(myRun, curPid);
             setStatus(T("Песня в работе…", "The song is in progress…"));
         } catch (e) {
+            if (myRun !== runId) return;
             stopWatch();
             if (alive) {
                 setBusy(false);
                 setStatus(T("Ошибка: ", "Error: ") + (e && e.message ? e.message : e), true);
             }
+        } finally {
+            if (myRun === runId) btnStop.disabled = false;
         }
     }
 
@@ -801,13 +929,19 @@ function setupSongUI(node) {
         if (!busy) return;
         const myRun = runId, pid = curPid;
         setStatus(T("Останавливаю…", "Stopping…"));
+        if (!pid) {
+            runId++;
+            setBusy(false);
+            setStatus(T("⏹ Остановлено", "⏹ Stopped"));
+            return;
+        }
         try {
-            if (pid) {
-                await api.fetchApi("/queue", { method: "POST", headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ delete: [pid] }) });
-            }
-        } catch (e) { /* уже запущено — прервём ниже */ }
-        try { await api.fetchApi("/interrupt", { method: "POST" }); } catch (e) { /* ок */ }
+            const res = await api.fetchApi("/jobs/" + encodeURIComponent(pid) + "/cancel", { method: "POST" });
+            if (!res.ok) throw new Error("HTTP " + res.status);
+        } catch (e) {
+            if (busy && myRun === runId) setStatus(T("Не удалось остановить задачу: ", "Could not stop this job: ") + e.message, true);
+            return;
+        }
         // если задача ещё стояла в очереди и её просто удалили, события не будет — снимаем «занято» сами
         setTimeout(() => {
             if (!alive || myRun !== runId || !busy) return;
@@ -818,7 +952,7 @@ function setupSongUI(node) {
         }, 1500);
     }
 
-    // ---------- «Открыть в студии»: загрузчик с песней -> Пульт ----------
+    // ---------- «Открыть в студии»: генератор → Пульт ----------
 
     function ensureSlot(mixer) {
         const ins = mixer.inputs || [];
@@ -845,7 +979,18 @@ function setupSongUI(node) {
             return;
         }
         const all = g._nodes || [];
+        const value = (last.subfolder ? last.subfolder + "/" : "") + last.name + " [" + (last.type || "output") + "]";
+        const loaders = all.filter(n => (n.comfyClass || n.type) === "NeronAudioLoader"
+            && n.widgets?.some(w => w.name === "audio_file" && w.value === value));
         const mixers = all.filter((n) => (n.comfyClass || n.type) === "NeronMixer");
+        const wired = mixers.find(m => m.inputs.some((input, i) => /^audio_\d+$/.test(input.name)
+                && (m.getInputNode(i) === node || loaders.includes(m.getInputNode(i)))));
+        if (wired) {
+            audioEl.pause();
+            app.canvas?.centerOnNode?.(wired);
+            setStatus(T("Песня уже на Пульте. Нажмите «Играть».", "Song is on the mixer. Press Play."));
+            return;
+        }
         let mixer = null, slot = 0;
         for (const m of mixers) {
             const s = ensureSlot(m);
@@ -863,19 +1008,19 @@ function setupSongUI(node) {
             slot = ensureSlot(mixer);
             created = true;
         }
-        const loader = L.createNode("NeronAudioLoader");
-        if (!loader) { setStatus(T("Нода Neron Audio Loader не найдена — перезапустите ComfyUI.", "Neron Audio Loader node not found — restart ComfyUI."), true); return; }
-        loader.pos = [mx - 330, my + 70];
-        const fw = (loader.widgets || []).find((w) => w.name === "audio_file");
-        const value = (last.subfolder ? last.subfolder + "/" : "") + last.name + " [" + (last.type || "output") + "]";
-        if (fw) fw.value = value;
-        g.add(loader);
-        if (typeof loader.neronReload === "function") loader.neronReload();
         const idx = (mixer.inputs || []).findIndex((i) => i.name === "audio_" + slot);
-        if (idx >= 0 && loader.outputs && loader.outputs.length) loader.connect(0, mixer, idx);
+        const out = node.outputs.findIndex(o => o.name === "audio");
+        if (idx >= 0 && out >= 0) node.connect(out, mixer, idx);
         try { g.setDirtyCanvas(true, true); } catch (e) { /* ок */ }
-        setStatus(T(`🎛 Песня открыта в студии: загрузчик «${last.name}» подключён к Пульту (вход audio_${slot}${created ? ", Пульт создан рядом" : ""}). Жмите ▶ на Пульте — песня зазвучит и пойдёт дальше в Студию.`,
-            `🎛 Song opened in the studio: loader “${last.name}” is wired into the Pult (input audio_${slot}${created ? ", a new Pult was created next to it" : ""}). Press ▶ on the Pult — the song plays and flows on to the Studio.`));
+        if (idx < 0 || mixer.inputs[idx].link == null) {
+            if (created) g.remove(mixer);
+            setStatus(T("Не удалось подключить песню. Проверьте входы Пульта.", "Could not connect the song. Check the mixer inputs."), true);
+            return;
+        }
+        audioEl.pause();
+        app.canvas?.centerOnNode?.(mixer);
+        setStatus(T(`Песня подключена к Пульту (audio_${slot}). Нажмите ▶ на Пульте.`,
+            `Song connected to the mixer (audio_${slot}). Press ▶ on the mixer.`));
     }
 
     // ---------- обработчики ----------
@@ -886,7 +1031,10 @@ function setupSongUI(node) {
     modeExpert.addEventListener("click", () => setSimple(false));
     btnIdea.addEventListener("click", writeLyrics);
     btnGo.addEventListener("click", () => { if (S.simple) oneClick(); else createSong(); });
-    btnAgain.addEventListener("click", () => { if (S.simple) oneClick(); else createSong(); });
+    btnAgain.addEventListener("click", () => {
+        if (S.simple && (!drafted() || directDone !== directSig())) oneClick();
+        else createSong(true);
+    });
     btnStop.addEventListener("click", stopSong);
     btnOpen.addEventListener("click", openInStudio);
     capEl.addEventListener("input", () => { S.caption = capEl.value; updateCounts(); save(); });
@@ -895,7 +1043,7 @@ function setupSongUI(node) {
     syncFields();
     showResult();
 
-    const dom = node.addDOMWidget("neron_song", "neron_song", root, { serialize: false, hideOnZoom: false });
+    const dom = addStudioWidget(node, "neron_song", "neron_song", root, { serialize: false, hideOnZoom: false });
     sizer = makeUserSized(node, dom, root, { minH: 260, autoH: () => Math.max(120, body.offsetHeight + 16) });
     const wanted = node.computeSize ? node.computeSize() : [680, 560];
     const w = Math.min(Math.max(wanted[0] || 0, 660), 760);
@@ -905,6 +1053,7 @@ function setupSongUI(node) {
 
     node.neronReload = () => {
         const st = readStore();
+        lastRequest = st.last_request || "";
         Object.assign(S, DEFAULTS, st.state || {});
         S.duration = Math.max(DUR_MIN, Math.min(DUR_MAX, Math.round((Number(S.duration) || DUR_DEF) / 5) * 5));
         if (S.vocalLang !== "ru") S.vocalLang = "en";

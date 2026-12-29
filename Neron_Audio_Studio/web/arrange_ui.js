@@ -1,6 +1,8 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
+import { quickStart } from "./studio_help.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { neronTap, createProjectBar, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { neronTap, createProjectBar, makeHelpReset, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Field / Поле
@@ -14,7 +16,7 @@ import { neronTap, createProjectBar, T, LANG, langSwitcher, relocalize } from ".
 //      Watch and listen right away, no Queue needed.
 //
 //  Оптимизация / performance:
-//   * один общий звуковой движок на страницу (window.__neronAudioCtx);
+//   * один общий звуковой движок на страницу (window.__nasAudioCtx);
 //   * окно ничего не рисует, пока закрыто; дорожки перерисовываются только
 //     при изменениях, во время игры двигается лишь линия-курсор (отдельный слой);
 //   * волны и превью кадров считаются один раз и кешируются.
@@ -58,11 +60,11 @@ let uidN = 0;
 const uid = () => Date.now().toString(36) + (uidN++).toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 
 function getCtx() {
-    if (!window.__neronAudioCtx) {
+    if (!window.__nasAudioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        window.__neronAudioCtx = new AC();
+        window.__nasAudioCtx = new AC();
     }
-    return window.__neronAudioCtx;
+    return window.__nasAudioCtx;
 }
 
 function viewUrl(v) {
@@ -288,7 +290,7 @@ function showHelp() {
     const box = el("div");
     box.style.cssText = "background:#1a1a1a;color:#e0e0e0;border:1px solid #444;border-radius:8px;padding:20px;max-width:820px;max-height:85vh;" +
         "overflow-y:auto;font:13px/1.5 monospace;white-space:pre-wrap;box-shadow:0 8px 32px rgba(0,0,0,0.8);";
-    box.textContent = LANG.cur === "en" ? HELP_EN : HELP_RU;
+    box.textContent = quickStart("NeronArrange", true) + T(HELP_RU, HELP_EN);
     const btn = el("button", "", T("Закрыть", "Close"));
     btn.style.cssText = "display:block;margin:16px auto 0;padding:8px 24px;background:#2a5d9c;color:#fff;border:none;border-radius:4px;cursor:pointer;font:13px sans-serif;";
     btn.onclick = () => overlay.remove();
@@ -374,13 +376,13 @@ const specBufKey = (spec) => "s|" + hashString(JSON.stringify(spec));
 const vaBufKey = (v) => "va|" + mediaKey(v);
 
 function loadFileBuf(s) {
-    return loadBuf(fileBufKey(s), () => postJson("/neron/preview_wav", { type: "file", name: s.name, subfolder: s.subfolder || "", kind: s.type || "input", start: 0, end: 0 }));
+    return loadBuf(fileBufKey(s), () => postJson("/neron_audio/preview_wav", { type: "file", name: s.name, subfolder: s.subfolder || "", kind: s.type || "input", start: 0, end: 0 }));
 }
 function loadSpecBuf(spec) {
-    return loadBuf(specBufKey(spec), () => postJson("/neron/preview_wav", spec));
+    return loadBuf(specBufKey(spec), () => postJson("/neron_audio/preview_wav", spec));
 }
 function loadVideoAudio(v) {
-    return loadBuf(vaBufKey(v), () => api.fetchApi(`/neron/video_audio?filename=${encodeURIComponent(v.name)}&subfolder=${encodeURIComponent(v.subfolder || "")}&type=${encodeURIComponent(v.type || "input")}&t=${Date.now()}`));
+    return loadBuf(vaBufKey(v), () => api.fetchApi(`/neron_audio/video_audio?filename=${encodeURIComponent(v.name)}&subfolder=${encodeURIComponent(v.subfolder || "")}&type=${encodeURIComponent(v.type || "input")}&t=${Date.now()}`));
 }
 function loadInfo(v) {
     const key = mediaKey(v);
@@ -390,7 +392,7 @@ function loadInfo(v) {
     media.infos.set(key, e);
     e.p = (async () => {
         try {
-            const res = await api.fetchApi(`/neron/video_info?filename=${encodeURIComponent(v.name)}&subfolder=${encodeURIComponent(v.subfolder || "")}&type=${encodeURIComponent(v.type || "input")}`);
+            const res = await api.fetchApi(`/neron_audio/video_info?filename=${encodeURIComponent(v.name)}&subfolder=${encodeURIComponent(v.subfolder || "")}&type=${encodeURIComponent(v.type || "input")}`);
             const d = await res.json();
             if (!d.ok) throw new Error(d.error || "error");
             e.info = d;
@@ -410,7 +412,7 @@ async function uploadFile(file) {
     if (!isVideo && !isAudio) throw new Error(T("это не звук и не видео: ", "not audio or video: ") + file.name);
     const fd = new FormData();
     fd.append("file", file, file.name);
-    const res = await api.fetchApi(isVideo ? "/neron/upload_video" : "/neron/upload_audio", { method: "POST", body: fd });
+    const res = await api.fetchApi(isVideo ? "/neron_audio/upload_video" : "/neron_audio/upload_audio", { method: "POST", body: fd });
     const d = await res.json();
     if (!d.ok) throw new Error(d.error || "upload error");
     return { kind: isVideo ? "video" : "audio", ref: { name: d.name, subfolder: d.subfolder, type: d.type } };
@@ -665,16 +667,16 @@ function setupFieldUI(node) {
                 if (i0 && i0.link !== null && i0.link !== undefined) { id = i0.link; continue; }
                 return null;
             }
-            return o;
+            return { node: o, slot: link.origin_slot };
         }
         return null;
     }
-    function describe(o) {
+    function describe(o, slot) {
         const cls = o.comfyClass || o.type;
         const title = o.title || cls;
         const kit = String(widgetValue(o, "kit_name") || "default").trim() || "default";
         const bpm = clamp(Number(widgetValue(o, "bpm")) || 90, 40, 300);
-        if (cls === "NeronDrumMachine") return { label: "Drum Machine", sub: title, spec: { type: "drum", kit_name: kit, bpm, json: String(widgetValue(o, "pattern_json") || "{}") } };
+        if (cls === "NeronDrumMachine" || (cls === "NeronMusic" && slot === 3)) return { label: T("Барабаны", "Drums"), sub: title, spec: { type: "drum", kit_name: kit, bpm, json: String(widgetValue(o, "pattern_json") || "{}") } };
         if (cls === "NeronPianoRoll") return { label: "Piano Roll", sub: title, spec: { type: "piano", kit_name: kit, bpm, json: String(widgetValue(o, "project_json") || "{}") } };
         if (cls === "NeronAudioLoader" || cls === "LoadAudio") {
             const f = parseFileValue(widgetValue(o, cls === "LoadAudio" ? "audio" : "audio_file"));
@@ -690,7 +692,7 @@ function setupFieldUI(node) {
             if (s.inp.link === null || s.inp.link === undefined) continue;
             const o = resolveNode(s.inp.link);
             if (!o) continue;
-            const d = describe(o);
+            const d = describe(o.node, o.slot);
             m.set(s.inp.name, { ...d, key: d.spec ? specBufKey(d.spec) : "" });
         }
         return m;
@@ -767,8 +769,14 @@ function setupFieldUI(node) {
     const cStop = mk("■", "#b3414a", T("Пауза", "Pause"));
     const cTime = el("span", "nf-time", "0:00.00");
     const cOpen = mk("🎬 " + T("ОТКРЫТЬ ПОЛЕ", "OPEN FIELD"), "#6b4fb3", T("Открыть большое окно поля", "Open the big field window"));
-    const cHelp = mk("📖", null, T("Справка", "Help"), "sm");
+    const cHelp = mk(T("Справка", "Help"), null, T("Справка", "Help"), "sm");
     [cPlay, cStop, cTime, cOpen, langSwitcher(), cHelp].forEach((b) => bar.appendChild(b));
+    bar.appendChild(makeHelpReset({
+        node,
+        resetTitleRu: "Сброс Поля: убрать все ролики и дорожки, громкость 90%",
+        resetTitleEn: "Reset the Field: remove all clips and tracks, volume 90%",
+        onReset: () => resetDefaults(),
+    }));
     card.appendChild(bar);
     const status = el("div", "nf-status", "");
     card.appendChild(status);
@@ -1209,7 +1217,7 @@ function setupFieldUI(node) {
         const zoomIn = mk("＋", null, T("Крупнее (Ctrl+колёсико)", "Zoom in (Ctrl+wheel)"), "sm");
         const zoomFit = mk("⤢", null, T("Показать всё", "Fit all"), "sm");
         const expBtn = mk("⚙ " + T("ЭКСПЕРТ", "EXPERT"), null, T("Точные настройки", "Fine settings"), "sm");
-        const help = mk("📖", null, T("Справка", "Help"), "sm");
+        const help = mk(T("Справка", "Help"), null, T("Справка", "Help"), "sm");
         const build = mk("💾 " + T("СОБРАТЬ", "BUILD"), "#8e44ad", T("Сохранить звук (WAV) и видео (mp4)", "Save the sound (WAV) and the video (mp4)"));
         const full = mk("⛶", null, T("На весь экран", "Full screen"), "sm");
         const close = mk("✕", "#7a3b3b", T("Закрыть окно (Esc)", "Close the window (Esc)"), "sm");
@@ -2329,7 +2337,7 @@ function setupFieldUI(node) {
 
     async function menuVideo(anchor) {
         if (F.video.clips.length >= MAX_VIDEO) { setStatus(T("Роликов не больше 24. Уберите один (✕ в его строке)", "No more than 24 clips. Remove one (✕ in its row)"), true); return; }
-        const vids_ = await fetchList("/neron/list_videos", "videos");
+        const vids_ = await fetchList("/neron_audio/list_videos", "videos");
         showMenu(anchor, [
             { title: "", items: [{ label: "⬆ " + T("Загрузить с компьютера...", "Upload from computer..."), action: () => { W.fileIn.accept = "video/*,.mp4,.webm,.mov,.m4v"; W.fileIn.click(); } }] },
             { title: T("РОЛИКИ (input / output)", "CLIPS (input / output)"), always: true, empty: T("роликов нет", "no clips"),
@@ -2338,7 +2346,7 @@ function setupFieldUI(node) {
     }
 
     async function menuAudio(anchor, track, at) {
-        const files = await fetchList("/neron/list_audio", "files");
+        const files = await fetchList("/neron_audio/list_audio", "files");
         const ins = [];
         for (const s of audioSlots()) {
             const d = inputs.get(s.inp.name);
@@ -2518,7 +2526,7 @@ function setupFieldUI(node) {
         setStatus(T("Собираю... (видео может занять до минуты)", "Building... (video can take up to a minute)"));
         W.build.disabled = true;
         try {
-            const res = await postJson("/neron/arrange_render", {
+            const res = await postJson("/neron_audio/arrange_render", {
                 json: JSON.stringify(F), inputs: node.neronArrangeInputs(), save_name: getWidget("save_name")?.value || "neron_field",
                 with_video: F.video.clips.length > 0,
             });
@@ -2609,13 +2617,13 @@ function setupFieldUI(node) {
 
     const manual = () => node.properties.arr_manual === true;
     const curH = () => (manual() ? Math.max(CARD_MIN, Number(node.properties.arr_card_h) || CARD_DEF) : CARD_DEF);
-    const widget = node.addDOMWidget("neron_field", "neron_field", card, {
+    const widget = addStudioWidget(node, "neron_field", "neron_field", card, {
         serialize: false, hideOnZoom: false,
-        getMinHeight: () => CARD_MIN, getHeight: () => curH(), getMaxHeight: () => curH(),
+        getMinHeight: () => FOOTER_H + CARD_MIN, getHeight: () => FOOTER_H + curH(), getMaxHeight: () => FOOTER_H + curH(),
     });
     widget.computeSize = (width) => {
-        if (manual() && app.canvas?.resizing_node === node) return [width, CARD_MIN];
-        return [width, curH()];
+        if (manual() && app.canvas?.resizing_node === node) return [width, FOOTER_H + CARD_MIN];
+        return [width, FOOTER_H + curH()];
     };
     let fitting = false;
     function layoutCard() {
@@ -2625,7 +2633,7 @@ function setupFieldUI(node) {
     function ensureFits() {
         const top = widget.last_y;
         if (top == null || fitting) return;
-        const need = Math.round(top + curH() + 10);
+        const need = Math.round(top + FOOTER_H + curH() + 10);
         if (node.size[1] < need || (!manual() && Math.abs(node.size[1] - need) > 2)) {
             fitting = true;
             node.setSize([node.size[0], need]);
@@ -2640,7 +2648,7 @@ function setupFieldUI(node) {
         if (!fitting && app.canvas?.resizing_node === node) {
             node.properties.arr_manual = true;
             const top = widget.last_y;
-            if (top != null) node.properties.arr_card_h = Math.max(CARD_MIN, Math.round(node.size[1] - top - 10));
+            if (top != null) node.properties.arr_card_h = Math.max(CARD_MIN, Math.round(node.size[1] - top - FOOTER_H - 10));
         }
         requestAnimationFrame(layoutCard);
         return r;
@@ -2681,6 +2689,27 @@ function setupFieldUI(node) {
     const sz = node.computeSize ? node.computeSize() : [560, 380];
     node.setSize([Math.max(sz[0], 560), Math.max(sz[1], 200)]);
     setTimeout(() => { layoutCard(); ensureFits(); }, 50);
+
+    // Сброс Поля к значениям по умолчанию / Reset the Field to defaults
+    function resetDefaults() {
+        pause();
+        F = blankField();
+        sel = null;
+        undoS.length = 0; redoS.length = 0;
+        if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+        if (fieldW) {
+            fieldW.value = JSON.stringify(F);
+            if (typeof fieldW.callback === "function") { try { fieldW.callback(fieldW.value); } catch (e) { /* ок */ } }
+        }
+        changed(true);
+        syncVideoEls();
+        ensureMedia();
+        if (win) { buildHeads(); buildSel(); buildExpert(); layoutStage(); fitZoom(); requestDraw(); }
+        layoutCard();
+        ensureFits();
+        setStatus(T("Поле сброшено: ролики и дорожки убраны, громкость 90%, сетка включена",
+            "Field reset: clips and tracks removed, volume 90%, snap on"));
+    }
 
     node.neronSyncInputs = () => { syncInputs(); tick(); };
     node.neronReload = () => {

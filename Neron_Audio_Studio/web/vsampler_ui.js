@@ -1,6 +1,8 @@
+import { addStudioWidget, FOOTER_H } from "./neron_common.js";
+import { quickStart } from "./studio_help.js";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { makeUserSized, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
+import { makeUserSized, makeHelpReset, T, LANG, langSwitcher, relocalize } from "./neron_common.js";
 
 // ============================================================================
 //  Neron Video Sampler / Видео-сэмплер
@@ -258,12 +260,17 @@ function setupVSampler(node) {
     muteBtn.title = T("Убрать звук роликов совсем (и здесь, и в Пульте, и в готовом видео)", "Remove the clip sound completely (here, in the Pult and in the final video)");
     const fitBtn = el("button", "nvs-btn sm", "⤢");
     fitBtn.title = T("Показать весь монтаж", "Fit the whole edit");
-    const helpBtn = el("button", "nvs-btn sm", "📖");
+    const helpBtn = el("button", "nvs-btn sm", T("Справка", "Help"));
     helpBtn.title = T("Помощь", "Help");
     const status = el("div", "nvs-status");
     const xBtn = el("button", "nvs-btn sm", "⚙ " + T("ДЛЯ СПЕЦОВ", "EXPERT"));
     xBtn.title = T("Тонкие настройки: резать в долю", "Fine settings: cut on the beat");
     [bypBtn, playBtn, stopBtn, muteBtn, fitBtn, status, xBtn, langSwitcher(), helpBtn].forEach((b) => bar.appendChild(b));
+    bar.appendChild(makeHelpReset({
+        resetTitleRu: "Сброс Видео-сэмплера: ПРОПУСТИТЬ включена, монтаж пуст, звук роликов включён, сетка выключена",
+        resetTitleEn: "Reset the Video Sampler: BYPASS on, empty edit, clip sound on, snap off",
+        onReset: () => resetDefaults(),
+    }));
     root.appendChild(bar);
     const xrow = el("div", "nvs-bar");
     xrow.style.cssText = "display:none;background:#20232a;border:1px dashed #3a3e49;border-radius:6px;padding:4px 8px";
@@ -293,6 +300,7 @@ function setupVSampler(node) {
             + "<b>4) Переход.</b> Выделите кусок (не первый): в нижней строке выберите вид в «⟷ Переход» (наплыв, через тьму, через свет, шторка, растворение, круг, проявление) и потяните ползунок длины (0 — резкая склейка). Или мышкой: надвиньте кусок на предыдущий — жёлтый клин и есть переход. Кнопка «⇉ КО ВСЕМ СКЛЕЙКАМ» ставит такой же переход на все стыки.<br>"
             + "<b>Смотреть:</b> ▶ СМОТРЕТЬ или пробел. Колёсико — приблизить ленту, Shift+колёсико — прокрутка. <b>⏭ ПРОПУСТИТЬ</b> — Пульт берёт ролики как есть; отожмите — Пульт берёт только монтаж. <b>🔊/🔇</b> — звук роликов вкл/выкл. Монтаж сам собирается с переходами и звуком (точный по кадрам mp4) и уходит в Пульт. "
             + "<b>⚙ ДЛЯ СПЕЦОВ → 🧲 РЕЗАТЬ В ДОЛЮ</b>: склейки, края и курсор прилипают к долям темпа Пульта — смена кадра попадает в удар.");
+    help.insertAdjacentHTML("afterbegin", quickStart("NeronVideoSampler"));
     root.appendChild(help);
 
     const main = el("div", "nvs-main");
@@ -458,7 +466,7 @@ function setupVSampler(node) {
         const it = items[k];
         if (!it) return;
         try {
-            const r = await api.fetchApi(`/neron/video_info?filename=${encodeURIComponent(it.name)}&subfolder=${encodeURIComponent(it.subfolder || "")}&type=${encodeURIComponent(it.type || "input")}`);
+            const r = await api.fetchApi(`/neron_audio/video_info?filename=${encodeURIComponent(it.name)}&subfolder=${encodeURIComponent(it.subfolder || "")}&type=${encodeURIComponent(it.type || "input")}`);
             const d = await r.json();
             if (d.ok) { info[k] = { ...(info[k] || {}), dur: d.duration || (info[k] && info[k].dur) || 0, fps: d.fps || 24, w: d.width, h: d.height }; drawAll(); }
         } catch (e) { /* не страшно */ }
@@ -1257,7 +1265,7 @@ function setupVSampler(node) {
         R.busy = true;
         setStatus(T("🎬 Собираю монтаж для Пульта…", "🎬 Building the edit for the Pult…"), "");
         try {
-            const res = await api.fetchApi("/neron/vsampler_render", {
+            const res = await api.fetchApi("/neron_audio/vsampler_render", {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ json: JSON.stringify({ pieces: S.pieces, mute: S.mute }), videos: items }),
             });
@@ -1335,7 +1343,7 @@ function setupVSampler(node) {
     const pollTimer = setInterval(poll, 700);
 
     // ---------- нода ----------
-    const dom = node.addDOMWidget("neron_vsampler", "neron_vsampler", outer, { serialize: false, hideOnZoom: false });
+    const dom = addStudioWidget(node, "neron_vsampler", "neron_vsampler", outer, { serialize: false, hideOnZoom: false });
     const helpH = () => (help.style.display === "block" ? help.offsetHeight + 6 : 0);
     const xH = () => (xrow.style.display === "flex" ? 36 : 0);
     const autoH = () => 34 + helpH() + xH() + Math.max(250, 18 + Math.max(1, items.length) * (SRC_H + 4)) + 6 + 18 + RULER_H + LANE_H + 14 + 30 + 34;
@@ -1350,6 +1358,17 @@ function setupVSampler(node) {
     buildSources();
     drawAll();
     setTimeout(poll, 50);
+
+    // Сброс Видео-сэмплера к значениям по умолчанию / Reset the Video Sampler to defaults
+    function resetDefaults() {
+        stopPlay();
+        S = normalize({});
+        undoS.length = 0; redoS.length = 0;
+        if (R.timer) { clearTimeout(R.timer); R.timer = null; }
+        changed();
+        setStatus(T("Сброс: ПРОПУСТИТЬ включена, монтаж пуст, звук роликов включён, сетка выключена",
+            "Reset: BYPASS on, empty edit, clip sound on, snap off"), "");
+    }
 
     node.neronReload = () => {
         stopPlay();
