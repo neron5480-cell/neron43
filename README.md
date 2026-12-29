@@ -169,7 +169,7 @@ https://github.com/neron5480-cell/neron-video-minimax-h3-i2v
 
 ## 🎹 Проект 4: Neron Audio Studio — переехал в ветку `main`
 
-Старая студия `NeronAudioStudio` удалена из репозитория. Актуальная версия — **Neron Audio Studio 3.0** — лежит в ветке **`main`**, в папке **[`Neron_Audio_Studio`](https://github.com/neron5480-cell/neron43/tree/main/Neron_Audio_Studio)** (или ставится из Comfy Registry: **Neron Audio Studio**).
+Старая студия `NeronAudioStudio` удалена из репозитория. Актуальная версия — **Neron Audio Studio 3.0** — лежит в ветке **`main`**, в папке **[`Neron_Audio_Studio`](https://github.com/neron5480-cell/neron43/tree/main/Neron_Audio_Studio)** (или ставится из Comfy Registry: **Neron Audio Studio**). Резервная копия той же версии лежит и здесь, в ветке `dev`, в папке `Neron_Audio_Studio`.
 
 ---
 
@@ -425,7 +425,7 @@ AI video looks "fake" not because of resolution. It looks fake because the viewe
 
 ## 🎹 Project 4: Neron Audio Studio — moved to `main`
 
-The old `NeronAudioStudio` has been removed from the repository. The current version — **Neron Audio Studio 3.0** — lives in the **`main`** branch, in the **[`Neron_Audio_Studio`](https://github.com/neron5480-cell/neron43/tree/main/Neron_Audio_Studio)** folder (or install it from Comfy Registry: **Neron Audio Studio**).
+The old `NeronAudioStudio` has been removed from the repository. The current version — **Neron Audio Studio 3.0** — lives in the **`main`** branch, in the **[`Neron_Audio_Studio`](https://github.com/neron5480-cell/neron43/tree/main/Neron_Audio_Studio)** folder (or install it from Comfy Registry: **Neron Audio Studio**). A backup copy of the same version is kept here too, in the `dev` branch, in the `Neron_Audio_Studio` folder.
 
 ---
 

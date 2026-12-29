@@ -1,0 +1,115 @@
+# Neron Audio Studio 3.0 · ComfyUI
+
+Соберите мелодию, запишите DJ-сет, создайте песню по описанию или дайте ИИ продолжить свою запись. В [Full Studio](workflow/Neron_Audio_Studio_v3.0_Full_Studio.json) все инструменты уже подключены. Для первого прослушивания достаточно встроенного примера.
+
+[Установка](#install) · [Рабочий стол](#desk) · [Модели](#models) · [Продолжение музыки](#continue) · [Сохранение](#save) · [English](#english)
+
+<a id="install"></a>
+## Установка и первый звук
+
+1. Установите актуальную версию ComfyUI. Скачайте архив студии и распакуйте папку `Neron_Audio_Studio` в `ComfyUI/custom_nodes/`. Если скачали весь репозиторий с GitHub, скопируйте из него только эту папку. Проверьте путь: `ComfyUI/custom_nodes/Neron_Audio_Studio/__init__.py`.
+2. В окружении Python, с которым работает ComfyUI, установите зависимости. Из папки `ComfyUI` выполните:
+
+   ```sh
+   python -m pip install -r custom_nodes/Neron_Audio_Studio/requirements.txt
+   ```
+
+   Для **Windows Portable** откройте терминал в папке `ComfyUI_windows_portable` и выполните вместо этого:
+
+   ```powershell
+   .\python_embeded\python.exe -m pip install -r .\ComfyUI\custom_nodes\Neron_Audio_Studio\requirements.txt
+   ```
+
+3. Полностью перезапустите ComfyUI и обновите страницу. Перетащите файл `workflow/Neron_Audio_Studio_v3.0_Full_Studio.json` из папки студии на холст.
+4. На **Главном пульте** нажмите **▶ Играть**. Зазвучит пример. Попробуйте изменить ноту в **Музыка → Пианино** и послушайте ещё раз. Для этого не нужны модели, Queue или другие пакеты Neron.
+
+<a id="desk"></a>
+## Рабочий стол
+
+| Что хотите сделать | С чего начать | Куда приходит звук |
+|---|---|---|
+| Собрать свой трек | **Музыка**: расставьте удары в «Барабанах», ноты баса, аккордов и соло — в «Пианино». В **Студии** настройте громкость каждой партии. | Главный пульт · `audio_1` |
+| Сыграть своими звуками | Загрузите звуки в **Звук ×8**, разложите их в **Сэмплере**. | `audio_2` |
+| Послушать запись или свести две песни | В двух загрузчиках выберите файлы для дек A и B **DJ-пульта**. Одна дека играет сама, две дают плавный переход. Для своего перехода запишите сет на DJ-пульте. | `audio_3` |
+| Создать песню | В генераторе опишите идею, выберите язык, длительность и вариант с вокалом или без него. Нажмите **Создать песню**. | `audio_4` |
+| Собрать клип | Добавьте ролики в **Видео ×24**. В **Видео-сэмплере** задайте порядок и переходы. | Главный пульт → **Готовый клип** |
+
+**M** выключает канал, **S** оставляет только выбранные каналы. После первой генерации автоматически включается **S** у песни. Снимите его, чтобы добавить остальные партии. **Ещё дубль** даёт новый вариант песни, **Открыть в студии** переносит к Пульту.
+
+**Танец по видео** — экран на рабочем столе. Наведите курсор на него, нажмите **Загрузить** и выберите короткий ролик. Шестерёнка закрепляет настройки. Ролик реагирует на музыку и в итоговый клип не попадает. Для экспорта добавьте его через **Видео ×24**.
+
+В **Теме** меняется оформление. Кнопки **RU / EN** переключают язык интерфейса. **Справка** объясняет текущую ноду, **Сброс** возвращает её настройки. Дополнительные регуляторы находятся в **Эксперте**.
+
+<a id="models"></a>
+## Какие модели скачать
+
+В генераторе выберите режим, нажмите **Модели** внизу и подтвердите загрузку. Для обоих режимов повторите это действие после переключения. Общие компоненты скачиваются один раз.
+
+| Режим | Для чего | Размер файлов |
+|---|---|---:|
+| **Быстро · Flash** — ACE Music V1 Flash | Создание песен и инструменталов | 6,92 ГБ |
+| **Качество · XL** — ACE-Step 1.5 XL SFT, два кодировщика и VAE | Создание песен и кнопка «Продолжить» | 15,21 ГБ |
+| **Qwen3.5-9B** и локальный `llama-server` | Текст и описание музыки по вашей идее | 5,68 ГБ + около 28 МБ |
+
+Для полного комплекта выделите **около 28 ГБ** на диске плюс место для результатов. Это объём файлов, а не требование к видеопамяти. Для обычного сведения, монтажа и работы с сэмплами модели не нужны.
+
+Установщик работает при локальном подключении к ComfyUI. Файлы загружаются с Hugging Face и GitHub и проверяются по SHA-256. В Windows x64 сервер для Qwen устанавливается автоматически. На других платформах положите совместимый `llama-server` с библиотеками в `Neron_Audio_Studio/runtime/`, затем снова нажмите **Модели**.
+
+<details>
+<summary>Ручная установка: имена файлов и папки внутри models/</summary>
+
+| Папка | Файл |
+|---|---|
+| `checkpoints` | [ace_music_v1_flash_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash/tree/main/checkpoints) |
+| `LLM` | [Qwen3.5-9B-Q4_K_M.gguf](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF) |
+| `diffusion_models` | [acestep_v1.5_xl_sft_bf16.safetensors](https://huggingface.co/Comfy-Org/ACE-Step-1.5/tree/main/split_files/diffusion_models) |
+| `text_encoders` | [qwen_0.6b_ace15.safetensors и qwen_1.7b_ace15.safetensors](https://huggingface.co/Comfy-Org/ACE-Step-1.5/tree/main/split_files/text_encoders) |
+| `vae` | [ace_1.5_vae.safetensors](https://huggingface.co/Comfy-Org/ACE-Step-1.5/tree/main/split_files/vae) |
+
+Используйте каталог моделей вашей установки ComfyUI. После ручного копирования перезапустите сервер. [Сборки llama.cpp](https://github.com/ggml-org/llama.cpp/releases).
+</details>
+
+<a id="continue"></a>
+## Как продолжить свою музыку
+
+1. Установите **Качество · XL**. Для создания песен потом можно вернуться к Flash.
+2. На Главном пульте оставьте слышимыми нужные дорожки. Например, загрузите гитарную запись на деку A, оставьте B пустой и включите **S** на канале DJ. Проверьте звучание кнопкой **Играть**.
+3. Укажите BPM записи. Нажмите **Продолжить**. XL использует до 24 последних секунд сведённого звука как образец тембра и музыкальной фразы. Длина по умолчанию — 8 тактов; в **Эксперте** доступны 4, 8 и 16 тактов. Расчёт ведётся в размере 4/4.
+4. Нажмите **▶ Переход**, чтобы услышать стык. **Ещё** допишет полученный файл. **Продолжить** создаст другой вариант от текущего микса.
+
+Каждый вариант сохраняется отдельно вместе с исходным началом. Короткие мотивы могут повторяться, а тембр и ритм — меняться.
+
+<a id="save"></a>
+## Монтаж и сохранение
+
+В Главном пульте откройте **Эксперт → ✂ Монтаж**. Щёлкните по волне и нажмите **Разрезать**. Тяните середину фрагмента, чтобы передвинуть его, или край, чтобы обрезать. Для точной правки задайте начало, длину, громкость и затухание. **Исходник** восстановит дорожку, **Готово** скроет инструменты. После замены файла на том же входе проверьте границы фрагментов.
+
+| Результат | Где найти в ComfyUI |
+|---|---|
+| **Сохр. WAV** на Главном пульте | `output/Neron_Mixes/` |
+| **Сохр. видео** с выбранными роликами | `output/Neron_Videos/` |
+| Песни и продолжения | `output/audio/NeronSong_*.flac` и `output/audio/Neron_Continue_*.flac` |
+| Свои наборы сэмплов | `input/Neron_Drums/имя_набора/группа/` |
+| Ролики для экрана «Танец» | `input/Neron_Dancers/` |
+
+**Queue** запускает активные выходы всей схемы. Без роликов видеовыход пропускается. Для разных версий WAV задавайте разные имена: файл с прежним именем может быть заменён. Сохраните и сам workflow в ComfyUI, чтобы вернуться к монтажу. При переносе проекта скопируйте также файлы, на которые он ссылается.
+
+### Если что-то не работает
+
+- **Нет звука:** проверьте M и S на Главном пульте и в Студии. Для DJ выберите файл хотя бы на одной деке.
+- **Загрузка прервалась:** проверьте свободное место, выберите тот же режим и снова нажмите **Модели**. Оставьте файл `.part` на месте для докачки.
+- **Нет нод или кнопок:** проверьте, что нет второго уровня `Neron_Audio_Studio/Neron_Audio_Studio`, обновите ComfyUI и его интерфейс, перезапустите сервер и обновите страницу с очисткой кэша.
+- **Не хватает видеопамяти:** закройте другие задачи на GPU, уменьшите длительность песни или выберите Flash для генерации песни. Продолжение требует XL.
+
+<a id="english"></a>
+## English
+
+**Setup.** Copy `Neron_Audio_Studio` into `ComfyUI/custom_nodes/`. Install `requirements.txt` using ComfyUI’s Python environment (see [commands above](#install)). Restart ComfyUI, refresh the page and drag [Full Studio](workflow/Neron_Audio_Studio_v3.0_Full_Studio.json) onto the canvas. Press **Play** on the main mixer. The demo works without models or other Neron packages. Use **EN** for English controls and **Help** for instructions on each node.
+
+**Mixer inputs.** Music → Studio feeds `audio_1`, the sampler feeds `audio_2`, the two audio loaders feed DJ → `audio_3`, and Song Generator feeds `audio_4`. **M** mutes a channel. **S** solos it. The first generated song is soloed automatically. Turn S off to hear the other tracks. For video, use Video ×24 → Video Sampler → Main Mixer → Video Output. Dance Clip is a separate preview; hover for controls.
+
+**Models.** Select Flash or XL in Song Generator, click **Models** and confirm. Repeat for the other engine if needed. Flash uses 6.92 GB, XL uses 15.21 GB, and the shared Qwen assistant uses 5.68 GB plus its runtime. Allow about 28 GB for all components. Use a local ComfyUI connection. Downloads from Hugging Face and GitHub are SHA-256 checked. Click Models again to resume interrupted downloads. Windows x64 installs `llama-server` automatically. On other platforms, install a compatible executable and its libraries in `Neron_Audio_Studio/runtime/` first.
+
+**Create or extend.** Enter an idea, choose vocals or instrumental, set the duration and click **Create Song**. For an extension, install XL, audition the desired mix, set BPM and click **Continue**. XL uses up to the last 24 seconds as a reference. Choose 4, 8 or 16 bars in 4/4 under Expert. **Transition** previews the join. **More** extends that take; **Continue** starts again from the mix. Short phrases can recur. Songs and extensions are saved as FLAC in `output/audio/`.
+
+**Edit and export.** Open **Expert → Edit clips**, click the waveform and split. Drag a clip to move it or its edges to trim. Save the workflow to retain edits and keep the source files. Save WAV writes to `output/Neron_Mixes/`; Save Video writes to `output/Neron_Videos/`. Use different filenames to keep each mix. Queue runs all active outputs.
