@@ -59,6 +59,22 @@
 
 **Звук ×8** — ещё один способ: до 8 любых файлов в одной ноде, каждый становится своим каналом Пульта (или идёт в Сэмплер / пэды DJ).
 
+<a id="standalone"></a>
+## Автономные ноды: работают в любом процессе
+
+Студия — не закрытая песочница: ноды используют **стандартные типы ComfyUI** (AUDIO, VIDEO, IMAGE, числа и строки), поэтому их можно подключать к любому процессу — своему или чужому, а не только к Full Studio. Музыкальным нодам модели не нужны.
+
+| Нода | Стандартные входы | Стандартные выходы | Куда можно встроить |
+|---|---|---|---|
+| **Главный пульт** (`NeronMixer`) | `audio_1…audio_8` — **AUDIO** (LoadAudio, VAEDecodeAudio, любые ноды) или «Звук ×8»; `video` — **любой** видео-выход (LoadVideo, VHS, «Видео ×24») | **AUDIO**, **VIDEO**, `fps`, `bpm`, `saved_path` | свести чужие звуки и ролики; зациклить видео под музыку или музыку под видео |
+| **Готовый клип** (`NeronAudioVideoCombine`) | `video` (любой), `images` — **IMAGE**, `audio` — **AUDIO** | `saved_path` | финальный mp4 из любого видео или кадров + чужой звук |
+| **DJ-пульт** | `deck_a`, `deck_b` — **AUDIO**; `pad_sounds` — **AUDIO** или «Звук ×8» | **AUDIO**, `saved_path` | сведение двух любых треков, запись сета |
+| **Поле** (`NeronArrange`) | `audio_1…audio_8` — **AUDIO**, видео — своё или «Видео ×24» | **AUDIO**, **VIDEO**, `fps`, `seconds` | монтаж клипов и звуковых дорожек |
+| **Барабаны, Пианино, Музыка, Студия, Сэмплер, Генератор песен** | — (внутренний вход `sounds` — наш тип) | **AUDIO** (+ `bpm` / `seconds`) | бит, мелодия или песня как звуковая дорожка в H3, LTX, Animate и любом другом процессе |
+| **Audio Loader** | файл (WAV/FLAC/OGG/MP3) | **AUDIO**, `seconds` | проиграть или обрезать любой файл в чужом графе |
+
+Внутренние «кубики» для удобства используют собственные типы: `NERON_SOUNDS` («Звук ×8», «Музыка», «Песня» → Студия, Пульт, Сэмплер, пэды DJ) и `NERON_VIDEOS` («Видео ×24» → Видео-сэмплер, Пульт, Поле). Это только между нашими нодами; для стыковки с чужими процессами у всех этих нод есть стандартные выходы **AUDIO** / **VIDEO**.
+
 <a id="models"></a>
 ## Какие модели скачать
 
@@ -128,6 +144,17 @@
 **Setup.** Copy `Neron_Audio_Studio` into `ComfyUI/custom_nodes/`. Missing `soundfile` and `imageio-ffmpeg` are installed automatically on start; `requirements.txt` is there for manual install if pip is unavailable (see [commands above](#install)). Restart ComfyUI, refresh the page and drag [Full Studio](workflow/Neron_Audio_Studio_v3.0_Full_Studio.json) onto the canvas. Press **Play** on the main mixer. The demo works without models or other Neron packages. Use **EN** for English controls and **Help** for instructions on each node.
 
 **Mixer inputs.** Music → Studio feeds `audio_1`, the sampler feeds `audio_2`, the two audio loaders feed DJ → `audio_3`, and Song Generator feeds `audio_4`. **M** mutes a channel. **S** solos it. The first generated song is soloed automatically. Turn S off to hear the other tracks. For video, use Video ×24 → Video Sampler → Main Mixer → Video Output. Dance Clip is a separate preview; hover for controls.
+
+**Standalone nodes: work in any workflow.** The studio is not a closed sandbox: its nodes use **standard ComfyUI types** (AUDIO, VIDEO, IMAGE, numbers and strings), so they can be plugged into any workflow — yours or someone else's, not only Full Studio. Musical nodes need no models.
+
+- **Main Mixer (`NeronMixer`)** — `audio_1…audio_8` accept standard **AUDIO** (LoadAudio, VAEDecodeAudio, any nodes) or Sound ×8; `video` is `"*"` — **any** video output (LoadVideo, VHS, Video ×24). Outputs: **AUDIO**, **VIDEO**, `fps`, `bpm`, `saved_path`. Mix other people's sounds and clips; loop a clip to the music or the music to the clip.
+- **Video output (`NeronAudioVideoCombine`)** — `video` (any), `images` (**IMAGE**), `audio` (**AUDIO**); output `saved_path`. Final mp4 from any video or frames + any sound.
+- **DJ Pult** — `deck_a` / `deck_b` (**AUDIO**), `pad_sounds` (**AUDIO** or Sound ×8); outputs **AUDIO**, `saved_path`. Blend any two tracks, record a set.
+- **Field (`NeronArrange`)** — `audio_1…audio_8` (**AUDIO**), video from Video ×24; outputs **AUDIO**, **VIDEO**, `fps`, `seconds`. Clip and audio-track editing.
+- **Drums, Piano, Music, Studio, Sampler, Song Generator** — output standard **AUDIO** (+ `bpm` / `seconds`): a beat, melody or generated song can feed H3, LTX, Animate or any other pipeline as a soundtrack.
+- **Audio Loader** — reads WAV/FLAC/OGG/MP3 and outputs **AUDIO** + `seconds`.
+
+The internal cubes use our own types — `NERON_SOUNDS` (Sound ×8, Music, Song → Studio, Mixer, Sampler, DJ pads) and `NERON_VIDEOS` (Video ×24 → Video Sampler, Mixer, Field) — only between our nodes; for external workflows every such node also has a standard **AUDIO** / **VIDEO** output.
 
 **Your own sounds: samples for drums and piano.** Drums and piano can play **any of your samples** — no models or internet needed. The library lives in `input/Neron_Drums/<kit>/<folder>/` (in ComfyUI Desktop: `ComfyUI-Shared\input\Neron_Drums\`). Inside a kit, **every folder is an instrument (track)**: the built-in `default` kit has `KICKS`, `SNARES`, `CLAPS`, `HIHATS`, `OPEN HATS`, `PERC`, `TOMS`. Supported files: **WAV, FLAC, OGG, MP3**; nested pack folders such as `Packs/808/Kicks` work too. **Drums:** in Music → 🥁 Drums (or the Drum Machine node) press **＋ TRACK** and pick a folder (or “＋ new folder with this name”), press **SOUND FOLDER** to open the library in Explorer and drop your files in, then **⟳** re-reads the folders (new folders and files are also picked up automatically); each track has its own file, volume and pan, and drum samples play at their original pitch. **Piano:** the instrument list of a track has a **“Samples from folders”** group — every kit folder with sounds appears there. Put your own `PIANO`, `STRINGS`, `GUITAR`, `ORGAN` folders into `input/Neron_Drums/<kit>/` and notes will play your sample pitched across the keyboard: choose the file, the **root** note the sample is recorded at (auto-detected from names like `organ_A3.wav`) and **by length** to trim the sample to the note length (off = the sample always plays in full). **Custom kit:** type a new name into the `kit_name` field of the Music / Drums / Piano node (e.g. `my_kit`) — folders are read from `input/Neron_Drums/my_kit/` (an absolute path also works). Your files for the default kit go to `input/Neron_Drums/default/<folder>/` — the `input` copy wins over the built-in one.
 
