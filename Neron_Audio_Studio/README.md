@@ -8,7 +8,7 @@
 ## Установка и первый звук
 
 1. Установите актуальную версию ComfyUI. Скачайте архив студии и распакуйте папку `Neron_Audio_Studio` в `ComfyUI/custom_nodes/`. Если скачали весь репозиторий с GitHub, скопируйте из него только эту папку. Проверьте путь: `ComfyUI/custom_nodes/Neron_Audio_Studio/__init__.py`.
-2. В окружении Python, с которым работает ComfyUI, установите зависимости. Из папки `ComfyUI` выполните:
+2. В окружении Python, с которым работает ComfyUI, установите зависимости (обычно студия ставит недостающие `soundfile` и `imageio-ffmpeg` сама при запуске — этот шаг нужен, только если pip недоступен). Из папки `ComfyUI` выполните:
 
    ```sh
    python -m pip install -r custom_nodes/Neron_Audio_Studio/requirements.txt
@@ -43,7 +43,7 @@
 <a id="models"></a>
 ## Какие модели скачать
 
-В генераторе выберите режим, нажмите **Модели** внизу и подтвердите загрузку. Для обоих режимов повторите это действие после переключения. Общие компоненты скачиваются один раз.
+Модели, Qwen, `llama-server` и CUDA-библиотеки скачиваются **автоматически** при первом запуске: нажмите **Создать песню**, **Придумать текст** или **Продолжить** — студия сама проверит папки, покажет проценты и продолжит работу, когда всё скачается. Если запустить процесс кнопкой Queue, проверка и загрузка тоже стартуют сами в фоне. Кнопка **Модели** внизу генератора осталась для ручной загрузки и докачки после обрыва. Общие компоненты скачиваются один раз.
 
 | Режим | Для чего | Размер файлов |
 |---|---|---:|
@@ -92,6 +92,8 @@
 | Свои наборы сэмплов | `input/Neron_Drums/имя_набора/группа/` |
 | Ролики для экрана «Танец» | `input/Neron_Dancers/` |
 
+**Длина ролика и длина звука.** На Главном пульте под выбором видео две галочки: **ПО ДЛИНЕ ВИДЕО** (включена сразу) — музыка подстраивается под ролик: короткая повторяется, длинная обрезается и мягко затихает. **ПО ДЛИНЕ ЗВУКА** — наоборот: музыка не обрезается, а ролик (или готовый монтаж) зацикливается, пока не кончится звук. Режим работает в прослушивании, в **СОХР. ВИДЕО** и при запуске через **Queue** (готовый клип).
+
 **Queue** запускает активные выходы всей схемы. Без роликов видеовыход пропускается. Для разных версий WAV задавайте разные имена: файл с прежним именем может быть заменён. Сохраните и сам workflow в ComfyUI, чтобы вернуться к монтажу. При переносе проекта скопируйте также файлы, на которые он ссылается.
 
 ### Если что-то не работает
@@ -104,12 +106,14 @@
 <a id="english"></a>
 ## English
 
-**Setup.** Copy `Neron_Audio_Studio` into `ComfyUI/custom_nodes/`. Install `requirements.txt` using ComfyUI’s Python environment (see [commands above](#install)). Restart ComfyUI, refresh the page and drag [Full Studio](workflow/Neron_Audio_Studio_v3.0_Full_Studio.json) onto the canvas. Press **Play** on the main mixer. The demo works without models or other Neron packages. Use **EN** for English controls and **Help** for instructions on each node.
+**Setup.** Copy `Neron_Audio_Studio` into `ComfyUI/custom_nodes/`. Missing `soundfile` and `imageio-ffmpeg` are installed automatically on start; `requirements.txt` is there for manual install if pip is unavailable (see [commands above](#install)). Restart ComfyUI, refresh the page and drag [Full Studio](workflow/Neron_Audio_Studio_v3.0_Full_Studio.json) onto the canvas. Press **Play** on the main mixer. The demo works without models or other Neron packages. Use **EN** for English controls and **Help** for instructions on each node.
 
 **Mixer inputs.** Music → Studio feeds `audio_1`, the sampler feeds `audio_2`, the two audio loaders feed DJ → `audio_3`, and Song Generator feeds `audio_4`. **M** mutes a channel. **S** solos it. The first generated song is soloed automatically. Turn S off to hear the other tracks. For video, use Video ×24 → Video Sampler → Main Mixer → Video Output. Dance Clip is a separate preview; hover for controls.
 
-**Models.** Select Flash or XL in Song Generator, click **Models** and confirm. Repeat for the other engine if needed. Flash uses 6.92 GB, XL uses 15.21 GB, and the shared Qwen assistant uses 5.68 GB plus its runtime. Allow about 28 GB for all components. Use a local ComfyUI connection. Downloads from Hugging Face and GitHub are SHA-256 checked. Click Models again to resume interrupted downloads. Windows x64 installs `llama-server` automatically. On other platforms, install a compatible executable and its libraries in `Neron_Audio_Studio/runtime/` first.
+**Models.** Models download **automatically** on first use: press **Create Song**, **Write lyrics** or **Continue** — the studio checks the folders, shows the progress and carries on when the download is done. Running the workflow with Queue also starts the check and download in the background. The **Models** button in the Song Generator is kept for manual download and resuming interrupted downloads. Flash uses 6.92 GB, XL uses 15.21 GB, and the shared Qwen assistant uses 5.68 GB plus its runtime. Allow about 28 GB for all components. Use a local ComfyUI connection. Downloads from Hugging Face and GitHub are SHA-256 checked. Click Models again to resume interrupted downloads. Windows x64 installs `llama-server` automatically. On other platforms, install a compatible executable and its libraries in `Neron_Audio_Studio/runtime/` first.
 
 **Create or extend.** Enter an idea, choose vocals or instrumental, set the duration and click **Create Song**. For an extension, install XL, audition the desired mix, set BPM and click **Continue**. XL uses up to the last 24 seconds as a reference. Choose 4, 8 or 16 bars in 4/4 under Expert. **Transition** previews the join. **More** extends that take; **Continue** starts again from the mix. Short phrases can recur. Songs and extensions are saved as FLAC in `output/audio/`.
 
-**Edit and export.** Open **Expert → Edit clips**, click the waveform and split. Drag a clip to move it or its edges to trim. Save the workflow to retain edits and keep the source files. Save WAV writes to `output/Neron_Mixes/`; Save Video writes to `output/Neron_Videos/`. Use different filenames to keep each mix. Queue runs all active outputs.
+**Edit and export.** Open **Expert → Edit clips**, click the waveform and split. Drag a clip to move it or its edges to trim. Save the workflow to retain edits and keep the source files. Save WAV writes to `output/Neron_Mixes/`; Save Video writes to `output/Neron_Videos/`. Use different filenames to keep each mix.
+
+**Clip length vs sound length.** On the Main Mixer, under the video selector, there are two checkboxes: **FIT TO VIDEO** (on by default) — the music matches the clip: short loops repeat, long tracks are cut and fade out; **FIT TO SOUND** — the opposite: the music is not cut, and the clip (or the whole edit) loops until the sound ends. The mode works in playback, in **SAVE VIDEO** and with **Queue** (the final clip). Queue runs all active outputs.

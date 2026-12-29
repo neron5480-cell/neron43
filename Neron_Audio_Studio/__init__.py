@@ -16,6 +16,8 @@ from .dj_pult import NODE_CLASS_MAPPINGS as DJ_CLASS, NODE_DISPLAY_NAME_MAPPINGS
 from .song import NODE_CLASS_MAPPINGS as SG_CLASS, NODE_DISPLAY_NAME_MAPPINGS as SG_NAMES
 from .continue_mix import NeronAudioContinue
 from . import projects  # noqa: F401  (регистрирует сохранение и открытие проектов)
+from . import model_setup
+model_setup.ensure_deps_async()  # soundfile / imageio-ffmpeg: поставить самим, если их нет
 
 NODE_CLASS_MAPPINGS = {**DM_CLASS, **PR_CLASS, **MX_CLASS, **AL_CLASS, **VC_CLASS, **DC_CLASS, **AR_CLASS, **CU_CLASS, **SA_CLASS, **MU_CLASS, **VS_CLASS, **ST_CLASS, **TH_CLASS, **TS_CLASS, **DJ_CLASS, **SG_CLASS}
 NODE_DISPLAY_NAME_MAPPINGS = {**DM_NAMES, **PR_NAMES, **MX_NAMES, **AL_NAMES, **VC_NAMES, **DC_NAMES, **AR_NAMES, **CU_NAMES, **SA_NAMES, **MU_NAMES, **VS_NAMES, **ST_NAMES, **TH_NAMES, **TS_NAMES, **DJ_NAMES, **SG_NAMES}

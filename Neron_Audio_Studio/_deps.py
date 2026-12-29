@@ -73,9 +73,28 @@ class _WaveFallback:
         return arr.astype(dtype), sr
 
 
-try:
-    import soundfile as sf  # noqa: F401
-except Exception:  # нет библиотеки или не грузится её DLL
-    sf = _WaveFallback()
-    log.warning("[Neron] soundfile не найден — WAV через встроенный модуль wave. / soundfile missing — "
-                "using Python's wave module for WAV.")
+class _SoundFileLazy:
+    """Прокси: soundfile подхватывается, как только он появится (автодокачка pip без перезапуска)."""
+
+    def _real(self):
+        try:
+            import soundfile as _sf
+            return _sf
+        except Exception:
+            return None
+
+    @property
+    def available(self):
+        return self._real() is not None
+
+    def __getattr__(self, name):
+        real = self._real()
+        if real is not None:
+            return getattr(real, name)
+        return getattr(_WaveFallback, name)
+
+
+sf = _SoundFileLazy()
+if not sf.available:
+    log.warning("[Neron] soundfile не найден — WAV через встроенный модуль wave; ставлю автоматически. / "
+                "soundfile missing — using Python's wave module for WAV (auto-install in background).")

@@ -201,7 +201,8 @@ function setupSongUI(node) {
                 const files = [];
                 if (!selected.ready) files.push(xl ? `ACE-Step 1.5 XL SFT · ${selected.size_gb} GB` : "ACE Music Flash · 6.92 GB");
                 if (!info.llm.model) files.push("Qwen 3.5 9B · 5.68 GB");
-                if (!info.llm.exe) files.push("llama-server CPU · 28 MB (Windows x64)");
+                if (!info.llm.exe) files.push(T("llama-server (llama.cpp под вашу видеокарту, ~0,2–0,4 ГБ + CUDA-библиотеки ~0,4 ГБ)",
+                    "llama-server (llama.cpp build for your GPU, ~0.2–0.4 GB + CUDA libraries ~0.4 GB)"));
                 if (!confirm(T("Скачать недостающие компоненты с Hugging Face и GitHub?", "Download missing components from Hugging Face and GitHub?") + "\n\n" + files.join("\n"))) return;
                 const full = !info.llm.ready && (job.win || !!info.llm.exe);
                 if (!full && !info.llm.ready && selected.ready) throw Error(T("Установите runtime/llama-server вручную.", "Install runtime/llama-server manually."));
@@ -641,15 +642,15 @@ function setupSongUI(node) {
         aceChip.className = "nsg-chip " + (ace.ready ? "ok" : "bad");
         aceChip.title = ace.ready
             ? T("Модель на месте: ", "Model found: ") + ace.model
-            : T(`Нажмите «Модели» внизу для загрузки (${ace.size_gb || "?"} ГБ).`,
-                `Click Models at the bottom to download (${ace.size_gb || "?"} GB).`);
+            : T(`Модель скачается сама при первом запуске (${ace.size_gb || "?"} ГБ). Можно и кнопкой «Модели».`,
+                `The model downloads automatically on first run (${ace.size_gb || "?"} GB). The Models button works too.`);
         const llm = info.llm || {};
         llmChip.textContent = "LLM: " + (llm.ready ? T("готов", "ready") : T("шаблоны", "templates"));
         llmChip.className = "nsg-chip " + (llm.ready ? "ok" : "warn");
         llmChip.title = llm.ready
             ? T("Музыкальный директор: ", "Music director: ") + llm.model + T(" (llama-server: ", " (llama-server: ") + llm.exe + ")"
-            : T("llama-server или модель .gguf в models/LLM не найдены — «Придумать текст» соберёт песню по шаблону, а ACE всё равно споёт.",
-                "No llama-server or .gguf model in models/LLM — “Write lyrics” will use a template, and ACE will still sing it.");
+            : T("llama-server или Qwen (.gguf) не найдены — скачаю сам при первом запуске (Qwen 5.68 ГБ + сервер). Пока можно по шаблону.",
+                "No llama-server or Qwen (.gguf) yet — I will download them on first run (Qwen 5.68 GB + server). Templates work meanwhile.");
     }
 
     async function refreshInfo() {
@@ -661,6 +662,20 @@ function setupSongUI(node) {
         } catch (e) { info = null; }
         if (!alive) return;
         paintInfo();
+    }
+
+    // ждём фоновую автозагрузку моделей (GET /neron_audio/setup) и показываем проценты
+    async function waitSetup(label) {
+        let job = null;
+        try { job = await (await api.fetchApi("/neron_audio/setup?t=" + Date.now())).json(); } catch (e) { job = null; }
+        while (job && job.running && alive) {
+            setStatus(label + (job.file ? ": " + job.file : "") + (typeof job.percent === "number" ? " · " + job.percent + "%" : ""));
+            await new Promise(res => setTimeout(res, 1200));
+            if (!alive) return job;
+            try { job = await (await api.fetchApi("/neron_audio/setup?t=" + Date.now())).json(); } catch (e) { job = null; break; }
+        }
+        if (alive) await refreshInfo();
+        return job;
     }
 
     // ---------- «Придумать текст» (LLM-директор или шаблон) ----------
@@ -677,20 +692,33 @@ function setupSongUI(node) {
         const llmReady = !!(info && info.llm && info.llm.ready);
         setStatus(llmReady
             ? T("Придумываю текст… LLM загружается (первый раз до 1–2 минут)", "Writing lyrics… the LLM is loading (first run up to 1–2 min)")
-            : T("Придумываю текст по шаблону (LLM не найден)…", "Writing lyrics from a template (no LLM found)…"));
+            : T("Проверяю ИИ-директора (Qwen + сервер)…", "Checking the AI director (Qwen + server)…"));
         try {
-            const r = await api.fetchApi("/neron_audio/song/direct", {
-                method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ idea: S.idea, style: S.style, mood: S.mood, vocal_lang: S.vocalLang,
-                    instrumental: S.instrumental, duration: S.duration }),
-            });
-            const d = await r.json();
-            if (!alive) return false;
-            if (requested !== JSON.stringify(S)) {
-                setStatus(T("Настройки изменились. Запустите ещё раз.", "Settings changed. Please try again."), true);
-                return false;
+            let d = null;
+            for (let attempt = 0; attempt < 40; attempt++) {
+                const r = await api.fetchApi("/neron_audio/song/direct", {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ idea: S.idea, style: S.style, mood: S.mood, vocal_lang: S.vocalLang,
+                        instrumental: S.instrumental, duration: S.duration }),
+                });
+                d = await r.json();
+                if (!alive) return false;
+                if (requested !== JSON.stringify(S)) {
+                    setStatus(T("Настройки изменились. Запустите ещё раз.", "Settings changed. Please try again."), true);
+                    return false;
+                }
+                if (r.status === 202 && d && d.code === "downloading") {
+                    await waitSetup(T("Скачиваю ИИ-директора (Qwen + сервер)", "Downloading the AI director (Qwen + server)"));
+                    if (!alive) return false;
+                    if (requested !== JSON.stringify(S)) {
+                        setStatus(T("Настройки изменились. Запустите ещё раз.", "Settings changed. Please try again."), true);
+                        return false;
+                    }
+                    continue;
+                }
+                break;
             }
-            if (!d.ok) throw new Error(d.error || ("HTTP " + r.status));
+            if (!d || !d.ok) throw new Error((d && d.error) || "HTTP error");
             S.title = d.title || S.title;
             S.caption = d.caption || "";
             S.lyrics = S.instrumental ? "" : (d.lyrics || "");
@@ -879,14 +907,23 @@ function setupSongUI(node) {
         setBusy(true);
         try {
             const seed = Math.floor(Math.random() * 0xFFFFFFFF);
-            setStatus(T("Готовлю модель…", "Preparing the model…"));
-            const gr = await api.fetchApi("/neron_audio/song/graph", {
-                method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ caption, lyrics, duration: S.duration, seed, title: S.title, instrumental: S.instrumental, engine:S.engine, language:S.vocalLang }),
-            });
-            const g = await gr.json();
-            if (!alive || myRun !== runId) return;
-            if (!g.ok) { showGraphError(g); return; }
+            const graphBody = JSON.stringify({ caption, lyrics, duration: S.duration, seed, title: S.title, instrumental: S.instrumental, engine:S.engine, language:S.vocalLang });
+            let g = null;
+            for (let attempt = 0; attempt < 40; attempt++) {
+                setStatus(T("Проверяю модель…", "Checking the model…"));
+                const gr = await api.fetchApi("/neron_audio/song/graph", {
+                    method: "POST", headers: { "Content-Type": "application/json" }, body: graphBody,
+                });
+                g = await gr.json();
+                if (!alive || myRun !== runId) return;
+                if (gr.status === 202 && g && g.code === "downloading") {
+                    await waitSetup(T("Скачиваю модель для песни", "Downloading the song model"));
+                    if (!alive || myRun !== runId) return;
+                    continue;
+                }
+                break;
+            }
+            if (!g || !g.ok) { showGraphError(g || {}); return; }
             const pid = (crypto && crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(16) + "-" + Math.random().toString(16).slice(2)));
             pending = { title: g.title, seed: g.seed, signature };
             const body = {
@@ -1051,6 +1088,24 @@ function setupSongUI(node) {
     setTimeout(() => { if (alive) fit(); }, 120);
     refreshInfo();
 
+    // фоновая автозагрузка (например, после Queue): показываем ход в строке статуса
+    let setupSeen = false;
+    const setupTimer = setInterval(async () => {
+        if (!alive) { clearInterval(setupTimer); return; }
+        if (busy || busyDirect) return;
+        try {
+            const j = await (await api.fetchApi("/neron_audio/setup?t=" + Date.now())).json();
+            if (j.running) {
+                setupSeen = true;
+                setStatus(T("Скачиваю модели: ", "Downloading models: ") + (j.file || "") + " · " + (j.percent ?? 0) + "%", false);
+            } else if (setupSeen) {
+                setupSeen = false;
+                await refreshInfo();
+                setStatus(j.error ? (T("Ошибка загрузки: ", "Download error: ") + j.error) : T("Модели готовы.", "Models are ready."), !!j.error);
+            }
+        } catch (e) { /* сервер занят — попробуем в следующий раз */ }
+    }, 1500);
+
     node.neronReload = () => {
         const st = readStore();
         lastRequest = st.last_request || "";
@@ -1073,6 +1128,7 @@ function setupSongUI(node) {
     };
     node.neronDispose = () => {
         alive = false;
+        clearInterval(setupTimer);
         runId += 1;
         stopWatch();
         try { audioEl.pause(); audioEl.removeAttribute("src"); audioEl.load(); } catch (e) { /* ок */ }
