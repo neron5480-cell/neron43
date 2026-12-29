@@ -68,25 +68,37 @@ const DISPOSE_KEYS = ["neronDispose", "neronDJDispose", "neronDisposeDancer", "n
 function relocalize(node, setup) {
     let added = [];
     let disposeKey = null;
+    let origDispose = null;   // настоящий dispose от setup (без обёртки) / the real dispose set by setup
     const disposeOld = () => {
         const k = disposeKey || DISPOSE_KEYS.find((x) => typeof node[x] === "function");
-        if (!k || typeof node[k] !== "function") return;
-        try { node[k](); } catch (e) { console.warn("[Neron] dispose:", e); }
+        if (!k) return;
+        const fn = origDispose || node[k];
+        if (typeof fn === "function") {
+            try { fn.call(node); } catch (e) { console.warn("[Neron] dispose:", e); }
+        }
+        try { delete node[k]; } catch (e) { node[k] = undefined; }
+        disposeKey = null;
+        origDispose = null;
     };
     const build = () => {
         const before = new Set(node.widgets || []);
         for (const k of DISPOSE_KEYS) { try { delete node[k]; } catch (e) { node[k] = undefined; } }
         disposeKey = null;
+        origDispose = null;
         setup(node);
-        disposeKey = DISPOSE_KEYS.find((x) => typeof node[x] === "function") || null;
-        if (disposeKey) {
-            const orig = node[disposeKey];
-            node[disposeKey] = () => {
+        const k = DISPOSE_KEYS.find((x) => typeof node[x] === "function") || null;
+        if (k) {
+            const orig = node[k];
+            const wrapped = () => {
                 LANG.listeners.delete(onLang);
-                delete node.__neronLangWrap;
-                return orig();
+                try { delete node.__neronLangWrap; } catch (e) { /* ок */ }
+                if (disposeKey === k && origDispose === orig) { disposeKey = null; origDispose = null; }
+                return orig.apply(node, arguments);
             };
-            node.__neronLangWrap = disposeKey;
+            node[k] = wrapped;
+            node.__neronLangWrap = k;
+            disposeKey = k;
+            origDispose = orig;
         }
         return (node.widgets || []).filter((w) => !before.has(w));
     };
