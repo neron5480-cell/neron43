@@ -870,3 +870,9 @@ Neron Mixer (fps)  ──────────> Neron Video Combine (fps)
 Генератор и Пульт намеренно не соединены проводом: песня попадает в Пульт кнопкой **🎛 Открыть в студии**
 (загрузчик → `audio_1`), поэтому ▶ на Пульте сразу слышно песню. Подключите к Пульту видео (вход `video` от «Видео ×24») —
 и SAVE VIDEO соберёт клип, а Video Combine сохранит его.
+
+**Как открыть схему:** перетащите файл `Neron_Audio_Studio_v2.1_Song_Generator.json` из папки
+`custom_nodes\Neron_Audio_Studio\workflow\` прямо на окно ComfyUI (или откройте его через панель «Рабочие процессы»).
+После установки пакета из менеджера перезапустите ComfyUI, чтобы ноды появились.
+**How to open:** drag `Neron_Audio_Studio_v2.1_Song_Generator.json` from `custom_nodes\Neron_Audio_Studio\workflow\`
+onto the ComfyUI window (or open it from the Workflows panel). Restart ComfyUI after installing the package.
