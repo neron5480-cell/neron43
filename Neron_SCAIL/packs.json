@@ -1,0 +1,140 @@
+{
+  "_comment": "Модели для 🎭 Neron SCAIL (SCAIL-2, замена героя в видео). Официальные файлы Comfy-Org/SCAIL-2, Comfy-Org/sam3.1 и Comfy-Org/Wan-Animate-2 на Hugging Face. Пакет turbo — база int8 + LoRA lightx2v (6 шагов, cfg 1.0) + DPO + relight; пакет max — база fp16 + DPO + relight, 40 шагов, cfg 5.0, без дистилла. Общие файлы (SAM3.1, энкодер текста, CLIP vision, VAE) у пакетов одни и те же: если они уже лежат, второй раз не качаются. Models for Neron SCAIL only.",
+  "default": "turbo",
+  "packs": {
+    "turbo": {
+      "title": "⚡ Турбо · SCAIL-2 int8 (6 шагов + LoRA) / ⚡ Turbo · SCAIL-2 int8 (6 steps + LoRA)",
+      "description": "База SCAIL-2 int8 + LoRA lightx2v 0.8, DPO 1.0 и relight 1.0 (relight можно выключить — в официальном шаблоне его нет): 6 шагов, cfg 1.0, sampler euler. Быстрый режим — как официальный шаблон ComfyUI Int8.\nEN: SCAIL-2 int8 base + lightx2v 0.8, DPO 1.0 and relight 1.0 LoRAs (relight can be switched off — the official template does not use it): 6 steps, cfg 1.0, euler sampler. Fast preset, same as the official ComfyUI Int8 template.",
+      "known_size_note": "≈ 29.3 ГБ: модель int8 16.7 + SAM3.1 1.75 + LoRA 3.1 + энкодер 6.3 + CLIP vision 1.2 + VAE 0.25 / ≈ 29.3 GB",
+      "files": [
+        {
+          "role": "unet",
+          "kind": "diffusion_models",
+          "repo": "Comfy-Org/SCAIL-2",
+          "gated": false,
+          "path": "diffusion_models/wan2.1_14B_SCAIL_2_int8_convrot.safetensors",
+          "note": "16.7 ГБ · модель SCAIL-2 int8 / SCAIL-2 int8 model"
+        },
+        {
+          "role": "lora",
+          "kind": "loras",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+          "note": "0.7 ГБ · LoRA ускорения (6 шагов) / 6-step speed LoRA"
+        },
+        {
+          "role": "lora_dpo",
+          "kind": "loras",
+          "repo": "Comfy-Org/SCAIL-2",
+          "gated": false,
+          "path": "loras/wan2.1_SCAIL_2_DPO_lora_bf16.safetensors",
+          "note": "1.2 ГБ · DPO LoRA (кисти, лицо, синхрон) / DPO LoRA (hands, face, sync)"
+        },
+        {
+          "role": "lora_relight",
+          "kind": "loras",
+          "repo": "Comfy-Org/SCAIL-2",
+          "gated": false,
+          "path": "loras/wan2.1_SCAIL_2_relight_lora_bf16.safetensors",
+          "note": "1.2 ГБ · Relight LoRA (свет и тени под донора) / relighting LoRA"
+        },
+        {
+          "role": "sam3",
+          "kind": "checkpoints",
+          "repo": "Comfy-Org/sam3.1",
+          "gated": false,
+          "path": "checkpoints/sam3.1_multiplex_fp16.safetensors",
+          "note": "1.75 ГБ · SAM3.1 — маски героя / SAM3.1 mask tracker"
+        },
+        {
+          "role": "clip",
+          "kind": "text_encoders",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+          "note": "6.3 ГБ · энкодер текста UMT5-XXL / text encoder"
+        },
+        {
+          "role": "clip_vision",
+          "kind": "clip_vision",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "clip_vision/clip_vision_h.safetensors",
+          "note": "1.2 ГБ · CLIP vision (похожесть на фото) / likeness"
+        },
+        {
+          "role": "vae",
+          "kind": "vae",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "vae/Wan2_1_VAE_bf16.safetensors",
+          "note": "0.25 ГБ · VAE видео / video VAE"
+        }
+      ]
+    },
+    "max": {
+      "title": "🎯 Максимум · SCAIL-2 fp16 (40 шагов, без дистилла) / 🎯 Maximum · SCAIL-2 fp16 (40 steps, no distill)",
+      "description": "База SCAIL-2 fp16 + LoRA DPO 1.0 и relight 1.0 (relight можно выключить — в официальном шаблоне его нет): 40 шагов, cfg 5.0, sampler euler — как официальный шаблон без дистилла. Точнее и мягче, но в разы дольше (fp16-модель 32.8 ГБ частично живёт в RAM).\nEN: SCAIL-2 fp16 base + DPO 1.0 and relight 1.0 LoRAs (relight can be switched off — the official template does not use it): 40 steps, cfg 5.0, euler — the official non-distilled preset. More accurate but much slower (32.8 GB fp16 model partly lives in RAM).",
+      "known_size_note": "≈ 43.6 ГБ: модель fp16 32.8 + SAM3.1 1.75 + LoRA 2.5 + энкодер 6.3 + CLIP vision 1.2 + VAE 0.25 / ≈ 43.6 GB",
+      "files": [
+        {
+          "role": "unet",
+          "kind": "diffusion_models",
+          "repo": "Comfy-Org/SCAIL-2",
+          "gated": false,
+          "path": "diffusion_models/wan2.1_14B_SCAIL_2_fp16.safetensors",
+          "note": "32.8 ГБ · модель SCAIL-2 fp16 / SCAIL-2 fp16 model"
+        },
+        {
+          "role": "lora_dpo",
+          "kind": "loras",
+          "repo": "Comfy-Org/SCAIL-2",
+          "gated": false,
+          "path": "loras/wan2.1_SCAIL_2_DPO_lora_bf16.safetensors",
+          "note": "1.2 ГБ · DPO LoRA (кисти, лицо, синхрон) / DPO LoRA (hands, face, sync)"
+        },
+        {
+          "role": "lora_relight",
+          "kind": "loras",
+          "repo": "Comfy-Org/SCAIL-2",
+          "gated": false,
+          "path": "loras/wan2.1_SCAIL_2_relight_lora_bf16.safetensors",
+          "note": "1.2 ГБ · Relight LoRA (свет и тени под донора) / relighting LoRA"
+        },
+        {
+          "role": "sam3",
+          "kind": "checkpoints",
+          "repo": "Comfy-Org/sam3.1",
+          "gated": false,
+          "path": "checkpoints/sam3.1_multiplex_fp16.safetensors",
+          "note": "1.75 ГБ · SAM3.1 — маски героя / SAM3.1 mask tracker"
+        },
+        {
+          "role": "clip",
+          "kind": "text_encoders",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+          "note": "6.3 ГБ · энкодер текста UMT5-XXL / text encoder"
+        },
+        {
+          "role": "clip_vision",
+          "kind": "clip_vision",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "clip_vision/clip_vision_h.safetensors",
+          "note": "1.2 ГБ · CLIP vision (похожесть на фото) / likeness"
+        },
+        {
+          "role": "vae",
+          "kind": "vae",
+          "repo": "Comfy-Org/Wan-Animate-2",
+          "gated": false,
+          "path": "vae/Wan2_1_VAE_bf16.safetensors",
+          "note": "0.25 ГБ · VAE видео / video VAE"
+        }
+      ]
+    }
+  }
+}

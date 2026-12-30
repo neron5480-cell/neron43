@@ -22,9 +22,9 @@ const HELP_RU = `⚡ Neron H3 Fast — быстрый движок MiniMax H3 (�
 • Режим — ⚡ Быстро 8 шагов (лучшее качество) или 🎯 Средне 6 (быстрее, чуть мягче). 4 шага убраны: модель галлюцинирует.
 • Сид — номер варианта; 🎲 — случайный.
 • Апскейл — отдельная нода «🔼 Neron H3 Fast — апскейл». Ставь её ПОСЛЕ Clarity (по сглаженным и грейдованным кадрам), перед Create Video. Для видео — 🔢 Ланцош (цифровой): 2–3 с на ролик. 🤖 Модель (нейросеть) даёт чуть больше деталей, но на видео очень медленно (4–12 минут на 5-сек ролик; один кадр 4–10 с) — только для фото/коротких клипов; не так всё просто. Так на слабом ПК можно сгенерировать 576p, обработать Clarity и увеличить ×1.5/×2.
-• Входы (слева): image — первый кадр; last_image — последний; mid_frame_1 / mid_frame_2 — кадры-якоря раскадровки (~1/3 и ~2/3 ролика).
+• Входы (слева): prompt_in — промт с провода (выход STRING, например автопромтер; заменяет текст поля); image — первый кадр; last_image — последний; mid_frame_1 / mid_frame_2 — кадры-якоря раскадровки (~1/3 и ~2/3 ролика).
 • Выходы (справа): video (кадры), audio (звук 32 кГц), last_frame (последний кадр). Дальше — Create Video (fps 24) → Save Video.
-• Хочешь качество выше: подключи AutoPrompter (NeronAutoPrompterStudioV2) к prompt и/или наш Clarity (Main + Frames) на выход video/audio.
+• Хочешь качество выше: подключи AutoPrompter (NeronAutoPrompterStudioV2) выходом RESPONSE к входу prompt_in и/или наш Clarity (Main + Frames) на выход video/audio.
 Модели ищутся по именам в models/diffusion_models, text_encoders, vae, loras.`;
 
 const HELP_EN = `⚡ Neron H3 Fast — a fast MiniMax H3 engine (generation only).
@@ -35,9 +35,9 @@ const HELP_EN = `⚡ Neron H3 Fast — a fast MiniMax H3 engine (generation only
 • Mode — ⚡ Fast 8 steps (best quality) or 🎯 Medium 6 (faster, slightly softer). 4 steps removed: the model hallucinates.
 • Seed — variant number; 🎲 — random.
 • Upscale is a separate node «🔼 Neron H3 Fast — апскейл». Place it AFTER Clarity (on smoothed, graded frames), before Create Video. For video use 🔢 Lanczos (digital): 2–3 s per clip. 🤖 Model (neural) adds slightly more detail but is very slow on video (4–12 min per 5-s clip; 4–10 s per frame) — photos and short clips only; it is not that simple. On slow PCs: generate 576p, grade in Clarity, then upscale ×1.5/×2.
-• Inputs (left): image — first frame; last_image — last frame; mid_frame_1 / mid_frame_2 — storyboard anchors (~1/3 and ~2/3 of the video).
+• Inputs (left): prompt_in — STRING prompt from a wire (e.g. AutoPrompter RESPONSE; overrides the field text); image — first frame; last_image — last frame; mid_frame_1 / mid_frame_2 — storyboard anchors (~1/3 and ~2/3 of the video).
 • Outputs (right): video, audio (32 kHz stereo), last_frame. Then Create Video (fps 24) → Save Video.
-• For more quality: wire AutoPrompter (NeronAutoPrompterStudioV2) into prompt and/or our Clarity (Main + Frames) after video/audio.`;
+• For more quality: wire AutoPrompter (NeronAutoPrompterStudioV2) RESPONSE into prompt_in and/or our Clarity (Main + Frames) after video/audio.`;
 
 function ensureCss() {
   if (document.getElementById("nhf-css")) return;
@@ -90,6 +90,7 @@ function button(pair, onClick, cls = "") {
 }
 
 const relabel = (root) => root.querySelectorAll("[data-t]").forEach((n) => { n.textContent = tr(JSON.parse(n.dataset.t)); });
+function setPairText(e, pair) { e.dataset.t = JSON.stringify(pair); e.textContent = tr(pair); }
 
 function section(pair, color) {
   const s = el("div", "nhf-sec");
@@ -181,7 +182,9 @@ function mount(node, specs) {
   ta.dataset.ph = JSON.stringify(["Например: девушка в белом платье поворачивает голову к камере и улыбается, мягкий свет…",
                                    "For example: a woman in a white dress turns her head to the camera and smiles, soft light…"]);
   ta.oninput = () => wset(node, "prompt", ta.value);
-  inner.append(pLab, ta);
+  const pNote = el("div", "nhf-note");
+  pNote.style.display = "none";
+  inner.append(pLab, ta, pNote);
 
   const secSlider = slider(["Длительность, с", "Length, s"], 0, 15, 0.5, (v) => wset(node, "seconds", v));
   inner.append(secSlider.row);
@@ -255,6 +258,13 @@ function mount(node, specs) {
     relabel(root);
     ta.placeholder = tr(JSON.parse(ta.dataset.ph));
     if (document.activeElement !== ta) ta.value = String(wget(node, "prompt")?.value ?? "");
+    const promLinked = (node.inputs || []).some((i) => i.name === "prompt_in" && i.link != null);
+    setPairText(pLab, promLinked
+      ? ["✏️ Что происходит в ролике (запасной — в прогоне работает промт из prompt_in)", "✏️ What happens in the video (fallback — the prompt from prompt_in is used in the run)"]
+      : ["Что происходит в ролике", "What happens in the video"]);
+    pNote.style.display = promLinked ? "" : "none";
+    if (promLinked) setPairText(pNote, ["🔗 Активный промт приходит из подключённого входа prompt_in (например, RESPONSE автопромтера); этот текст сработает, только если отключить prompt_in.", "🔗 The active prompt comes from the connected prompt_in input (e.g. AutoPrompter RESPONSE); this text is used only if prompt_in is disconnected."]);
+    ta.style.opacity = promLinked ? "0.78" : "1";
     secSlider.set(Number(wget(node, "seconds")?.value ?? 5));
     sizeSel.set(wget(node, "size")?.value);
     modeSel.set(wget(node, "mode")?.value);
@@ -274,6 +284,11 @@ function mount(node, specs) {
   };
   const conf = node.onConfigure;
   node.onConfigure = function () { conf?.apply(this, arguments); sync(); };
+  const occ = node.onConnectionsChange;
+  node.onConnectionsChange = function () {
+    occ?.apply(this, arguments);
+    setTimeout(() => { try { sync(); } catch (_) {} }, 20);
+  };
 
   const dw = node.addDOMWidget("nhf_ui", "nhf_ui", root, {
     serialize: false, hideOnZoom: false,

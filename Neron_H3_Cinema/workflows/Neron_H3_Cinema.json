@@ -1,0 +1,562 @@
+{
+  "id": "43aa8b19-26d5-43b9-a0f9-7131d27b9c1e",
+  "revision": 0,
+  "last_node_id": 7,
+  "last_link_id": 4,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Note",
+      "pos": [
+        30,
+        40
+      ],
+      "size": [
+        360,
+        330
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "🎬 Neron H3 Cinema — максимум качества H3 за приемлемое время.\n\n1. Load Image — стартовое фото девушки (image).\n2. prompt — что происходит: «девушка плавно танцует, улыбается, поворачивается…».\n3. seconds — 1–15 с. Дольше ~5 с движок сам режет на короткие блоки по 3–5 с с перехлёстом (хвост 22 кадра + звук) — без «уплывания».\n4. mode — ⚡ Быстро 8 шагов / 🔥 Качество 12 шагов.\n5. enhance — LoRA качества прямо в генерации: Realism People ×0.7 + Beauty & Clarity Enhancer ×0.7 (скачаются сами).\n6. upscale — 🤖 RelayVSR ×2 (2K, ~30–40 с) или Ланцош/без.\n7. Превью и плеер — прямо на ноде (TAEH3): живые кадры во время сэмплинга, кадры блоков и готовый ролик.\n8. Латенты блоков (.h3latent) — в output/Neron_Cinema/latents; открой их нодой H3 Latent Player (справа внизу) — плеер работает без запуска графа.\n\nРезультат: Create Video (fps 24) → Save Video → output/Neron_H3_Cinema/Neron_Cinema_*.mp4.\nВсе модели скачиваются сами, без токенов и лицензий."
+      ],
+      "widgets_values_named": {
+        "text": "🎬 Neron H3 Cinema — максимум качества H3 за приемлемое время.\n\n1. Load Image — стартовое фото девушки (image).\n2. prompt — что происходит: «девушка плавно танцует, улыбается, поворачивается…».\n3. seconds — 1–15 с. Дольше ~5 с движок сам режет на короткие блоки по 3–5 с с перехлёстом (хвост 22 кадра + звук) — без «уплывания».\n4. mode — ⚡ Быстро 8 шагов / 🔥 Качество 12 шагов.\n5. enhance — LoRA качества прямо в генерации: Realism People ×0.7 + Beauty & Clarity Enhancer ×0.7 (скачаются сами).\n6. upscale — 🤖 RelayVSR ×2 (2K, ~30–40 с) или Ланцош/без.\n7. Превью и плеер — прямо на ноде (TAEH3): живые кадры во время сэмплинга, кадры блоков и готовый ролик.\n8. Латенты блоков (.h3latent) — в output/Neron_Cinema/latents; открой их нодой H3 Latent Player (справа внизу) — плеер работает без запуска графа.\n\nРезультат: Create Video (fps 24) → Save Video → output/Neron_H3_Cinema/Neron_Cinema_*.mp4.\nВсе модели скачиваются сами, без токенов и лицензий."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 2,
+      "type": "LoadImage",
+      "pos": [
+        30,
+        400
+      ],
+      "size": [
+        320,
+        360
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "изображение",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "ИЗОБРАЖЕНИЕ",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1
+          ]
+        },
+        {
+          "localized_name": "МАСКА",
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "4747e1885512f0b183d96f9187e99b26.jpg",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "4747e1885512f0b183d96f9187e99b26.jpg",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 3,
+      "type": "NeronH3Cinema",
+      "pos": [
+        390,
+        40
+      ],
+      "size": [
+        520,
+        700
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronH3Cinema"
+      },
+      "inputs": [
+        {
+          "localized_name": "prompt",
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 1
+        },
+        {
+          "localized_name": "seconds",
+          "name": "seconds",
+          "type": "FLOAT",
+          "widget": {
+            "name": "seconds"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mode",
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "enhance",
+          "name": "enhance",
+          "type": "COMBO",
+          "widget": {
+            "name": "enhance"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "upscale",
+          "name": "upscale",
+          "type": "COMBO",
+          "widget": {
+            "name": "upscale"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "save_latents",
+          "name": "save_latents",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "save_latents"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "video",
+          "name": "video",
+          "type": "IMAGE",
+          "links": [
+            2
+          ]
+        },
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            3
+          ]
+        },
+        {
+          "localized_name": "last_frame",
+          "name": "last_frame",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "localized_name": "frames_count",
+          "name": "frames_count",
+          "type": "INT",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "Девушка в белом кружевном платье плавно танцует, улыбается, поворачивается к камере, поправляет волосы, мягкий студийный свет, спокойный фон.",
+        15,
+        "⚡ Быстро — 8 шагов / 8 steps",
+        "🎬 Кино — Realism + Enhancer / cinema",
+        "🤖 RelayVSR ×2 — 2K / upscale",
+        1,
+        "randomize",
+        true,
+        true
+      ],
+      "widgets_values_named": {
+        "prompt": "Девушка в белом кружевном платье плавно танцует, улыбается, поворачивается к камере, поправляет волосы, мягкий студийный свет, спокойный фон.",
+        "seconds": 15,
+        "mode": "⚡ Быстро — 8 шагов / 8 steps",
+        "enhance": "🎬 Кино — Realism + Enhancer / cinema",
+        "upscale": "🤖 RelayVSR ×2 — 2K / upscale",
+        "seed": 1,
+        "control_after_generate": "randomize",
+        "save_latents": true,
+        "motion_fix": true
+      }
+    },
+    {
+      "id": 4,
+      "type": "CreateVideo",
+      "pos": [
+        1080,
+        60
+      ],
+      "size": [
+        300,
+        180
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CreateVideo"
+      },
+      "inputs": [
+        {
+          "localized_name": "изображения",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "localized_name": "кадров в секунду",
+          "name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "аудио",
+          "name": "audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": 3
+        },
+        {
+          "localized_name": "bit_depth",
+          "name": "bit_depth",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "bit_depth"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "color_space",
+          "name": "color_space",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "color_space"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "chroma_subsampling",
+          "name": "chroma_subsampling",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "chroma_subsampling"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "codec",
+          "name": "codec",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "codec"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "ВИДЕО",
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "widgets_values": [
+        24,
+        "auto",
+        "sRGB",
+        "auto",
+        "none"
+      ],
+      "widgets_values_named": {
+        "fps": 24,
+        "bit_depth": "auto",
+        "color_space": "sRGB",
+        "chroma_subsampling": "auto",
+        "codec": "none"
+      }
+    },
+    {
+      "id": 5,
+      "type": "SaveVideo",
+      "pos": [
+        1420,
+        60
+      ],
+      "size": [
+        420,
+        260
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "localized_name": "видео",
+          "name": "video",
+          "type": "VIDEO",
+          "link": 4
+        },
+        {
+          "localized_name": "префикс_имени_файла",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "кодек",
+          "name": "format.codec",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format.codec"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "формат",
+          "name": "format",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "кодек",
+          "name": "codec",
+          "shape": 7,
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "codec"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "видео",
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "Neron_H3_Cinema/Neron_Cinema",
+        "auto",
+        "auto",
+        "auto"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "Neron_H3_Cinema/Neron_Cinema",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto"
+      }
+    },
+    {
+      "id": 6,
+      "type": "Note",
+      "pos": [
+        390,
+        730
+      ],
+      "size": [
+        420,
+        150
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "🎞 H3 Latent Player — открой .h3latent кнопкой «📂 Открыть .h3latent» и смотри кадры без запуска графа. Латенты блоков лежат в ComfyUI-Shared/output/Neron_Cinema/latents."
+      ],
+      "widgets_values_named": {
+        "text": "🎞 H3 Latent Player — открой .h3latent кнопкой «📂 Открыть .h3latent» и смотри кадры без запуска графа. Латенты блоков лежат в ComfyUI-Shared/output/Neron_Cinema/latents."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 7,
+      "type": "NeronH3LatentPlayer",
+      "pos": [
+        1080,
+        330
+      ],
+      "size": [
+        520,
+        456
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronH3LatentPlayer"
+      },
+      "inputs": [
+        {
+          "localized_name": "latent_file",
+          "name": "latent_file",
+          "type": "STRING",
+          "widget": {
+            "name": "latent_file"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "preview_fps",
+          "name": "preview_fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "preview_fps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "max_resolution",
+          "name": "max_resolution",
+          "type": "INT",
+          "widget": {
+            "name": "max_resolution"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "jpeg_quality",
+          "name": "jpeg_quality",
+          "type": "INT",
+          "widget": {
+            "name": "jpeg_quality"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "latent",
+          "name": "latent",
+          "shape": 7,
+          "type": "LATENT",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "latent",
+          "name": "latent",
+          "type": "LATENT",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "",
+        24,
+        640,
+        82
+      ],
+      "widgets_values_named": {
+        "latent_file": "",
+        "preview_fps": 24,
+        "max_resolution": 640,
+        "jpeg_quality": 82
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      3,
+      1,
+      "IMAGE"
+    ],
+    [
+      2,
+      3,
+      0,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      3,
+      1,
+      4,
+      2,
+      "AUDIO"
+    ],
+    [
+      4,
+      4,
+      0,
+      5,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

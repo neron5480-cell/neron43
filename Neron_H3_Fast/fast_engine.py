@@ -225,14 +225,20 @@ class NeronH3Fast:
                 "last_image": ("IMAGE", {"tooltip": "Последний кадр ролика (необязательно)."}),
                 "mid_frame_1": ("IMAGE", {"tooltip": "Промежуточный кадр-якорь ~1/3 ролика (раскадровка, необязательно)."}),
                 "mid_frame_2": ("IMAGE", {"tooltip": "Промежуточный кадр-якорь ~2/3 ролика (раскадровка, необязательно)."}),
+                "prompt_in": ("STRING", {"forceInput": True,
+                                         "tooltip": "Промт с провода (выход STRING, например RESPONSE автопромтера) — заменяет "
+                                                    "текст поля prompt. Не подключён — работает поле.\n\nEN: STRING prompt from a "
+                                                    "wire (e.g. AutoPrompter RESPONSE); overrides the prompt field."}),
             },
         }
 
     def generate(self, prompt, seconds, size, mode, seed, image=None, last_image=None,
-                 mid_frame_1=None, mid_frame_2=None):
+                 mid_frame_1=None, mid_frame_2=None, prompt_in=None):
         t0 = time.time()
         report = []
         prompt = str(prompt or "").strip()
+        if prompt_in is not None and str(prompt_in).strip():
+            prompt = str(prompt_in).strip()
         if not prompt:
             raise FriendlyError(f"{TAG} Напиши промпт — что должно быть в ролике.")
 

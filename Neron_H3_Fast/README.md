@@ -10,7 +10,7 @@ AutoPrompter, Clarity и прочие «улучшайзеры» — снару�
 
 | Нода | Что делает |
 |---|---|
-| **⚡ Neron H3 Fast** | Движок. Входы-виджеты: `prompt`, `seconds` (0–15, по умолчанию 5), `size` (авто 576p по кадру / 1024×576 / 576×1024 / 768×448 / 1344×768), `mode` (⚡ Быстро — 8 шагов / 🎯 Средне — 6 шагов), `seed`. Опциональные входы: `image` (первый кадр), `last_image` (последний кадр), `mid_frame_1`, `mid_frame_2` (кадры-якоря раскадровки ~1/3 и ~2/3 ролика). Выходы: `video`, `audio`, `last_frame`. |
+| **⚡ Neron H3 Fast** | Движок. Входы-виджеты: `prompt`, `seconds` (0–15, по умолчанию 5), `size` (авто 576p по кадру / 1024×576 / 576×1024 / 768×448 / 1344×768), `mode` (⚡ Быстро — 8 шагов / 🎯 Средне — 6 шагов), `seed`. Опциональные входы: `prompt_in` (STRING — промт с провода, например `RESPONSE` автопромтера; заменяет текст поля `prompt`), `image` (первый кадр), `last_image` (последний кадр), `mid_frame_1`, `mid_frame_2` (кадры-якоря раскадровки ~1/3 и ~2/3 ролика). Выходы: `video`, `audio`, `last_frame`. |
 | **🔼 Neron H3 Fast — апскейл** | Отдельная нода `image → image`: `scale` ×1.5/×2, `sharpness` 0–1.5, `method`. Ставится **после Clarity** (по сглаженным кадрам), перед Create Video. |
 
 Оформление — в стиле Neron Clarity: кнопка «🌐 ● Русский ○ English», цветные секции, ползунки, статус, «❓ Справка» и «↺ Сброс».
@@ -62,7 +62,7 @@ AutoPrompter, Clarity и прочие «улучшайзеры» — снару�
 
 ## Опции снаружи (не входят в пакет)
 
-- **AutoPrompter** (`NeronAutoPrompterStudioV2` из Neron H3 Full Pipeline) — подключить выход `RESPONSE` к `prompt` (и кадры к `image` / `mid_frame_*` / `last_image`): структурный промпт с таймингом, камерой и звуком; +~35 с.
+- **AutoPrompter** (`NeronAutoPrompterStudioV2` из Neron H3 Full Pipeline) — подключить выход `RESPONSE` к входу `prompt_in` (и кадры к `image` / `mid_frame_*` / `last_image`): структурный промпт с таймингом, камерой и звуком; +~35 с. Если `prompt_in` не подключён — работает текст из поля `prompt`.
 - **Neron Clarity** (оттуда же) — стабилизация, антимерцание, грейдинг по кадрам, звук.
 - **Раскадровка**: якоря `mid_frame_1` / `mid_frame_2` ставятся на кадры ~1/3 и ~2/3 ролика; последний кадр — `last_image`.
 
@@ -73,7 +73,7 @@ AutoPrompter, Clarity и прочие «улучшайзеры» — снару�
 **What it is.** A lightweight core for MiniMax H3: **prompt (+ first frame) → video with sound**, plus a separate **upscaler** node. Generation only, no heavy wrapper. Built for modest PCs: **8 GB VRAM, 32 GB RAM, M.2 ~4000 MB/s** (tested on 16 GB VRAM + 47 GB RAM). AutoPrompter, Clarity etc. stay outside, as options.
 
 **Nodes**
-- **⚡ Neron H3 Fast** — engine. Widgets: `prompt`, `seconds` (0–15, default 5), `size` (auto 576p following the frame / 1024×576 / 576×1024 / 768×448 / 1344×768), `mode` (⚡ Fast — 8 steps / 🎯 Medium — 6 steps), `seed`. Optional inputs: `image` (first frame), `last_image`, `mid_frame_1`, `mid_frame_2` (storyboard anchors at ~1/3 and ~2/3). Outputs: `video`, `audio`, `last_frame`. 4 steps were removed on purpose (the model hallucinates a lot); 6–8 steps are the working range.
+- **⚡ Neron H3 Fast** — engine. Widgets: `prompt`, `seconds` (0–15, default 5), `size` (auto 576p following the frame / 1024×576 / 576×1024 / 768×448 / 1344×768), `mode` (⚡ Fast — 8 steps / 🎯 Medium — 6 steps), `seed`. Optional inputs: `prompt_in` (STRING — prompt from a wire, e.g. AutoPrompter `RESPONSE`; overrides the `prompt` field), `image` (first frame), `last_image`, `mid_frame_1`, `mid_frame_2` (storyboard anchors at ~1/3 and ~2/3). Outputs: `video`, `audio`, `last_frame`. 4 steps were removed on purpose (the model hallucinates a lot); 6–8 steps are the working range.
 - **🔼 Neron H3 Fast — апскейл** — standalone `image → image` node: `scale` ×1.5/×2, `sharpness` 0–1.5, `method`. Place it **after Clarity** (on smoothed frames), before Create Video. Digital Lanczos is the default and takes 2–3 s per 5-s clip; the neural model option (`4xNomos8kDAT`, `4x-UltraSharp` in `models/upscale_models`) is a bit cleaner but very slow on video (4–10 s per frame, 4–12 min per 5-s clip) — use it for photos and short clips.
 
 **Workflows**
@@ -86,4 +86,4 @@ AutoPrompter, Clarity и прочие «улучшайзеры» — снару�
 
 **Speed** (RTX 5070 Ti 16 GB, warm cache): 5 s 576×864 / 8 steps ≈ 75–78 s; + Lanczos upscale ×1.5 after Clarity ≈ 97 s total; 5 s 768×448 + Lanczos ×2 ≈ 61 s; 8 GB VRAM emulation is about the same as 16 GB.
 
-**Optional outside tools:** `NeronAutoPrompterStudioV2` (RESPONSE → prompt, frames → image/mid_frame_*/last_image) for structured timed prompts (+~35 s), and Neron Clarity for grading/deflicker/audio.
+**Optional outside tools:** `NeronAutoPrompterStudioV2` (`RESPONSE` → `prompt_in`, frames → `image`/`mid_frame_*`/`last_image`) for structured timed prompts (+~35 s; without `prompt_in` the `prompt` field is used), and Neron Clarity for grading/deflicker/audio.

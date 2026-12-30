@@ -612,12 +612,52 @@ def _pick_llama_assets(assets):
 
 def _download_and_extract(asset, target_dir: Path, flatten_into: Path = None):
     """Скачать zip и распаковать. flatten_into — положить все файлы прямо в эту папку (для CUDA-библиотек)."""
-    print(f"[Neron Dialog] Скачиваю {asset['name']} ({asset.get('size', 0) / 1024 / 1024:.0f} МБ)...")
+    size = asset.get("size", 0) or 0
+    name = asset["name"]
+    print(f"[Neron Dialog] Скачиваю {name} ({size / 1024 / 1024:.0f} МБ)...")
     fd, tmp_name = tempfile.mkstemp(suffix=".zip")
     os.close(fd)
     tmp_path = Path(tmp_name)
     try:
-        urllib.request.urlretrieve(asset["browser_download_url"], tmp_path)
+        ok, last_err = False, None
+        for attempt in range(1, 5):                 # обрыв/зависание GitHub — докачиваем (Range) до 4 попыток
+            try:
+                done = tmp_path.stat().st_size if tmp_path.exists() else 0
+                if size and done >= size:
+                    ok = True
+                    break
+                req = urllib.request.Request(asset["browser_download_url"],
+                                             headers={"User-Agent": "neron-autoprompter"})
+                if done:
+                    req.add_header("Range", f"bytes={done}-")
+                last_pct = int(done * 100 / size) if (size and done) else -10
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    resume = bool(done) and getattr(r, "status", 200) == 206
+                    if not resume:
+                        done, last_pct = 0, -10
+                    with open(tmp_path, "ab" if resume else "wb") as f:
+                        while True:
+                            chunk = r.read(512 * 1024)
+                            if not chunk:
+                                break
+                            f.write(chunk)
+                            done += len(chunk)
+                            if size:
+                                pct = int(done * 100 / size)
+                                if pct >= last_pct + 10:
+                                    last_pct = pct
+                                    print(f"[Neron Dialog]   {name}: {pct}% ({done / 1024 / 1024:.0f} / "
+                                          f"{size / 1024 / 1024:.0f} МБ)")
+                if not size or done >= size:
+                    ok = True
+                    break
+                last_err = f"получено {done} из {size} байт"
+            except Exception as e:
+                last_err = e
+                print(f"[Neron Dialog]   {name}: обрыв на попытке {attempt} ({e}) — пробую докачать…")
+            time.sleep(2.0)
+        if not ok:
+            raise RuntimeError(f"не удалось скачать {name}: {last_err}")
         with zipfile.ZipFile(tmp_path) as zf:
             names = [n for n in zf.namelist() if not n.endswith("/")]
             if flatten_into is not None:
@@ -641,6 +681,115 @@ def _download_and_extract(asset, target_dir: Path, flatten_into: Path = None):
             tmp_path.unlink()
         except Exception:
             pass
+
+
+# ---- CUDA-библиотеки для ggml-cuda.dll ------------------------------------
+# Сборка llama.cpp для Windows с CUDA идёт двумя архивами: сама сборка (llama-*-bin-win-cuda-*.zip,
+# внутри ggml-cuda.dll) и отдельно CUDA-библиотеки (cudart-llama-bin-win-cuda-*.zip: cublas64_*.dll,
+# cublasLt64_*.dll, nvcudart_hybrid64.dll — ~0,4 ГБ). Без второго архива ggml-cuda.dll не загружается,
+# и llama-server МОЛЧА считает на процессоре (~10 ток/с вместо ~50–100): человек не понимает, почему долго.
+_CUDA_RT_TRIED = set()
+
+
+def _cuda_runtime_missing(exe: Path):
+    """(папка CUDA-сборки, список отсутствующих CUDA-DLL) или (None, []) — сборка без CUDA."""
+    if platform.system() != "Windows":
+        return None, []
+    exe = Path(exe)
+    cuda_hits = [h for h in exe.parent.rglob("ggml-cuda.dll") if h.is_file()]
+    if not cuda_hits:
+        return None, []
+    cuda_dll = cuda_hits[0]
+    try:
+        data = cuda_dll.read_bytes()
+    except Exception:
+        return cuda_dll.parent, []
+    names = set()
+    for m in re.finditer(rb"[A-Za-z0-9_\-\.]{4,48}\.dll", data):
+        n = m.group(0).decode("ascii", "ignore")
+        # nvcudart_hybrid64.dll — необязательный «гибридный» рантайм (его нет в архиве cudart, CUDA работает и без него)
+        if n.lower().startswith(("cublas", "cudart", "nvrtc", "curand", "cufft", "nvjitlink")):
+            names.add(n)
+    folder = cuda_dll.parent
+    missing = sorted(n for n in names if not (folder / n).is_file() and not shutil.which(n))
+    return folder, missing
+
+
+def _llama_gpu_devices(exe: Path):
+    """Спросить у llama-server, какие устройства он видит: строка с CUDA… или None (только процессор)."""
+    try:
+        r = subprocess.run([str(exe), "--list-devices"], capture_output=True, text=True, timeout=60,
+                           cwd=str(Path(exe).parent))
+        out = (r.stdout or "") + "\n" + (r.stderr or "")
+        for line in out.splitlines():
+            if "CUDA" in line and "(none)" not in line:
+                return line.strip()
+    except Exception:
+        pass
+    return None
+
+
+def _ensure_cuda_runtime(exe: Path):
+    """Если сборка с CUDA, а CUDA-библиотек рядом нет — докачать их из релизов llama.cpp.
+    True — всё на месте (или CUDA-сборки нет). False — библиотек всё ещё нет, будет процессор."""
+    folder, missing = _cuda_runtime_missing(Path(exe))
+    if folder is None:
+        return False
+    if not missing:
+        return True
+    key = str(folder.resolve()).lower()
+    if key in _CUDA_RT_TRIED:
+        return False
+    _CUDA_RT_TRIED.add(key)
+    print(f"[Neron Dialog] llama-server умеет CUDA, но рядом нет библиотек CUDA ({', '.join(missing)}) — "
+          f"без них он считает на процессоре. Докачиваю CUDA-библиотеки (~0,4 ГБ)…")
+    try:
+        req = urllib.request.Request(_LLAMA_RELEASES_URL, headers={"User-Agent": "neron-autoprompter"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            releases = json.loads(r.read())
+    except Exception as e:
+        print(f"[Neron Dialog] ⚠ Не удалось получить список релизов llama.cpp: {e}. Останется процессор. "
+              f"Поставь вручную: https://github.com/ggml-org/llama.cpp/releases → cudart-…-cuda-…-x64.zip в {folder}")
+        return False
+    majors = []
+    for n in missing:
+        m = re.search(r"_(\d+)\.dll$", n)
+        if m:
+            majors.append(int(m.group(1)))
+    major = max(set(majors), key=majors.count) if majors else None
+    asset, rel_tag = None, ""
+    for rel in releases if isinstance(releases, list) else [releases]:
+        cand = []
+        for a in rel.get("assets", []):
+            m = re.match(r"^cudart-.*bin-win-cuda-?(\d+(?:\.\d+)*)-x64\.zip$", a.get("name", ""))
+            if not m:
+                continue
+            ver = tuple(int(x) for x in m.group(1).split("."))
+            if major is not None and ver[0] != major:
+                continue
+            cand.append((ver, a))
+        if cand:
+            cand.sort(key=lambda t: t[0], reverse=True)
+            asset, rel_tag = cand[0][1], rel.get("tag_name", "")
+            break
+    if asset is None:
+        print(f"[Neron Dialog] ⚠ В релизах llama.cpp не нашёл cudart для CUDA {major} — скачай вручную "
+              f"cudart-…-cuda-…-x64.zip из https://github.com/ggml-org/llama.cpp/releases и распакуй в {folder}")
+        return False
+    print(f"[Neron Dialog] CUDA-библиотеки: {asset['name']} из релиза {rel_tag}")
+    try:
+        _download_and_extract(asset, folder, flatten_into=folder)
+    except Exception as e:
+        print(f"[Neron Dialog] ⚠ Ошибка скачивания CUDA-библиотек: {e}. Пока останется процессор.")
+        return False
+    _, still = _cuda_runtime_missing(Path(exe))
+    dev = _llama_gpu_devices(Path(exe))
+    if dev:
+        print(f"[Neron Dialog] ✅ CUDA-библиотеки установлены — llama-server видит видеокарту: {dev}")
+        return True
+    print(f"[Neron Dialog] ⚠ После распаковки llama-server всё ещё не видит CUDA — останется процессор"
+          + (f"; не хватает: {', '.join(still)}" if still else "") + f". Проверь папку {folder}")
+    return False
 
 
 def _download_llama_server(vendor_dir: Path):
@@ -704,6 +853,7 @@ def _find_llama_server():
         hits = list(_VENDOR_DIR.rglob("llama-server.exe"))
         if hits:
             print(f"[Neron Dialog] llama-server найден в ноде: {hits[0]}")
+            _ensure_cuda_runtime(hits[0])
             return hits[0]
 
     # 2. Соседняя нода ComfyUI-LLM-text-processor*
@@ -726,6 +876,7 @@ def _find_llama_server():
         hits = list(vendor.rglob("llama-server.exe"))
         if hits:
             print(f"[Neron Dialog] llama-server найден во внешней ноде: {hits[0]}")
+            _ensure_cuda_runtime(hits[0])
             return hits[0]
 
     # 3. Авто-скачивание в свою vendor
@@ -743,11 +894,15 @@ def _find_llama_server():
                 hits = [h for h in hits if h.is_file()]
                 if hits:
                     print(f"[Neron Dialog] llama-server найден у соседней ноды Neron: {hits[0]}")
+                    _ensure_cuda_runtime(hits[0])
                     return hits[0]
     except Exception as e:
         print(f"[Neron Dialog] поиск llama-server у соседней ноды: {e}")
 
-    return _download_llama_server(_VENDOR_DIR)
+    exe = _download_llama_server(_VENDOR_DIR)
+    if exe:
+        _ensure_cuda_runtime(exe)
+    return exe
 
 
 # ============================================================

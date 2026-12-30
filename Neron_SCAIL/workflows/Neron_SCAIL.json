@@ -1,0 +1,328 @@
+{
+  "id": "b7e4c2a1-9d3f-4e6a-8c21-5f0a7c2e0b02",
+  "revision": 1,
+  "last_node_id": 5,
+  "last_link_id": 3,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Note",
+      "pos": [
+        -560,
+        40
+      ],
+      "size": [
+        480,
+        470
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "NERON SCAIL 0.1.0 · СТУДИЯ\n\n1. Подключи фото нового героя (LoadImage → photo) и видео-донор (LoadVideo → video). Выбери длительность.\n2. «Сцена» — техническое описание (англ.): кто на фото, во что одет, что делает в доноре и что вокруг. Кнопка «✨ Заполнить сцену» заполняет его сама по фото и донору; в пустом поле движок заполнит его при запуске. С пустым промптом SCAIL-2 часто тянет фон с фото вместо фона донора!\n3. «Пожелание» (мини-поле под сценой, необязательно) — что ты хочешь изменить, хоть по-русски: например «кот танцует вместо девушки». Движок переведёт и склеит пожелание с описанием сцены: движение и фон — от донора, в кадре — то, что просишь. Пусто — обычная замена героем с фото. Для кота/пса/робота поменяй в ⚙ Эксперте «Кто на фото · текст SAM3» на cat / dog / robot и подключи фото этого существа.\n4. Кто в доноре и кто на фото — тексты SAM3 (по умолчанию «human»); если людей несколько — уточни или задай индексы в ⚙ Эксперте.\n5. Размер: «авто по донору» (форма как у донора). Альбомный размер под портретный донор обрежет голову.\n6. Запустить → черновик. Открой «Студию» в шапке ноды. «Весь ролик · после» → «Применить и передать» → Save Video. Закрытие Студии оставляет черновик.\n\nДо 3.4 с (81 кадр при 24 к/с) — один проход; длиннее (до 30 с) — кусками по 81 кадру с перекрытием 5 и цветосшивкой.\nРежимы: ⚡ Турбо (int8, 6 шагов + lightx2v, DPO, relight) и 🎯 Максимум (fp16, 40 шагов, DPO, relight). Кнопка «📥 Модели» качает только нужные файлы.\nНовый запуск или перезапуск сервера заменит или очистит ролик в памяти.\n\nEN: Run → Studio → Full clip → Edit this frame → After → Apply & send → Save Video."
+      ],
+      "widgets_values_named": {
+        "text": "NERON SCAIL 0.1.0 · СТУДИЯ\n\n1. Подключи фото нового героя (LoadImage → photo) и видео-донор (LoadVideo → video). Выбери длительность.\n2. «Сцена» — техническое описание (англ.): кто на фото, во что одет, что делает в доноре и что вокруг. Кнопка «✨ Заполнить сцену» заполняет его сама по фото и донору; в пустом поле движок заполнит его при запуске. С пустым промптом SCAIL-2 часто тянет фон с фото вместо фона донора!\n3. «Пожелание» (мини-поле под сценой, необязательно) — что ты хочешь изменить, хоть по-русски: например «кот танцует вместо девушки». Движок переведёт и склеит пожелание с описанием сцены: движение и фон — от донора, в кадре — то, что просишь. Пусто — обычная замена героем с фото. Для кота/пса/робота поменяй в ⚙ Эксперте «Кто на фото · текст SAM3» на cat / dog / robot и подключи фото этого существа.\n4. Кто в доноре и кто на фото — тексты SAM3 (по умолчанию «human»); если людей несколько — уточни или задай индексы в ⚙ Эксперте.\n5. Размер: «авто по донору» (форма как у донора). Альбомный размер под портретный донор обрежет голову.\n6. Запустить → черновик. Открой «Студию» в шапке ноды. «Весь ролик · после» → «Применить и передать» → Save Video. Закрытие Студии оставляет черновик.\n\nДо 3.4 с (81 кадр при 24 к/с) — один проход; длиннее (до 30 с) — кусками по 81 кадру с перекрытием 5 и цветосшивкой.\nРежимы: ⚡ Турбо (int8, 6 шагов + lightx2v, DPO, relight) и 🎯 Максимум (fp16, 40 шагов, DPO, relight). Кнопка «📥 Модели» качает только нужные файлы.\nНовый запуск или перезапуск сервера заменит или очистит ролик в памяти.\n\nEN: Run → Studio → Full clip → Edit this frame → After → Apply & send → Save Video."
+      },
+      "color": "#432",
+      "bgcolor": "#653",
+      "title": "Neron SCAIL 0.1.0 · Как работать"
+    },
+    {
+      "id": 2,
+      "type": "LoadImage",
+      "pos": [
+        -40,
+        40
+      ],
+      "size": [
+        340,
+        420
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "LoadImage"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null,
+          "slot_index": 1
+        }
+      ],
+      "widgets_values": [
+        "hero_ref.png",
+        "image"
+      ],
+      "title": "🖼 Фото нового героя / New hero photo",
+      "widgets_values_named": {
+        "image": "hero_ref.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 3,
+      "type": "LoadVideo",
+      "pos": [
+        -40,
+        500
+      ],
+      "size": [
+        340,
+        520
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "LoadVideo"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        }
+      ],
+      "widgets_values": [
+        "street_dance_drive.mp4",
+        "image"
+      ],
+      "title": "🎞 Видео-донор / Driving video"
+    },
+    {
+      "id": 4,
+      "type": "NeronSCAIL",
+      "pos": [
+        360,
+        40
+      ],
+      "size": [
+        470,
+        760
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronSCAIL",
+        "neron_scail_expert": false
+      },
+      "inputs": [
+        {
+          "name": "photo",
+          "type": "IMAGE",
+          "link": 1,
+          "localized_name": "photo"
+        },
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 2,
+          "localized_name": "video"
+        },
+        {
+          "name": "color_lock",
+          "type": "FLOAT",
+          "widget": {
+            "name": "color_lock"
+          },
+          "link": null
+        },
+        {
+          "name": "studio_request",
+          "type": "STRING",
+          "widget": {
+            "name": "studio_request"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": [
+            3
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "frames",
+          "type": "IMAGE",
+          "links": null,
+          "slot_index": 1
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "links": null,
+          "slot_index": 2
+        }
+      ],
+      "widgets_values": [
+        "",
+        5.0,
+        "🤖 авто по донору · 512p / 🤖 auto from donor · 512p",
+        "⚡ Турбо — 6 шагов + LoRA (int8) / ⚡ Turbo — 6 steps + LoRA (int8)",
+        42,
+        896,
+        512,
+        0,
+        0.0,
+        5.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        true,
+        "",
+        "human",
+        "human",
+        "",
+        "left_to_right",
+        true,
+        1.0,
+        "",
+        true,
+        ""
+      ],
+      "widgets_values_named": {
+        "prompt": "",
+        "seconds": 5.0,
+        "size": "🤖 авто по донору · 512p / 🤖 auto from donor · 512p",
+        "quality": "⚡ Турбо — 6 шагов + LoRA (int8) / ⚡ Turbo — 6 steps + LoRA (int8)",
+        "seed": 42,
+        "width": 896,
+        "height": 512,
+        "steps": 0,
+        "cfg": 0.0,
+        "shift": 5.0,
+        "pose_strength": 1.0,
+        "pose_start": 0.0,
+        "pose_end": 1.0,
+        "dpo_lora": 1.0,
+        "relight_lora": 1.0,
+        "skip_sec": 0.0,
+        "keep_audio": true,
+        "negative": "",
+        "sam3_video_object": "human",
+        "sam3_image_object": "human",
+        "object_indices": "",
+        "sort_by": "left_to_right",
+        "replacement": true,
+        "color_lock": 1.0,
+        "studio_request": "",
+        "auto_prompt": true,
+        "idea": ""
+      },
+      "title": "🎭 Neron SCAIL 0.1.0 · Студия"
+    },
+    {
+      "id": 5,
+      "type": "SaveVideo",
+      "pos": [
+        880,
+        40
+      ],
+      "size": [
+        420,
+        330
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "SaveVideo"
+      },
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 3,
+          "localized_name": "video"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "video/Neron_SCAIL",
+        "auto",
+        "auto"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "video/Neron_SCAIL",
+        "format": "auto",
+        "codec": "auto"
+      },
+      "title": "💾 Save Video · после подтверждения"
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      2,
+      3,
+      0,
+      4,
+      1,
+      "VIDEO"
+    ],
+    [
+      3,
+      4,
+      0,
+      5,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.85,
+      "offset": [
+        620,
+        140
+      ]
+    }
+  },
+  "version": 0.4
+}

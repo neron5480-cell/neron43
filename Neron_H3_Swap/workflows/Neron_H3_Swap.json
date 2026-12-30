@@ -1,0 +1,415 @@
+{
+  "id": "6f2c1d1e-7a0b-4c55-9a51-4e3b8f0c5a21",
+  "revision": 1,
+  "last_node_id": 6,
+  "last_link_id": 4,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LoadVideo",
+      "pos": [
+        5.143726352069905,
+        -92.0360631104433
+      ],
+      "size": [
+        360,
+        714
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadVideo"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "title": "🎬 Клип / Clip",
+      "widgets_values": [
+        "Татьяна Куртукова новая песня That's Love #russianfolk #музика #музыка #music.mp4",
+        "image"
+      ],
+      "widgets_values_named": {
+        "file": "Татьяна Куртукова новая песня That's Love #russianfolk #музика #музыка #music.mp4",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 2,
+      "type": "LoadImage",
+      "pos": [
+        5.143726352069905,
+        698.9639368895565
+      ],
+      "size": [
+        360,
+        420
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            2
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "title": "🖼 На кого / Who",
+      "widgets_values": [
+        "gettyimages_1338107450_6135d66bcba11.jpeg.webp",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "gettyimages_1338107450_6135d66bcba11.jpeg.webp",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 3,
+      "type": "NeronH3HeroSwap",
+      "pos": [
+        560.6517620093384,
+        -92.0360631104433
+      ],
+      "size": [
+        496.9108925326027,
+        1211
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronH3HeroSwap",
+        "neron_values": {
+          "expert": true,
+          "who": "🔝 самый крупный / largest",
+          "what": "🧍 весь облик / whole look",
+          "seconds": 5,
+          "sound": "🎵 оригинал / original",
+          "quality": "🎯 768p — как у автора LoRA, тяжелее / heavier",
+          "hint": "",
+          "seed": 1105931616995368,
+          "control_after_generate": "randomize",
+          "steps": 8,
+          "swap_strength": 1,
+          "expand_px": 0,
+          "keep_outside": true,
+          "feather_px": 12,
+          "threshold": 0.35,
+          "ref_quality": "match",
+          "fast_attention": false,
+          "unet_model": "🤖 авто — из пакета / auto — from pack",
+          "clip_model": "🤖 авто — из пакета / auto — from pack",
+          "vae_video_model": "🤖 авто — из пакета / auto — from pack",
+          "vae_audio_model": "🤖 авто — из пакета / auto — from pack",
+          "turbo_lora_model": "🤖 авто — из пакета / auto — from pack",
+          "swap_lora_model": "🤖 авто — из пакета / auto — from pack",
+          "sam_model": "🤖 авто — из пакета / auto — from pack",
+          "blur_strength": 0.5,
+          "tight_edges": true,
+          "draw": "🎬 фон одним слоем / single background layer",
+          "matte_model": "🤖 авто — из пакета / auto — from pack",
+          "precise_edges": true,
+          "hair_fit": true,
+          "frame_format": "Как в клипе / Match clip",
+          "custom_w": 864,
+          "custom_h": 480,
+          "overlap_frames": 22,
+          "studio_request": "",
+          "reuse_frames": true,
+          "auto_overlap": false,
+          "recovery": "Авто · продолжить / Auto resume"
+        }
+      },
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 1
+        },
+        {
+          "name": "photo",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "name": "width",
+          "shape": 7,
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "height",
+          "shape": 7,
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "prompt",
+          "shape": 7,
+          "type": "STRING",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": [
+            3
+          ]
+        },
+        {
+          "name": "frames",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": null
+        },
+        {
+          "name": "mask_preview",
+          "type": "IMAGE",
+          "links": [
+            4
+          ]
+        },
+        {
+          "name": "frames_count",
+          "type": "INT",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        true,
+        "🔝 самый крупный / largest",
+        "🧍 весь облик / whole look",
+        5,
+        "🎵 оригинал / original",
+        "🎯 768p — как у автора LoRA, тяжелее / heavier",
+        "",
+        1105931616995368,
+        "randomize",
+        8,
+        1,
+        0,
+        true,
+        12,
+        0.35,
+        "match",
+        false,
+        "🤖 авто — из пакета / auto — from pack",
+        "🤖 авто — из пакета / auto — from pack",
+        "🤖 авто — из пакета / auto — from pack",
+        "🤖 авто — из пакета / auto — from pack",
+        "🤖 авто — из пакета / auto — from pack",
+        "🤖 авто — из пакета / auto — from pack",
+        "🤖 авто — из пакета / auto — from pack",
+        0.5,
+        true,
+        "🎬 фон одним слоем / single background layer",
+        "🤖 авто — из пакета / auto — from pack",
+        true,
+        true,
+        "Как в клипе / Match clip",
+        864,
+        480,
+        22,
+        "",
+        true,
+        false,
+        "Авто · продолжить / Auto resume"
+      ],
+      "widgets_values_named": {
+        "expert": true,
+        "who": "🔝 самый крупный / largest",
+        "what": "🧍 весь облик / whole look",
+        "seconds": 5,
+        "sound": "🎵 оригинал / original",
+        "quality": "🎯 768p — как у автора LoRA, тяжелее / heavier",
+        "hint": "",
+        "seed": 1105931616995368,
+        "control_after_generate": "randomize",
+        "steps": 8,
+        "swap_strength": 1,
+        "expand_px": 0,
+        "keep_outside": true,
+        "feather_px": 12,
+        "threshold": 0.35,
+        "ref_quality": "match",
+        "fast_attention": false,
+        "unet_model": "🤖 авто — из пакета / auto — from pack",
+        "clip_model": "🤖 авто — из пакета / auto — from pack",
+        "vae_video_model": "🤖 авто — из пакета / auto — from pack",
+        "vae_audio_model": "🤖 авто — из пакета / auto — from pack",
+        "turbo_lora_model": "🤖 авто — из пакета / auto — from pack",
+        "swap_lora_model": "🤖 авто — из пакета / auto — from pack",
+        "sam_model": "🤖 авто — из пакета / auto — from pack",
+        "blur_strength": 0.5,
+        "tight_edges": true,
+        "draw": "🎬 фон одним слоем / single background layer",
+        "matte_model": "🤖 авто — из пакета / auto — from pack",
+        "precise_edges": true,
+        "hair_fit": true,
+        "frame_format": "Как в клипе / Match clip",
+        "custom_w": 864,
+        "custom_h": 480,
+        "overlap_frames": 22,
+        "studio_request": "",
+        "reuse_frames": true,
+        "auto_overlap": false,
+        "recovery": "Авто · продолжить / Auto resume"
+      },
+      "color": "#4a2f1e",
+      "bgcolor": "#2e1c10"
+    },
+    {
+      "id": 4,
+      "type": "SaveVideo",
+      "pos": [
+        2092.9864763335836,
+        -92.0360631104433
+      ],
+      "size": [
+        480,
+        962
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "SaveVideo"
+      },
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        }
+      ],
+      "title": "💾 Сохранить видео / Save video",
+      "widgets_values": [
+        "video/Neron_H3_Swap",
+        "auto",
+        "auto",
+        "auto"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "video/Neron_H3_Swap",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "type": "PreviewImage",
+      "pos": [
+        1363.31311199558,
+        -1.7763568394002505e-15
+      ],
+      "size": [
+        480,
+        320
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "🟧 Маска — кого нашла / Mask — who was found",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      3,
+      0,
+      "VIDEO"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      1,
+      "IMAGE"
+    ],
+    [
+      4,
+      3,
+      3,
+      5,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.8800000000000001,
+      "offset": [
+        618.8973353931127,
+        329.2777072940747
+      ]
+    },
+    "frontendVersion": "1.62.3"
+  },
+  "version": 0.4
+}

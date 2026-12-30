@@ -1,0 +1,84 @@
+{
+  "_comment": "Пакеты моделей для 🎬 Neron LTX Engine. Чтобы добавить пакет — допиши его сюда, код трогать не нужно. Model packs: add a pack here, no code changes needed.",
+  "default": "standard",
+  "packs": {
+    "standard": {
+      "title": "Стандарт · LTX 2.5 / Standard · LTX 2.5",
+      "description": "Самый распространённый набор: быстрая (distilled) LTX 2.5 в сжатии int8 — то, на чём собран процесс Neron. Плюс модель плавности RIFE для 48 к/с и премиум-качество: Refine Details IC-LoRA (дочистка деталей), LMS A Little More Sharpness (LoRA резкости), латентные ×2 апскейлеры (spatial/temporal).\n\nEN: The most common set: distilled LTX 2.5 in int8 — what the Neron workflow is built on. Plus the RIFE smoothness model for 48 fps and the quality extras: Refine Details IC-LoRA (detail pass), LMS A Little More Sharpness (sharpness LoRA), latent ×2 upscalers (spatial/temporal).",
+      "known_size_note": "≈ 39 ГБ (точный размер окно узнаёт у сервера) / ≈ 39 GB",
+      "files": [
+        {
+          "role": "unet",
+          "kind": "diffusion_models",
+          "repo": "comfyicu/LTX-2.5",
+          "gated": false,
+          "path": "diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+          "mirror_of": "Lightricks/LTX-2.5"
+        },
+        {
+          "role": "clip",
+          "kind": "text_encoders",
+          "repo": "comfyicu/LTX-2.5",
+          "gated": false,
+          "path": "text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+          "mirror_of": "Lightricks/LTX-2.5"
+        },
+        {
+          "role": "vae_video",
+          "kind": "vae",
+          "repo": "comfyicu/LTX-2.5",
+          "gated": false,
+          "path": "vae/ltx-2.5-video-vae-bf16.safetensors",
+          "mirror_of": "Lightricks/LTX-2.5"
+        },
+        {
+          "role": "vae_audio",
+          "kind": "vae",
+          "repo": "comfyicu/LTX-2.5",
+          "gated": false,
+          "path": "vae/ltx-2.5-audio-vae-bf16.safetensors",
+          "mirror_of": "Lightricks/LTX-2.5"
+        },
+        {
+          "role": "interp",
+          "kind": "frame_interpolation",
+          "repo": "Comfy-Org/Frame-Interpolation",
+          "gated": false,
+          "path": "frame_interpolation/rife_v4.26.safetensors"
+        },
+        {
+          "role": "refine_lora",
+          "kind": "loras",
+          "repo": "Lightricks/LTX-2.5-22b-IC-LoRA-Refine-Details",
+          "gated": false,
+          "path": "ltx-2.5-22b-ic-lora-refine-details-1.0.safetensors",
+          "url": "https://www.modelscope.cn/models/Lightricks/LTX-2.5-22b-IC-LoRA-Refine-Details/resolve/master/ltx-2.5-22b-ic-lora-refine-details-1.0.safetensors",
+          "mirror_of": "Lightricks/LTX-2.5-22b-IC-LoRA-Refine-Details"
+        },
+        {
+          "role": "lora_sharpness",
+          "kind": "loras",
+          "repo": "Alissonerdx/LTX-LoRAs",
+          "gated": false,
+          "path": "ltx25_little_more_sharpness_r16_v1.safetensors"
+        },
+        {
+          "role": "latent_upscaler_spatial",
+          "kind": "latent_upscale_models",
+          "repo": "comfyicu/LTX-2.5",
+          "gated": false,
+          "path": "latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+          "mirror_of": "Lightricks/LTX-2.5"
+        },
+        {
+          "role": "latent_upscaler_temporal",
+          "kind": "latent_upscale_models",
+          "repo": "comfyicu/LTX-2.5",
+          "gated": false,
+          "path": "latent_upscale_models/ltx-2.5-latent-temporal-upscaler-x2-bf16-1.0.safetensors",
+          "mirror_of": "Lightricks/LTX-2.5"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+[project]
+name = "neron-scail"
+description = "🎭 Neron SCAIL — замена героя в видео на SCAIL-2: фото нового героя + видео-донор → герой с фото заменяет человека в ролике, фон донора сохраняется (официальные модели Comfy-Org/SCAIL-2, sam3.1). Одна нода, авто-докачка моделей, маски SAM3.1 по тексту, длинные ролики до 30 с кусками по 81 кадру с перекрытием 5 (previous_frames + ColorTransfer), два режима: Турбо (int8, 6 шагов + LoRA) и Максимум (fp16, 40 шагов), LoRA DPO и Relight, «✨ Студия»: кадры готового ролика в RAM, превью до/после, карточки и полировка Clarity, сохранение без перегенерации. In-video character replacement with SCAIL-2: one node, model downloads, SAM3.1 text masks, long clips in chunks, Turbo/Maximum presets, a studio to grade and save the rendered clip without re-rendering."
+version = "0.1.0"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/neron5480-cell/neron43/tree/main/Neron_SCAIL"
+Documentation = "https://github.com/neron5480-cell/neron43/tree/main/Neron_SCAIL#readme"
+"Bug Tracker" = "https://github.com/neron5480-cell/neron43/issues"
+
+[tool.comfy]
+PublisherId = "neron"
+DisplayName = "🎭 Neron SCAIL"
+Icon = "https://raw.githubusercontent.com/neron5480-cell/neron43/main/Neron_SCAIL/icon.jpg"
