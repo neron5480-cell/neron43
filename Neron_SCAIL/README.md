@@ -106,7 +106,7 @@ Relight LoRA (для режима замены) в оригинальном ре
 ## Изменения и лицензия
 
 - **0.1.0** — первый выпуск: нода `NeronSCAIL`, движок SCAIL-2 (Base + Extend кусками до 30 с, ColorTransfer, звук донора), маски SAM3.1 по тексту, пакеты `turbo` (int8) и `max` (fp16), авто-докачка, панель RU/EN, «✨ Студия» (просмотр, карточки, Clarity-полировка при наличии ядра, сохранение без перегенерации).
-- Код папки — MIT (`LICENSE`). Лицензии моделей и весов — на страницах их авторов (SCAIL-2 — MIT, zai-org).
+- Код папки — Neron ComfyUI Nodes — Non-Commercial License (`LICENSE`). Лицензии моделей и весов — на страницах их авторов (SCAIL-2 — MIT, zai-org).
 
 ---
 
@@ -196,4 +196,4 @@ No extra dependencies beyond ComfyUI; requires a ComfyUI kernel with SCAIL-2 and
 ## Changes and license
 
 - **0.1.0** — first release: `NeronSCAIL` node, SCAIL-2 engine (Base + Extend chunks up to 30 s, ColorTransfer, donor audio), SAM3.1 text masks, `turbo` (int8) and `max` (fp16) packs, auto-download, RU/EN panel, Studio (preview, cards, optional Clarity polish, save without re-rendering).
-- Folder code — MIT (`LICENSE`). Model and weight licenses — on their authors' pages (SCAIL-2 is MIT, zai-org).
+- Folder code — Neron ComfyUI Nodes — Non-Commercial License (`LICENSE`). Model and weight licenses — on their authors' pages (SCAIL-2 is MIT, zai-org).

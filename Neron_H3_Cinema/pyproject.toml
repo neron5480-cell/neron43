@@ -2,7 +2,7 @@
 name = "neron-h3-cinema"
 version = "0.1.0"
 description = "Neron H3 Cinema — MiniMax H3 chained short blocks with tail+audio continuity, quality LoRAs, TAEH3 latent live preview/player, RelayVSR 2K upscale, Face Detail (SeedVR2), custom video save and clean local-LLM AutoPrompt. Zero tokens, auto model download."
-license = { text = "MIT" }
+license = { file = "LICENSE" }
 dependencies = []
 
 [project.urls]

@@ -180,4 +180,6 @@ Neron_H3_Full_Pipeline/
 
 ## Лицензия
 
-MIT — см. [LICENSE](LICENSE).
+Neron ComfyUI Nodes — Non-Commercial License (некоммерческая лицензия: личное использование, обязательная атрибуция автора «neron43» и сохранение бренда «Neron», без коммерческого использования) — см. [LICENSE](LICENSE).
+
+Neron ComfyUI Nodes — Non-Commercial License (personal non-commercial use only; mandatory attribution to “neron43”; no rebranding; no commercial use) — see [LICENSE](LICENSE).
