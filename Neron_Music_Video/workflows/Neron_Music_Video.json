@@ -1,0 +1,628 @@
+{
+  "last_node_id": 10,
+  "last_link_id": 7,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Note",
+      "pos": [
+        40,
+        120
+      ],
+      "size": [
+        400,
+        560
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [
+        "🎬 Neron Music Video\n\nПри первом запуске этапа недостающие модели загружаются автоматически. Прогресс виден в интерфейсе.\n\n1. Песня. Вверху выберите звук, язык вокала и кто поёт. Для английской песни можно описывать идею по-русски. Задайте 1–600 секунд, формат и камеру. Для своей записи 0 — весь трек. Кадры (необязательно): нода «🖼 Кадры» — четыре окна (первый, промежуточный 1, промежуточный 2, последний) — подключается проводом frames к «Песне»; первый кадр становится фото героя и задаёт композицию. Можно и по-старому: LoadImage → hero (остальные пины — в «⚙ Эксперт»). Без кадров оставьте LoadImage в обходе.\n\nДвижение: если есть текст, «Авто» и «По описанию» его дополняют. «Строго по тексту» — без дополнений. Создайте и примите песню.\n\n2. Разбор. Запустите анализ песни. Для клипа без звука сразу переходите к раскадровке.\n\n3. Раскадровка. Создайте план. Кадры из фото готовятся сразу. Без фото нажмите «Нарисовать кадры». Проверьте и утвердите.\n\n4. Сцена → Эксперт. «Баланс HD» — 8 + 3 шага, «Чисто HD» — 8 + 6. «Турбо» — один проход. Монитор показывает текущий этап и готовые сцены.\n\n5. Сборка → Clarity. Сохраните правки и соберите клип.\n\nВидео: output/Neron_Music_Video/<проект>/render/final/"
+      ],
+      "widgets_values_named": {
+        "text": "🎬 Neron Music Video\n\nПри первом запуске этапа недостающие модели загружаются автоматически. Прогресс виден в интерфейсе.\n\n1. Песня. Вверху выберите звук, язык вокала и кто поёт. Для английской песни можно описывать идею по-русски. Задайте 1–600 секунд, формат и камеру. Для своей записи 0 — весь трек. Кадры (необязательно): нода «🖼 Кадры» — четыре окна (первый, промежуточный 1, промежуточный 2, последний) — подключается проводом frames к «Песне»; первый кадр становится фото героя и задаёт композицию. Можно и по-старому: LoadImage → hero (остальные пины — в «⚙ Эксперт»). Без кадров оставьте LoadImage в обходе.\n\nДвижение: если есть текст, «Авто» и «По описанию» его дополняют. «Строго по тексту» — без дополнений. Создайте и примите песню.\n\n2. Разбор. Запустите анализ песни. Для клипа без звука сразу переходите к раскадровке.\n\n3. Раскадровка. Создайте план. Кадры из фото готовятся сразу. Без фото нажмите «Нарисовать кадры». Проверьте и утвердите.\n\n4. Сцена → Эксперт. «Баланс HD» — 8 + 3 шага, «Чисто HD» — 8 + 6. «Турбо» — один проход. Монитор показывает текущий этап и готовые сцены.\n\n5. Сборка → Clarity. Сохраните правки и соберите клип.\n\nВидео: output/Neron_Music_Video/<проект>/render/final/"
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 2,
+      "type": "LoadImage",
+      "pos": [
+        40,
+        730
+      ],
+      "size": [
+        360,
+        340
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 4,
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1
+          ]
+        },
+        {
+          "localized_name": "MASK",
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "",
+        "image"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "NeronMusicSong",
+      "pos": [
+        480,
+        150
+      ],
+      "size": [
+        580,
+        1864
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronMusicSong"
+      },
+      "inputs": [
+        {
+          "localized_name": "state",
+          "name": "state",
+          "type": "STRING",
+          "widget": {
+            "name": "state"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "hero",
+          "name": "hero",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 1
+        },
+        {
+          "localized_name": "frames",
+          "name": "frames",
+          "shape": 7,
+          "type": "NERON_MV_FRAMES",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "type": "NERON_CLIP",
+          "links": [
+            2
+          ]
+        },
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "type": "AUDIO",
+          "links": null
+        },
+        {
+          "localized_name": "path",
+          "name": "path",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{\"slug\":\"\",\"name\":\"\",\"expert\":false}"
+      ]
+    },
+    {
+      "id": 4,
+      "type": "NeronMusicAnalyze",
+      "pos": [
+        1120,
+        150
+      ],
+      "size": [
+        580,
+        754
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronMusicAnalyze"
+      },
+      "inputs": [
+        {
+          "localized_name": "state",
+          "name": "state",
+          "type": "STRING",
+          "widget": {
+            "name": "state"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "shape": 7,
+          "type": "NERON_CLIP",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "type": "NERON_CLIP",
+          "links": [
+            3
+          ]
+        },
+        {
+          "localized_name": "vocals",
+          "name": "vocals",
+          "type": "AUDIO",
+          "links": null
+        },
+        {
+          "localized_name": "instrumental",
+          "name": "instrumental",
+          "type": "AUDIO",
+          "links": null
+        },
+        {
+          "localized_name": "words",
+          "name": "words",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "localized_name": "beats",
+          "name": "beats",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{\"slug\":\"\",\"name\":\"\",\"expert\":false,\"anEngine\":\"auto\",\"anSteps\":[\"demucs\",\"words\",\"beats\",\"envelope\"]}"
+      ]
+    },
+    {
+      "id": 5,
+      "type": "NeronMusicStoryboard",
+      "pos": [
+        1760,
+        150
+      ],
+      "size": [
+        580,
+        1108
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronMusicStoryboard"
+      },
+      "inputs": [
+        {
+          "localized_name": "state",
+          "name": "state",
+          "type": "STRING",
+          "widget": {
+            "name": "state"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "shape": 7,
+          "type": "NERON_CLIP",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "type": "NERON_CLIP",
+          "links": [
+            4
+          ]
+        },
+        {
+          "localized_name": "frames",
+          "name": "frames",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "localized_name": "board",
+          "name": "board",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{\"slug\":\"\",\"name\":\"\",\"expert\":false}"
+      ]
+    },
+    {
+      "id": 6,
+      "type": "NeronMusicScene",
+      "pos": [
+        2400,
+        150
+      ],
+      "size": [
+        580,
+        816
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronMusicScene"
+      },
+      "inputs": [
+        {
+          "localized_name": "state",
+          "name": "state",
+          "type": "STRING",
+          "widget": {
+            "name": "state"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "shape": 7,
+          "type": "NERON_CLIP",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "type": "NERON_CLIP",
+          "links": [
+            5
+          ]
+        },
+        {
+          "localized_name": "video",
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        },
+        {
+          "localized_name": "path",
+          "name": "path",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{\"slug\":\"\",\"name\":\"\",\"expert\":false}"
+      ]
+    },
+    {
+      "id": 7,
+      "type": "NeronMusicAssemble",
+      "pos": [
+        3040,
+        150
+      ],
+      "size": [
+        580,
+        778
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronMusicAssemble"
+      },
+      "inputs": [
+        {
+          "localized_name": "state",
+          "name": "state",
+          "type": "STRING",
+          "widget": {
+            "name": "state"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "shape": 7,
+          "type": "NERON_CLIP",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "type": "NERON_CLIP",
+          "links": [
+            6
+          ]
+        },
+        {
+          "localized_name": "video",
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        },
+        {
+          "localized_name": "path",
+          "name": "path",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{\"slug\":\"\",\"name\":\"\",\"expert\":false}"
+      ]
+    },
+    {
+      "id": 8,
+      "type": "NeronVideoCombine",
+      "pos": [
+        3680,
+        150
+      ],
+      "size": [
+        500,
+        494
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronVideoCombine"
+      },
+      "inputs": [
+        {
+          "localized_name": "filename_prefix",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "format",
+          "name": "format",
+          "type": "COMBO",
+          "widget": {
+            "name": "format"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "quality_crf",
+          "name": "quality_crf",
+          "type": "INT",
+          "widget": {
+            "name": "quality_crf"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "fps",
+          "name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "video",
+          "name": "video",
+          "shape": 7,
+          "type": "*",
+          "link": null
+        },
+        {
+          "localized_name": "images",
+          "name": "images",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "audio",
+          "name": "audio",
+          "shape": 7,
+          "type": "AUDIO",
+          "link": null
+        },
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "shape": 7,
+          "type": "*",
+          "link": 6
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "saved_path",
+          "name": "saved_path",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "Neron_Music_Video/final_clip",
+        "mp4 (как есть, без перекодирования)",
+        18,
+        24.0
+      ]
+    },
+    {
+      "id": 9,
+      "type": "NeronMusicMonitor",
+      "pos": [
+        3680,
+        608
+      ],
+      "size": [
+        500,
+        666
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronMusicMonitor"
+      },
+      "inputs": [
+        {
+          "localized_name": "bus",
+          "name": "bus",
+          "shape": 7,
+          "type": "*",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "summary",
+          "name": "summary",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "title": "🛰 Neron Music · Монитор процессов / Process Monitor"
+    },
+    {
+      "id": 10,
+      "type": "NeronMusicFrames",
+      "pos": [
+        40,
+        1120
+      ],
+      "size": [
+        430,
+        700
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NeronMusicFrames"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "localized_name": "frames",
+          "name": "frames",
+          "type": "NERON_MV_FRAMES",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "widgets_values": [
+        "— нет / none —",
+        "— нет / none —",
+        "— нет / none —",
+        "— нет / none —"
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      3,
+      1,
+      "IMAGE"
+    ],
+    [
+      2,
+      3,
+      0,
+      4,
+      1,
+      "NERON_CLIP"
+    ],
+    [
+      3,
+      4,
+      0,
+      5,
+      1,
+      "NERON_CLIP"
+    ],
+    [
+      4,
+      5,
+      0,
+      6,
+      1,
+      "NERON_CLIP"
+    ],
+    [
+      5,
+      6,
+      0,
+      7,
+      1,
+      "NERON_CLIP"
+    ],
+    [
+      6,
+      7,
+      0,
+      8,
+      7,
+      "*"
+    ],
+    [
+      7,
+      10,
+      0,
+      3,
+      2,
+      "NERON_MV_FRAMES"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

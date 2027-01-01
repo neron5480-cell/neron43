@@ -4,6 +4,7 @@
 """
 
 import logging
+import os
 
 import torch
 
@@ -153,6 +154,7 @@ def _attention_backend(model):
 def _reference_to_video(
     clip, vae, ref_images, prompt, width, height, length,
     ref_video=None, ref_video_audio=None, ref_audio=None,
+    audio_vae=None,
 ):
     log.info("[H3 Pipeline] Кодирую промпт и референсы")
 
@@ -181,10 +183,21 @@ def _reference_to_video(
         }
     if ref_audio is not None:
         params["ref_audios"] = {"ref_audio_0": ref_audio}
+    # БЕЗ audio_vae нода MiniMaxH3ReferenceToVideo не кодирует ref_audios в аудио-латент
+    # (звук идёт только в текстовый энкодер -> липсинк не привязан к треку).
+    if audio_vae is not None:
+        params["audio_vae"] = audio_vae
+    if ref_audio is not None and audio_vae is None:
+        log.warning(
+            "[H3 Pipeline] ref_audio передан без audio_vae — "
+            "звук попадёт только в текстовый энкодер, аудио-латента не будет!"
+        )
 
     log.info(
-        "[H3 Pipeline] ref_images слоты: %s",
+        "[H3 Pipeline] ref_images слоты: %s | ref_audio: %s | audio_vae: %s",
         list(ref_images_dict.keys()),
+        ref_audio is not None,
+        audio_vae is not None,
     )
 
     result = _call_node("MiniMaxH3ReferenceToVideo", **params)
@@ -361,6 +374,9 @@ def generate(
     ref_video=None,
     ref_video_audio=None,
     ref_audio=None,
+    audio_guide=False,
+    first_frame_guide=False,
+    guides=None,
 ):
     log_vram("Start pipeline")
 
@@ -410,7 +426,28 @@ def generate(
             ref_video=ref_video,
             ref_video_audio=ref_video_audio,
             ref_audio=ref_audio,
+            audio_vae=vae_audio,
         )
+        if first_frame_guide and ref_images[0] is not None:
+            positive = _call_node("MiniMaxH3AddGuide", positive=positive, latent=latent,
+                                  vae=vae_video, image=ref_images[0][:1], frame_idx=0)[0]
+        # Опционально: нативный audio-guide (MiniMaxH3AddGuide, frame_idx=0) — прикалывает ref_audio
+        # к таймлайну target-видео (точнее держит тайминг, но это steering, не жёсткий lock).
+        if ref_audio is not None and vae_audio is not None and (audio_guide or os.environ.get("NERON_H3_AUDIO_GUIDE", "0") == "1"):
+            try:
+                _g = _call_node("MiniMaxH3AddGuide", positive=positive, latent=latent,
+                                audio_vae=vae_audio, audio=ref_audio, frame_idx=0)
+                positive = _g[0]
+                log.info("[H3 Pipeline] Audio guide: MiniMaxH3AddGuide frame_idx=0")
+            except Exception as _ge:
+                log.warning("[H3 Pipeline] Audio guide не применён: %s", _ge)
+        # Якоря кадров из NeronH3Guides: картинка жёстко встаёт на frame_idx (0 — первый, -1 — последний).
+        for _aimg, _aidx in (guides or []):
+            if _aimg is None:
+                continue
+            positive = _call_node("MiniMaxH3AddGuide", positive=positive, latent=latent,
+                                  vae=vae_video, image=_aimg[:1], frame_idx=int(_aidx))[0]
+            log.info("[H3 Pipeline] Frame anchor: frame_idx=%s", int(_aidx))
 
         clip = None
         free_between_stages("После кодирования промпта")

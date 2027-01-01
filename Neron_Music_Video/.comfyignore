@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.part
+*.log
+*.tmp
+*.bak.json
+.vscode/
+.idea/
+*.safetensors
+*.gguf
+*.ckpt
+*.wav
+*.mp4
+*.webm
+runtime/

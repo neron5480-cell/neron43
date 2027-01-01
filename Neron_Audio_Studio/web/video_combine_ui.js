@@ -42,7 +42,7 @@ function setupVideoCombine(node) {
     video.loop = true;
     video.playsInline = true;
     video.preload = "auto";
-    const hint = el("div", "nv-hint", T("Подключите video (готовое видео) или images (кадры) и нажмите Queue. Результат появится здесь.", "Wire video (a finished video) or images (frames) and press Queue. The result appears here."));
+    const hint = el("div", "nv-hint", T("Подключите video, images или bus (шину проекта Neron) и нажмите Queue. Результат появится здесь.", "Wire video, images or bus (a Neron project bus) and press Queue. The result appears here."));
     box.appendChild(video);
     box.appendChild(hint);
     const info = el("div", "nv-info", "");

@@ -98,6 +98,47 @@ def _codec_args(fmt, crf):
 PAD = "pad=ceil(iw/2)*2:ceil(ih/2)*2"
 
 
+def _bus_resolve(bus, video, images, audio):
+    """Универсальный вход bus: шина проекта Neron (dict, напр. NERON_CLIP из Neron Music Video).
+    Явно подключённые video/images/audio важнее; шина добирает недостающее: готовый клип
+    (media.final -> media.drafts), видео/кадр/звук из шины и fps."""
+    fps = None
+    if not isinstance(bus, dict):
+        if isinstance(bus, str) and bus and os.path.isfile(bus) and video is None and images is None:
+            video = bus
+        return video, images, audio, fps
+    try:
+        if bus.get("fps") is not None and float(bus["fps"]) > 0:
+            fps = float(bus["fps"])
+    except (TypeError, ValueError):
+        pass
+    if video is None and images is None:
+        media = bus.get("media") if isinstance(bus.get("media"), dict) else {}
+        for key in ("final", "drafts"):
+            d = media.get(key)
+            if isinstance(d, dict):
+                primary = str(bus.get("primary_format") or "16:9")
+                order = [k for k in (primary, "16:9") if k in d] + [k for k in d if k not in (primary, "16:9")]
+                for k in order:
+                    p = d.get(k)
+                    if isinstance(p, str) and os.path.isfile(p):
+                        video = p
+                        break
+            if video is not None:
+                break
+        if video is None and bus.get("video") is not None:
+            video = bus.get("video")
+        if video is None and isinstance(bus.get("video_path"), str) and os.path.isfile(bus["video_path"]):
+            video = bus["video_path"]
+        if video is None and images is None and bus.get("image") is not None:
+            images = bus.get("image")
+    if audio is None and not (isinstance(video, str) and video):
+        a = bus.get("audio")
+        if isinstance(a, dict) and "waveform" in a:
+            audio = a
+    return video, images, audio, fps
+
+
 class NeronVideoCombine:
     @classmethod
     def INPUT_TYPES(s):
@@ -112,6 +153,7 @@ class NeronVideoCombine:
                 "video": ("*",),
                 "images": ("IMAGE",),
                 "audio": ("AUDIO",),
+                "bus": ("*", {"tooltip": "Шина проекта Neron (например, NERON_CLIP из Neron Music Video): если подключена и не заданы video/images — плеер сам возьмёт готовый клип (final → draft), кадр и звук из шины. Делает плеер универсальным для всех проектов Neron. / Neron project bus: when wired and video/images are empty, the player takes the final clip (final -> draft), frame and audio from the bus."}),
             },
         }
 
@@ -121,7 +163,10 @@ class NeronVideoCombine:
     OUTPUT_NODE = True
     CATEGORY = "NeronAudio"
 
-    def combine(self, filename_prefix, format, quality_crf, fps, video=None, images=None, audio=None):
+    def combine(self, filename_prefix, format, quality_crf, fps, video=None, images=None, audio=None, bus=None):
+        video, images, audio, bus_fps = _bus_resolve(bus, video, images, audio)
+        if bus_fps and images is not None:
+            fps = bus_fps
         exe = _ffmpeg_exe()
         if not exe:
             raise RuntimeError("[Neron] Video Combine: не найден ffmpeg. Установите VideoHelperSuite или imageio-ffmpeg (pip install imageio-ffmpeg)")

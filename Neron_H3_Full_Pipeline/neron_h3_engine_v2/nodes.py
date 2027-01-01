@@ -11,6 +11,7 @@ Neron H3 Engine v2.
 
   Neron H3 Models v2     -> H3_MODELS  (UNET, CLIP, VAE видео/аудио, turbo LoRA)
   Neron H3 LoRA Stack v2 -> H3_LORAS   (3 слота: вкл / файл / сила)
+  Neron H3 Guides        -> H3_GUIDES  (до 4 пар «картинка + кадр» — якоря кадров)
   Neron H3 Engine v2     -> video, audio, last_frame, frames_count
 
 Стандартные виджеты ComfyUI сохраняются и читаются штатно, поэтому сдвигаться им нечему.
@@ -31,6 +32,7 @@ from .memory import free_between_stages, log_vram
 from .lora_cache import NO_LORA
 from . import pipeline
 from . import hd
+from . import portrait_lock
 from . import installer
 
 log = logging.getLogger("Neron.H3.EngineV2")
@@ -166,6 +168,45 @@ class NeronH3LoraStackV2:
 
 
 # ----------------------------------------------------------------------
+class NeronH3Guides:
+    """Якоря кадров для MiniMax H3: до 4 картинок с номером кадра.
+
+    Каждая картинка жёстко привязывается к своему пиксельному кадру целевого
+    видео (24 fps, 0 = первый кадр, -1 = последний) нативным
+    MiniMaxH3AddGuide. Пустые слоты пропускаются. Выход — шина H3_GUIDES
+    для необязательного входа guides движка NeronH3EngineV2.
+    """
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        optional = {}
+        for i in (1, 2, 3, 4):
+            optional["image_%d" % i] = ("IMAGE", {
+                "tooltip": "Кадр-якорь %d / anchor frame %d" % (i, i),
+            })
+            optional["frame_%d" % i] = ("INT", {
+                "default": 0, "min": -9999, "max": 9999,
+                "tooltip": "Кадр видео (24 fps): 0 — первый, -1 — последний / "
+                           "target frame index (24 fps): 0 first, -1 last",
+            })
+        return {"required": {}, "optional": optional}
+
+    RETURN_TYPES = ("H3_GUIDES",)
+    RETURN_NAMES = ("guides",)
+    FUNCTION = "collect"
+    CATEGORY = "Neron/H3 v2"
+
+    def collect(self, image_1=None, frame_1=0, image_2=None, frame_2=0,
+                image_3=None, frame_3=0, image_4=None, frame_4=0):
+        out = []
+        for image, frame_idx in ((image_1, frame_1), (image_2, frame_2),
+                                 (image_3, frame_3), (image_4, frame_4)):
+            if image is not None:
+                out.append((image, int(frame_idx)))
+        return (out,)
+
+
+# ----------------------------------------------------------------------
 class NeronH3EngineV2:
     @classmethod
     def INPUT_TYPES(cls):
@@ -208,6 +249,17 @@ class NeronH3EngineV2:
                 "height": ("INT", {"forceInput": True}),
                 "length_in": ("INT", {"forceInput": True}),
                 "seconds_in": ("FLOAT", {"forceInput": True}),
+                "audio_guide": ("BOOLEAN", {"default": False, "advanced": True,
+                                            "tooltip": "Anchor ref_audio at frame zero (Ref2VA)"}),
+                "first_frame_guide": ("BOOLEAN", {"default": False, "advanced": True,
+                                                   "tooltip": "Use the first picture as a frame-zero guide in Ref2VA"}),
+                "locked_portrait": ("BOOLEAN", {"default": False, "advanced": True,
+                                                 "tooltip": "Hold the original still background for a single performer (BiRefNet + YuNet)."}),
+                "guides": ("H3_GUIDES", {
+                    "tooltip": "Якоря кадров (нода Neron H3 Guides): картинка жёстко встаёт на свой "
+                               "frame_idx (0 — первый кадр, -1 — последний) / frame anchors "
+                               "(NeronH3Guides): each picture is pinned to its frame_idx (0 first, -1 last).",
+                }),
             },
         }
 
@@ -273,7 +325,8 @@ class NeronH3EngineV2:
                  prompt=None, models=None, loras=None,
                  ref_image_0=None, ref_image_1=None, ref_image_2=None, ref_image_3=None,
                  ref_video=None, ref_video_audio=None, ref_audio=None,
-                 width=None, height=None, length_in=None, seconds_in=None):
+                 width=None, height=None, length_in=None, seconds_in=None, audio_guide=False, first_frame_guide=False,
+                 locked_portrait=False, guides=None):
         prompt = str(prompt).strip() if prompt else ""
         if not prompt:
             raise ValueError("[H3 v2] Промпт не подключён: подключи вход 'prompt'.")
@@ -300,6 +353,7 @@ class NeronH3EngineV2:
         tile = int(decode_tile_size or 0)
         seed = int(seed)
 
+        lock = locked_portrait and ref_image_0 is not None
         try:
             if mode in hd.PRESETS:
                 hw, hh = hd.canvas(w, h)
@@ -310,7 +364,11 @@ class NeronH3EngineV2:
                     width=hw, height=hh, length=total_frames, seed=seed,
                     user_loras=user_loras, models=resolved_models,
                     decode_tile_size=tile, ref_video=ref_video,
-                    ref_video_audio=ref_video_audio, ref_audio=ref_audio)
+                    ref_video_audio=ref_video_audio, ref_audio=ref_audio,
+                    first_frame_guide=first_frame_guide, audio_guide=audio_guide, guides=guides)
+                if lock:
+                    video = portrait_lock.apply(video, ref_image_0)
+                    last_frame = pipeline._last_frame(video)
                 return {"ui": {"text": ["\n".join(report)]},
                         "result": (video, audio, last_frame, frames_count)}
 
@@ -329,7 +387,11 @@ class NeronH3EngineV2:
                 steps=steps, shift_video=shift_video, shift_audio=shift_audio,
                 seed=seed, user_loras=user_loras, models=resolved_models,
                 decode_tile_size=tile, ref_video=ref_video,
-                ref_video_audio=ref_video_audio, ref_audio=ref_audio)
+                ref_video_audio=ref_video_audio, ref_audio=ref_audio, audio_guide=audio_guide,
+                first_frame_guide=first_frame_guide, guides=guides)
+            if lock:
+                video = portrait_lock.apply(video, ref_image_0)
+                last_frame = pipeline._last_frame(video)
             return (video, audio, last_frame, frames_count)
         finally:
             if free_after_run:
@@ -338,10 +400,12 @@ class NeronH3EngineV2:
 
 NODE_CLASS_MAPPINGS = {
     "NeronH3LoraStackV2": NeronH3LoraStackV2,
+    "NeronH3Guides": NeronH3Guides,
     "NeronH3EngineV2": NeronH3EngineV2,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "NeronH3LoraStackV2": "🎨 Neron H3 LoRA Stack v2",
+    "NeronH3Guides": "📌 Neron H3 Guides",
     "NeronH3EngineV2": "🎥 Neron H3 Engine v2",
 }

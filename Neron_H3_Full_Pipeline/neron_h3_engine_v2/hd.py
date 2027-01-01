@@ -186,7 +186,8 @@ def _sample(model, positive, latent, seed, steps, denoise):
 # ---------------- главное ----------------
 
 def generate(mode, prompt, ref_images, width, height, length, seed, user_loras, models,
-             decode_tile_size=0, ref_video=None, ref_video_audio=None, ref_audio=None):
+             decode_tile_size=0, ref_video=None, ref_video_audio=None, ref_audio=None,
+             first_frame_guide=False, audio_guide=False, guides=None):
     """→ (видео, звук, последний кадр, число кадров, отчёт-строки)."""
     t0 = time.time()
     report = []
@@ -202,15 +203,39 @@ def generate(mode, prompt, ref_images, width, height, length, seed, user_loras, 
     clip = pipeline._load_clip(models["clip"], models["clip_type"])
     vae_video = pipeline._load_vae(models["vae_video"])
     refs = [r for r in ref_images if r is not None]
-    positive, _ = pipeline._reference_to_video(
-        clip=clip, vae=vae_video, ref_images=refs, prompt=prompt, width=width, height=height,
-        length=length, ref_video=ref_video, ref_video_audio=ref_video_audio, ref_audio=ref_audio)
+    vae_audio_ref = pipeline._load_vae(models["vae_audio"])
+    positive, target_latent = pipeline._reference_to_video(
+        clip=clip, vae=vae_video, audio_vae=vae_audio_ref, ref_images=refs, prompt=prompt,
+        width=width, height=height, length=length, ref_video=ref_video,
+        ref_video_audio=ref_video_audio, ref_audio=ref_audio)
+    if audio_guide and ref_audio is not None:
+        positive = pipeline._call_node("MiniMaxH3AddGuide", positive=positive, latent=target_latent,
+                                       audio_vae=vae_audio_ref, audio=ref_audio, frame_idx=0)[0]
+    vae_audio_ref = None
     report.append(f"Образцы: {len(refs)}" + ("" if refs else " — честный «текст → видео»"))
     clip = None
     free_between_stages("HD: текстовый энкодер выгружен")
     draft_latent = pipeline._call_node("EmptyMiniMaxH3LatentAV", width=int(dw), height=int(dh),
                                        length=int(length))[0]
 
+    draft_positive = positive
+    if first_frame_guide and refs:
+        # Keyframe latents must match the spatial grid of each pass.
+        draft_positive, positive = [
+            pipeline._call_node("MiniMaxH3AddGuide", positive=positive, latent=lat,
+                                vae=vae_video, image=refs[0][:1], frame_idx=0)[0]
+            for lat in (draft_latent, target_latent)]
+    if guides:
+        # Якоря кадров (NeronH3Guides → вход guides): на обе сетки — черновик и чистовик.
+        for image, frame_idx in guides:
+            if image is None:
+                continue
+            draft_positive, positive = [
+                pipeline._call_node("MiniMaxH3AddGuide", positive=pos, latent=lat,
+                                    vae=vae_video, image=image[:1], frame_idx=int(frame_idx))[0]
+                for pos, lat in ((draft_positive, draft_latent), (positive, target_latent))]
+            report.append(f"Якорь кадра: frame_idx={int(frame_idx)}")
+    del target_latent
     # ---- 2. черновик ----
     t = time.time()
     fast = _find("diffusion_models", FAST_UNET_NAME)
@@ -227,7 +252,8 @@ def generate(mode, prompt, ref_images, width, height, length, seed, user_loras, 
     for name, st in user_loras:
         model = pipeline._apply_lora(model, name, float(st))
     model = _prepare(model, shift, report, "Черновик")
-    out = _sample(model, positive, draft_latent, seed, d_steps, 1.0)
+    out = _sample(model, draft_positive, draft_latent, seed, d_steps, 1.0)
+    del draft_positive
     model = None
     free_between_stages("HD: модель черновика выгружена")
     report.append(f"Черновик: {time.time() - t:.0f} с (с загрузкой модели)")
