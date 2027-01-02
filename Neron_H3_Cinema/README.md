@@ -51,3 +51,23 @@ H3 (Comfy-Org/MiniMax-H3, lightx2v turbo LoRA), LoRA качества (fal, Zaky
 Проверено: полный модульный процесс 1 с (LoadImage → 🧠 AutoPrompt → 📝 Prompt + Seed + LoRA Stack → Cinema → Upscale RelayVSR ×2 → FaceDetail → Pult → NeronVideoSave → PreviewImage) — **100 с** (AutoPrompt 11 с, блок 52 с, RelayVSR 4,3 с, FaceDetail 29,5 с, сохранение 1,6 с), выход `Neron_Cinema_Final_00002_.mp4` 1536×2304, 24 fps, H.264 CRF16 + AAC 192, 2,73 МБ на 1 с, звук на месте; пульт во время генерации показывает живые кадры синхронно с движком и часы 00:xx.
 Проверено (синхронизация + формат): на AutoPrompt выставили **1.5 с**, формат движка **1:1** (ползунок движка остался 15 с — запасной) → AutoPrompt написал «Target duration 1.50 seconds», движок сгенерировал «Формат 1:1 → кадр 768×768 (фото 736×1103) · 36 кадров (1.5 с)», итог `Neron_Cinema_Final_00003_.mp4` — **1536×1536, 1.50 с**, 24 fps, H.264 + AAC; весь прогон 105 с (AutoPrompt 16,3 с, блок 39 с, RelayVSR 4,5 с, FaceDetail 38,7 с, сохранение 1,6 с).
 Проверено (с 🎞 Clarity перед апскейлом, 1.5 с, 36 кадров 768×1152): шаг 1 — ▶ Запуск: AutoPrompt 15,7 с + движок 62,3 с, Clarity показал превью-галерею (10 кадров, 768×1152), цепочка остановилась на кадрах (в истории только выход Clarity, файл ещё не сохранён); шаг 2 — «✅ Применить ко всему видео»: Clarity обработал все 36 кадров ~2,5 с, RelayVSR 5,7 с, FaceDetail 41 с, сохранение 2,2 с → `Neron_Cinema_Final_00005_.mp4` 1536×2304, 1.50 с, H.264 + AAC, **движок и автопромптер не перезапускались** (в логе после 14:17:20 только апскейл/лица/сохранение).
+
+---
+
+## Лицензия и атрибуция / License & Attribution
+
+Код пакета распространяется по лицензии **Neron ComfyUI Nodes — Non-Commercial License** (полный текст — в файле [LICENSE](LICENSE)):
+
+- **Только личное некоммерческое использование.** Коммерческое использование, платные продукты и сборки, платные курсы и подписки, платные облачные GPU-сервисы и боты, монетизированные платформы — только по отдельной коммерческой лицензии автора.
+- **Обязательная атрибуция.** В любых копиях, форках и сборках должны сохраняться уведомление об авторских правах, имя автора **neron43** и ссылка на оригинальный репозиторий: https://github.com/neron5480-cell/neron43 (этот пакет: https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Cinema).
+- **Запрет ребрендинга и перелицензирования.** Нельзя убирать или заменять бренд «Neron», переименовывать пакет/ноды под другой бренд, перелицензировать код (в т.ч. под MIT, Apache-2.0, GPL) или выдавать его за свою работу без письменного разрешения автора.
+
+The package code is licensed under the **Neron ComfyUI Nodes — Non-Commercial License** (full text: [LICENSE](LICENSE)):
+
+- **Personal, non-commercial use only.** Commercial use, paid products and bundles, paid courses and subscriptions, paid cloud GPU services and bots, monetized platforms require a separate commercial license from the author.
+- **Mandatory attribution.** All copies, forks and bundles must keep the copyright notice, the author name **neron43** and a working link to the original repository: https://github.com/neron5480-cell/neron43 (this package: https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Cinema).
+- **No rebranding, no relicensing.** You may not remove or replace the “Neron” branding, rename the package/nodes to another brand, relicense the code (including under MIT, Apache-2.0 or GPL), or present it as your own work without written permission from the author.
+
+Author: **Roman (neron43)** · GitHub: https://github.com/neron5480-cell · Civitai: https://civitai.com/user/neron43
+
+Model weights, ComfyUI and third-party libraries are **not** part of the package code and remain under their own licenses.

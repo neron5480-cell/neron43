@@ -87,3 +87,23 @@ AutoPrompter, Clarity и прочие «улучшайзеры» — снару�
 **Speed** (RTX 5070 Ti 16 GB, warm cache): 5 s 576×864 / 8 steps ≈ 75–78 s; + Lanczos upscale ×1.5 after Clarity ≈ 97 s total; 5 s 768×448 + Lanczos ×2 ≈ 61 s; 8 GB VRAM emulation is about the same as 16 GB.
 
 **Optional outside tools:** `NeronAutoPrompterStudioV2` (`RESPONSE` → `prompt_in`, frames → `image`/`mid_frame_*`/`last_image`) for structured timed prompts (+~35 s; without `prompt_in` the `prompt` field is used), and Neron Clarity for grading/deflicker/audio.
+
+---
+
+## Лицензия и атрибуция / License & Attribution
+
+Код пакета распространяется по лицензии **Neron ComfyUI Nodes — Non-Commercial License** (полный текст — в файле [LICENSE](LICENSE)):
+
+- **Только личное некоммерческое использование.** Коммерческое использование, платные продукты и сборки, платные курсы и подписки, платные облачные GPU-сервисы и боты, монетизированные платформы — только по отдельной коммерческой лицензии автора.
+- **Обязательная атрибуция.** В любых копиях, форках и сборках должны сохраняться уведомление об авторских правах, имя автора **neron43** и ссылка на оригинальный репозиторий: https://github.com/neron5480-cell/neron43 (этот пакет: https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Fast).
+- **Запрет ребрендинга и перелицензирования.** Нельзя убирать или заменять бренд «Neron», переименовывать пакет/ноды под другой бренд, перелицензировать код (в т.ч. под MIT, Apache-2.0, GPL) или выдавать его за свою работу без письменного разрешения автора.
+
+The package code is licensed under the **Neron ComfyUI Nodes — Non-Commercial License** (full text: [LICENSE](LICENSE)):
+
+- **Personal, non-commercial use only.** Commercial use, paid products and bundles, paid courses and subscriptions, paid cloud GPU services and bots, monetized platforms require a separate commercial license from the author.
+- **Mandatory attribution.** All copies, forks and bundles must keep the copyright notice, the author name **neron43** and a working link to the original repository: https://github.com/neron5480-cell/neron43 (this package: https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Fast).
+- **No rebranding, no relicensing.** You may not remove or replace the “Neron” branding, rename the package/nodes to another brand, relicense the code (including under MIT, Apache-2.0 or GPL), or present it as your own work without written permission from the author.
+
+Author: **Roman (neron43)** · GitHub: https://github.com/neron5480-cell · Civitai: https://civitai.com/user/neron43
+
+Model weights, ComfyUI and third-party libraries are **not** part of the package code and remain under their own licenses.

@@ -222,7 +222,7 @@ Background description: <фон, поверхности, предметы, св�
   шаблоне); кнопка «👁 Опиши фото» (Qwen3.5-9B через llama-server, кэш по фото); динамическая заметка о кусках/времени;
   прогресс по кускам; в отчёт добавлены куски и сиды.
 - **v0.1.0:** первая версия — один проход до 81 кадра, два режима, авто-докачка моделей.
-- Код пакета — Neron ComfyUI Nodes — Non-Commercial License (см. `LICENSE`), автор: Роман (neron).
+- Код пакета — Neron ComfyUI Nodes — Non-Commercial License (см. [LICENSE](LICENSE)), автор: Роман (neron43), оригинал: https://github.com/neron5480-cell/neron43/tree/main/Neron_Animate · Civitai: https://civitai.com/user/neron43. Перелицензирование и ребрендинг запрещены; коммерческое использование — только по отдельной лицензии автора.
 - Веса моделей — от Wan-Video / Alibaba и Comfy-Org, лицензия на странице модели; пакет их не распространяет, а скачивает
   с Hugging Face по кнопке.
 - Движок использует нативные ноды ComfyUI: `UNETLoader`, `LoraLoaderModelOnly`, `WanAnimate2Cache`, `ModelSamplingSD3`,
@@ -420,5 +420,5 @@ Full Pipeline** package (`neron_clarity_studio`) in `custom_nodes`; without it t
   «👁 Describe photo» button (Qwen3.5-9B via llama-server, cached per photo); live chunk/time note; per-chunk progress;
   report lists chunks and seeds.
 - **v0.1.0:** first release — one pass of up to 81 frames, two modes, automatic model downloads.
-- Package code: Neron ComfyUI Nodes — Non-Commercial License (see `LICENSE`), author: Roman (neron). Model weights belong to Wan-Video / Alibaba and Comfy-Org
+- Package code: Neron ComfyUI Nodes — Non-Commercial License (see [LICENSE](LICENSE)), author: Roman (neron43), original repository: https://github.com/neron5480-cell/neron43/tree/main/Neron_Animate · Civitai: https://civitai.com/user/neron43. No relicensing and no rebranding; commercial use only under a separate license from the author. Model weights belong to Wan-Video / Alibaba and Comfy-Org
   under their own license on the model page; the package downloads them from Hugging Face.

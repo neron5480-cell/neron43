@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# Neron ComfyUI Nodes — Copyright (c) 2026 Roman (neron43 / neron5480-cell)
+# Licensed under the Neron ComfyUI Nodes — Non-Commercial License (see LICENSE).
+# Original repository: https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Full_Pipeline
 """Neron H3 Full Pipeline — ComfyUI custom node package.
 
 Один пакет для ComfyUI Manager / Comfy Registry:

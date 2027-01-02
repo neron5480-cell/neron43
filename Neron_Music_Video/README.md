@@ -445,7 +445,7 @@ ComfyUI/output/Neron_Music_Video/<slug>/
 
 ## Лицензии и атрибуция
 
-- Код пакета — **Neron ComfyUI Nodes — Non-Commercial License** (некоммерческая, с обязательной атрибуцией и сохранением бренда «Neron»; см. `LICENSE`).
+- Код пакета — **Neron ComfyUI Nodes — Non-Commercial License** (некоммерческая, с обязательной атрибуцией и сохранением бренда «Neron»; см. [LICENSE](LICENSE)); автор — Roman (neron43): https://github.com/neron5480-cell · оригинал: https://github.com/neron5480-cell/neron43/tree/main/Neron_Music_Video · Civitai: https://civitai.com/user/neron43. Перелицензирование (в т.ч. под MIT/Apache/GPL) и ребрендинг запрещены; коммерческое использование — только по отдельной лицензии автора.
 - Пакет **локальный, не для продажи и распространения**; внешние модели и инструменты используются
   по их собственным лицензиям, которые нужно соблюдать:
   - **MMS_FA** (torchaudio pipelines, Meta) — CC-BY-NC 4.0;
@@ -460,6 +460,7 @@ ComfyUI/output/Neron_Music_Video/<slug>/
   - **MiniMax H3**, **Qwen-Image**, **RelayVSR**, **ACE Music**, **LTX** — по лицензиям их авторов
     (веса скачиваются пользователем отдельно и в пакет не входят).
 - Пакет не публикуется в Comfy Registry / GitHub / Civitai без отдельной команды владельца.
+- **EN:** Package code — Neron ComfyUI Nodes — Non-Commercial License (personal non-commercial use only; mandatory attribution to neron43 with a link to the original repository https://github.com/neron5480-cell/neron43/tree/main/Neron_Music_Video; no rebranding, no relicensing, no commercial use without a separate license) — see [LICENSE](LICENSE). Author: Roman (neron43) · https://github.com/neron5480-cell · Civitai: https://civitai.com/user/neron43.
 
 ---
 

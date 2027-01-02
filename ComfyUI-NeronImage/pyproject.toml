@@ -2,11 +2,12 @@
 name = "neron-image"
 description = "🖼 Neron Image — картинка по тексту до 2K на Krea 2, правка фото (картинка → картинка) и опция подгонки под любой формат через Flux Fill: автопромптер, RU/EN и тема внутри процесса. Text-to-image on Krea 2, image editing and optional Flux Fill fit-to-size with a built-in prompter, RU/EN and theme."
 version = "0.5.6"
+authors = [{ name = "Roman (neron43)", email = "243739079+neron5480-cell@users.noreply.github.com" }]
 license = { file = "LICENSE" }
 dependencies = []
 
 [project.urls]
-Repository = "https://github.com/neron5480-cell/neron43"
+Repository = "https://github.com/neron5480-cell/neron43/tree/main/ComfyUI-NeronImage"
 Documentation = "https://github.com/neron5480-cell/neron43/tree/main/ComfyUI-NeronImage#readme"
 "Bug Tracker" = "https://github.com/neron5480-cell/neron43/issues"
 

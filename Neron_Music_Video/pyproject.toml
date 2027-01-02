@@ -2,6 +2,7 @@
 name = "neron-music-video"
 description = "🎬 Neron Music Video — песня по описанию → клип 2–3 минуты с героем, камерой, липсинком и набором форматов (16:9, 9:16, 1:1, 4:5). Всё локально: ACE Music, Demucs, MMS_FA, faster-whisper, beat_this, MiniMax H3, Neron Image, RelayVSR. A song from a written brief → a 2–3 minute music video with a hero, camera, lip-sync and several frame formats. Fully local."
 version = "0.1.0"
+authors = [{ name = "Roman (neron43)", email = "243739079+neron5480-cell@users.noreply.github.com" }]
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = []

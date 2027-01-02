@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# Neron ComfyUI Nodes — Copyright (c) 2026 Roman (neron43 / neron5480-cell)
+# Licensed under the Neron ComfyUI Nodes — Non-Commercial License (see LICENSE).
+# Original repository: https://github.com/neron5480-cell/neron43/tree/main/Neron_LTX_Engine
 """🎬 Neron LTX Engine — генератор LTX 2.5 одной нодой / LTX 2.5 generator in one node."""
 from .node import NODE_CLASS_MAPPINGS as _ENGINE_NODES, NODE_DISPLAY_NAME_MAPPINGS as _ENGINE_NAMES
 from . import downloader

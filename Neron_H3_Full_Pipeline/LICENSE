@@ -1,12 +1,23 @@
-NERON COMFYUI NODES — NON-COMMERCIAL LICENSE
+NERON COMFYUI NODES — NON-COMMERCIAL LICENSE (v1.0)
+
 Copyright (c) 2026 Roman (neron43 / neron5480-cell)
-Original repositories: https://github.com
-Civitai profile: https://civitai.com
+Original repository: https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Full_Pipeline
+Monorepo: https://github.com/neron5480-cell/neron43
+Author: https://github.com/neron5480-cell
+Civitai profile: https://civitai.com/user/neron43
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to use, copy, and modify the Software strictly for PERSONAL, NON-COMMERCIAL PURPOSES ONLY, subject to the following conditions:
 
-1. Mandatory Attribution: The above copyright notice, author name ("neron43"), links to the original repositories, and this permission notice shall be included in all copies, forks, bundles, or substantial portions of the Software.
-2. No Rebranding: You may not remove, obscure, or replace the original author's branding or prefix ("Neron") in redistributed packages without explicit written permission from the copyright holder.
-3. No Commercial Use: You may not use, host, bundle, or distribute the Software (or any derivative works) for commercial purposes, paid cloud GPU services, paid bots, or monetized platforms without a separate commercial license from the author.
+1. Mandatory Attribution. The above copyright notice, author name ("neron43"), the links to the original repositories, and this permission notice must be included in all copies, forks, bundles, or substantial portions of the Software. Any redistribution of the Software or of a derivative work — modified or unmodified — must keep this LICENSE file intact, state that it is based on Neron ComfyUI Nodes by neron43, and include a working link to the original repository (https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Full_Pipeline) and the monorepo (https://github.com/neron5480-cell/neron43).
+
+2. No Rebranding. You may not remove, obscure, or replace the original author's copyright notices, branding, or the name/prefix "Neron" in redistributed packages or derived works, nor rename the packages, nodes or panels to another brand or present them as your own work, without explicit written permission from the copyright holder.
+
+3. No Relicensing. You may not relicense the Software or any derivative work under any other license (including MIT, Apache-2.0, GPL, BSD or Creative Commons) or claim authorship or ownership of the Software. Modified versions remain subject to this License.
+
+4. No Commercial Use. You may not use, host, bundle, or distribute the Software (or any derivative works) for commercial purposes — including paid products, paid bundles or courses, closed or paid subscription builds, paid cloud GPU services, paid bots, or monetized platforms — without a separate commercial license from the author (contact: https://github.com/neron5480-cell).
+
+5. Third-Party Components. This License applies only to the original source code of the Software. Model weights, ComfyUI, and third-party libraries used with the Software are not part of the Software and remain under their own licenses.
+
+6. Termination. Any violation of these conditions automatically terminates your rights under this License, and the copyright holder may require you to stop using and distributing the Software and its copies.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

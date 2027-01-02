@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# Neron ComfyUI Nodes — Copyright (c) 2026 Roman (neron43 / neron5480-cell)
+# Licensed under the Neron ComfyUI Nodes — Non-Commercial License (see LICENSE).
+# Original repository: https://github.com/neron5480-cell/neron43/tree/main/Neron_Animate
 """🎬 Neron Animate — оживление фото: фото персонажа + видео-донор → персонаж повторяет движение (Wan Animate 2).
 Свой пакет: ни от одной другой папки Neron не зависит (кнопка «👁 Опиши фото» лишь по возможности
 пользуется llama-server и Qwen3.5-9B, если они уже стоят в ComfyUI, — но может и не быть; студия кадров

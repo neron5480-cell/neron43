@@ -167,3 +167,23 @@ The internal cubes use our own types — `NERON_SOUNDS` (Sound ×8, Music, Song 
 **Edit and export.** Open **Expert → Edit clips**, click the waveform and split. Drag a clip to move it or its edges to trim. Save the workflow to retain edits and keep the source files. Save WAV writes to `output/Neron_Mixes/`; Save Video writes to `output/Neron_Videos/`. Use different filenames to keep each mix.
 
 **Clip length vs sound length.** On the Main Mixer, under the video selector, there are two checkboxes: **FIT TO VIDEO** (on by default) — the music matches the clip: short loops repeat, long tracks are cut and fade out; **FIT TO SOUND** — the opposite: the music is not cut, and the clip (or the whole edit) loops until the sound ends. The mode works in playback, in **SAVE VIDEO** and with **Queue** (the final clip). Queue runs all active outputs.
+
+---
+
+## Лицензия и атрибуция / License & Attribution
+
+Код пакета распространяется по лицензии **Neron ComfyUI Nodes — Non-Commercial License** (полный текст — в файле [LICENSE](LICENSE)):
+
+- **Только личное некоммерческое использование.** Коммерческое использование, платные продукты и сборки, платные курсы и подписки, платные облачные GPU-сервисы и боты, монетизированные платформы — только по отдельной коммерческой лицензии автора.
+- **Обязательная атрибуция.** В любых копиях, форках и сборках должны сохраняться уведомление об авторских правах, имя автора **neron43** и ссылка на оригинальный репозиторий: https://github.com/neron5480-cell/neron43 (этот пакет: https://github.com/neron5480-cell/neron43/tree/main/Neron_Audio_Studio).
+- **Запрет ребрендинга и перелицензирования.** Нельзя убирать или заменять бренд «Neron», переименовывать пакет/ноды под другой бренд, перелицензировать код (в т.ч. под MIT, Apache-2.0, GPL) или выдавать его за свою работу без письменного разрешения автора.
+
+The package code is licensed under the **Neron ComfyUI Nodes — Non-Commercial License** (full text: [LICENSE](LICENSE)):
+
+- **Personal, non-commercial use only.** Commercial use, paid products and bundles, paid courses and subscriptions, paid cloud GPU services and bots, monetized platforms require a separate commercial license from the author.
+- **Mandatory attribution.** All copies, forks and bundles must keep the copyright notice, the author name **neron43** and a working link to the original repository: https://github.com/neron5480-cell/neron43 (this package: https://github.com/neron5480-cell/neron43/tree/main/Neron_Audio_Studio).
+- **No rebranding, no relicensing.** You may not remove or replace the “Neron” branding, rename the package/nodes to another brand, relicense the code (including under MIT, Apache-2.0 or GPL), or present it as your own work without written permission from the author.
+
+Author: **Roman (neron43)** · GitHub: https://github.com/neron5480-cell · Civitai: https://civitai.com/user/neron43
+
+Model weights, ComfyUI and third-party libraries are **not** part of the package code and remain under their own licenses.

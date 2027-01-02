@@ -2,6 +2,7 @@
 name = "neron-h3-fast"
 description = "⚡ Neron H3 Fast — быстрый движок MiniMax H3: промпт (+ кадр) → видео со звуком. Минимум памяти (8 ГБ VRAM / 32 ГБ RAM), 6–8 шагов, авто-докачка моделей, отдельная нода апскейла. Fast MiniMax H3 engine with auto model download and an optional upscaler."
 version = "1.0.0"
+authors = [{ name = "Roman (neron43)", email = "243739079+neron5480-cell@users.noreply.github.com" }]
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = []

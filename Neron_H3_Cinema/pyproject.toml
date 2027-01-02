@@ -1,12 +1,15 @@
 [project]
 name = "neron-h3-cinema"
 version = "0.1.0"
+authors = [{ name = "Roman (neron43)", email = "243739079+neron5480-cell@users.noreply.github.com" }]
 description = "Neron H3 Cinema — MiniMax H3 chained short blocks with tail+audio continuity, quality LoRAs, TAEH3 latent live preview/player, RelayVSR 2K upscale, Face Detail (SeedVR2), custom video save and clean local-LLM AutoPrompt. Zero tokens, auto model download."
 license = { file = "LICENSE" }
 dependencies = []
 
 [project.urls]
-Repository = "https://github.com/neron5480-cell/neron43"
+Repository = "https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Cinema"
+Documentation = "https://github.com/neron5480-cell/neron43/tree/main/Neron_H3_Cinema#readme"
+"Bug Tracker" = "https://github.com/neron5480-cell/neron43/issues"
 
 [tool.comfy]
 PublisherId = "neron"

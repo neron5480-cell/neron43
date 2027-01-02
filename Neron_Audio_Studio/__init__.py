@@ -1,3 +1,6 @@
+# Neron ComfyUI Nodes — Copyright (c) 2026 Roman (neron43 / neron5480-cell)
+# Licensed under the Neron ComfyUI Nodes — Non-Commercial License (see LICENSE).
+# Original repository: https://github.com/neron5480-cell/neron43/tree/main/Neron_Audio_Studio
 from .drum_machine import NODE_CLASS_MAPPINGS as DM_CLASS, NODE_DISPLAY_NAME_MAPPINGS as DM_NAMES
 from .piano_roll import NODE_CLASS_MAPPINGS as PR_CLASS, NODE_DISPLAY_NAME_MAPPINGS as PR_NAMES
 from .mixer import NODE_CLASS_MAPPINGS as MX_CLASS, NODE_DISPLAY_NAME_MAPPINGS as MX_NAMES
